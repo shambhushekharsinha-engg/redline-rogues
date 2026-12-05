@@ -1,0 +1,164 @@
+-- Redline Rogues v3.0 — PostgreSQL-Compatible Relational Schema with RBAC & Audit Logging
+
+CREATE TABLE IF NOT EXISTS users (
+    user_id TEXT PRIMARY KEY,
+    runner_name TEXT NOT NULL,
+    home_city TEXT NOT NULL DEFAULT 'Mumbai, IN',
+    country_code TEXT NOT NULL DEFAULT 'IN',
+    coins BIGINT NOT NULL DEFAULT 300 CHECK (coins >= 0),
+    scrap INT NOT NULL DEFAULT 4 CHECK (scrap >= 0),
+    nitro_cores INT NOT NULL DEFAULT 1 CHECK (nitro_cores >= 0),
+    cipher_keys INT NOT NULL DEFAULT 1 CHECK (cipher_keys >= 0),
+    syndicate_chips INT NOT NULL DEFAULT 0 CHECK (syndicate_chips >= 0),
+    blueprints INT NOT NULL DEFAULT 0 CHECK (blueprints >= 0),
+    rep_points BIGINT NOT NULL DEFAULT 0,
+    equipped_car TEXT NOT NULL DEFAULT 'kestrel_gt',
+    equipped_weapon TEXT NOT NULL DEFAULT 'ghost_pistol',
+    car_color TEXT NOT NULL DEFAULT '#e11d48',
+    referral_code TEXT UNIQUE,
+    referred_by TEXT REFERENCES users(user_id),
+    login_streak INT NOT NULL DEFAULT 0,
+    last_daily_claim TEXT,
+    role TEXT NOT NULL DEFAULT 'user',        -- 'sudo' | 'admin' | 'user'
+    is_banned INT NOT NULL DEFAULT 0,
+    ban_reason TEXT,
+    is_shadowbanned INT NOT NULL DEFAULT 0,
+    muted_until TEXT,
+    warnings_count INT NOT NULL DEFAULT 0,
+    risk_score INT NOT NULL DEFAULT 0,
+    captcha_required INT NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS auth_identities (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    provider TEXT NOT NULL,           -- 'telegram', 'email', 'google', 'guest'
+    provider_user_id TEXT NOT NULL,
+    password_hash TEXT,
+    linked_at TEXT NOT NULL,
+    UNIQUE(provider, provider_user_id)
+);
+
+CREATE TABLE IF NOT EXISTS garage_upgrades (
+    user_id TEXT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+    engine_lv INT NOT NULL DEFAULT 1,
+    nitro_lv INT NOT NULL DEFAULT 1,
+    armor_lv INT NOT NULL DEFAULT 1,
+    tires_lv INT NOT NULL DEFAULT 1,
+    scope_lv INT NOT NULL DEFAULT 1,
+    unlocked_cars_json TEXT NOT NULL DEFAULT '["kestrel_gt"]',
+    unlocked_weapons_json TEXT NOT NULL DEFAULT '["ghost_pistol"]',
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS stage_progress (
+    user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    chapter_id INT NOT NULL,
+    stage_id INT NOT NULL,
+    part_id INT NOT NULL,
+    choice_id TEXT,
+    score INT DEFAULT 0,
+    completed_via TEXT NOT NULL,      -- 'bot' or 'web'
+    completed_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, chapter_id, stage_id, part_id)
+);
+
+CREATE TABLE IF NOT EXISTS user_flags (
+    user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    flag_key TEXT NOT NULL,
+    flag_value TEXT NOT NULL DEFAULT '1',
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, flag_key)
+);
+
+CREATE TABLE IF NOT EXISTS referrals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    referrer_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    referred_id TEXT UNIQUE NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    is_verified_active INT NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    verified_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS referral_tier_claims (
+    user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    tier INT NOT NULL,
+    claimed_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, tier)
+);
+
+CREATE TABLE IF NOT EXISTS wallet_ledger (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    currency TEXT NOT NULL,
+    delta INT NOT NULL,
+    balance_after INT NOT NULL,
+    reason TEXT NOT NULL,
+    ref_id TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS transfer_codes (
+    code TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    expires_at TEXT NOT NULL,
+    used_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS ad_reward_logs (
+    ymid TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    provider TEXT NOT NULL DEFAULT 'monetag',
+    placement TEXT NOT NULL,
+    reward_event_type TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    zone_id TEXT,
+    granted INT NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS admin_audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor_tg_id TEXT NOT NULL,
+    actor_role TEXT NOT NULL,
+    action TEXT NOT NULL,
+    target_info TEXT,
+    details_json TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS remote_config (
+    key TEXT PRIMARY KEY,
+    value_json TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS run_nonces (
+    nonce TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    stage_id INT NOT NULL,
+    part_id INT NOT NULL,
+    used_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS antibot_challenges (
+    challenge_id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    answer TEXT NOT NULL,
+    options_json TEXT NOT NULL,
+    attempts INT NOT NULL DEFAULT 0,
+    solved INT NOT NULL DEFAULT 0,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS antibot_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    event_type TEXT NOT NULL,
+    risk_delta INT NOT NULL DEFAULT 0,
+    details TEXT,
+    created_at TEXT NOT NULL
+);

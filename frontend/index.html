@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>REDLINE ROGUES v4.0 — 3D Street Racing & Tactical Heist</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <header id="topbar">
+    <div class="top-row">
+      <div class="brand">
+        <span class="brand-badge">REDLINE ROGUES</span>
+        <div class="runner-meta" id="runner-label">Loading Runner...</div>
+      </div>
+      <div class="row" style="gap:5px">
+        <button class="sync-pill" id="mute-pill">🔊</button>
+        <button class="sync-pill" id="sync-pill">☁️ SYNC</button>
+      </div>
+    </div>
+    <div class="pouch-bar" id="pouch-bar"></div>
+  </header>
+
+  <main id="hub-shell">
+    <section class="panel" id="main-panel"></section>
+  </main>
+
+  <nav id="bottom-nav">
+    <button class="nav-btn active" data-tab="story"><span class="ico">📖</span><span>305 Parts</span></button>
+    <button class="nav-btn" data-tab="garage"><span class="ico">🔧</span><span>Garage</span></button>
+    <button class="nav-btn" data-tab="ops"><span class="ico">🗺️</span><span>Ops & Map</span></button>
+    <button class="nav-btn" data-tab="world"><span class="ico">🌍</span><span>Crew</span></button>
+    <button class="nav-btn" data-tab="sync"><span class="ico">☁️</span><span>Account</span></button>
+  </nav>
+
+  <div class="modal-backdrop hidden" id="terminal-modal">
+    <div class="modal-card" id="terminal-card"></div>
+  </div>
+
+  <div id="hud-3d" class="hidden">
+    <div class="hit-flash" id="hit-flash"></div>
+    <div id="speed-lines" class="speed-lines hidden"></div>
+    <div id="scope-vignette" class="hidden"></div>
+    <div id="marker-layer"></div>
+    <div id="reticle" class="hidden"></div>
+    <div id="reticle-label" class="hidden"></div>
+    <div id="hud-callout" class="hud-callout hidden"></div>
+
+    <div class="hud-top">
+      <div class="hud-stat-box" id="hud-left"></div>
+      <div class="row" style="gap:5px">
+        <div class="hud-stat-box" id="hud-right"></div>
+        <button class="btn sm secondary" id="btn-pause" style="pointer-events:auto">⏸</button>
+        <button class="btn sm secondary" id="btn-abort" style="pointer-events:auto">✕</button>
+      </div>
+    </div>
+
+    <div class="radio-banner" id="radio-banner"></div>
+    <canvas id="mini-radar" class="mini-radar hidden" width="90" height="140"></canvas>
+
+    <div class="race-controls hidden" id="race-controls">
+      <div class="ctrl-group">
+        <button class="ctrl-btn" id="btn-left">◀</button>
+        <button class="ctrl-btn" id="btn-right">▶</button>
+      </div>
+      <div class="ctrl-group">
+        <button class="ctrl-btn drift-btn" id="btn-drift">DRIFT</button>
+        <button class="ctrl-btn nitro-btn" id="btn-nitro">⚡<br>NITRO</button>
+      </div>
+    </div>
+
+    <div class="shoot-controls hidden" id="shoot-controls">
+      <div class="ctrl-group">
+        <button class="ctrl-btn sky" id="btn-scope" style="font-size:12px">🎯<br>SCOPE</button>
+        <button class="ctrl-btn secondary" id="btn-reload" style="font-size:12px">🔄<br>RLD</button>
+      </div>
+      <button class="fire-btn" id="btn-fire">🔥<br>FIRE</button>
+    </div>
+
+    <div class="modal-backdrop hidden" id="pause-overlay" style="pointer-events:auto">
+      <div class="modal-card" style="text-align:center;max-width:300px">
+        <h2>⏸ PAUSED</h2>
+        <p>Take a breather—Kiran is holding the wheel.</p>
+        <button class="btn amber full" id="btn-resume">▶ Resume Mission</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="/js/audio.js"></script>
+  <script src="/js/adapter.js"></script>
+  <script src="/js/engine_3d.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

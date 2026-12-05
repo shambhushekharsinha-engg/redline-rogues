@@ -1,0 +1,2048 @@
+{
+  "chapter_id": 1,
+  "stage_id": 1,
+  "chapter_title": "Chapter 1: The Harbor Syndicate (7-Day Arc)",
+  "stage_title": "Stage 1: The Broke Runner's Heist",
+  "target_duration_minutes": 60,
+  "total_parts": 60,
+  "hybrid_bot_web_parts": 33,
+  "web_3d_parts": 27,
+  "parts": [
+    {
+      "part_id": 1,
+      "act": 1,
+      "act_title": "Act 1: Zero Coins, Dead Battery",
+      "title": "Pick Your Undercover Alias",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Kiran",
+      "dialogue": "Boss! Welcome to Redline Rogues. Our car is impounded, my samosa is cold, and the tow-yard mafia wants our bumper. First—what undercover street alias do we broadcast on police radio?",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Shadow Drift (Cool & Mysterious)",
+          "outcome": "Zoya: 'Okay, not bad. Sounds like someone who actually owns working brakes.'",
+          "bonus": {
+            "coins": 60
+          },
+          "flag": "alias_cool"
+        },
+        {
+          "id": "b",
+          "label": "Samosa Express (Confuse the Cops)",
+          "outcome": "Kiran: 'GENIUS! Nobody chases a hot snacks van at midnight!'",
+          "bonus": {
+            "coins": 40,
+            "scrap": 1
+          },
+          "flag": "alias_funny"
+        },
+        {
+          "id": "c",
+          "label": "Tax Inspector 007 (Pure Fear)",
+          "outcome": "Zoya: 'Half the syndicate just turned off their phones. Respect.'",
+          "bonus": {
+            "coins": 50,
+            "cipher_keys": 1
+          },
+          "flag": "alias_scary"
+        }
+      ],
+      "rewards": {
+        "coins": 120,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 2,
+      "act": 1,
+      "act_title": "Act 1: Zero Coins, Dead Battery",
+      "title": "Haggle for Jumper Cables",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Kiran",
+      "dialogue": "Our starter coupe has a dead battery inside Lot 4. Sleepy Uncle Bittu outside the gate wants 300 Coins for jumper cables. We only have lint and confidence. How do we talk him down?",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Trade Kiran's VIP Tea Coupon",
+          "outcome": "Bittu's eyes light up. 'Free masala chai for a week? Take the cables AND this spare alloy bumper!'",
+          "bonus": {
+            "scrap": 2
+          }
+        },
+        {
+          "id": "b",
+          "label": "Bluff: 'Viper sent us'",
+          "outcome": "Bittu panics and throws the cables at your chest—then accidentally drops a Syndicate Chip!",
+          "bonus": {
+            "syndicate_chips": 1
+          },
+          "flag": "bluffed_bittu"
+        },
+        {
+          "id": "c",
+          "label": "Offer a Free Drift Lesson",
+          "outcome": "Bittu laughs so hard he lends them for free, plus 80 Coins in change.",
+          "bonus": {
+            "coins": 80
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 130,
+        "scrap": 1
+      }
+    },
+    {
+      "part_id": 3,
+      "act": 1,
+      "act_title": "Act 1: Zero Coins, Dead Battery",
+      "title": "Hotwire Puzzle: Red, Blue, or Yellow?",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Zoya",
+      "dialogue": "We're inside the coupe! Three frayed ignition wires dangle under the dash. Hint from the manual: 'NEVER touch the color of Kiran's spicy chutney (Red). Ground is Blue.' Which wire starts the engine silently?",
+      "hint": "Read Zoya's manual clue carefully!",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Cut RED Wire",
+          "outcome": "HONK!! The horn blasts a wedding song! Kiran drops his samosa, you scramble and jump-start Yellow anyway. Alarm level up slightly, still escaped!",
+          "bonus": {
+            "coins": 30
+          },
+          "flag": "yard_alarm_loud"
+        },
+        {
+          "id": "b",
+          "label": "Twist YELLOW + BLUE Together",
+          "outcome": "PURRRR! The twin-turbo wakes up whisper-quiet! Clean stealth bonus unlocked.",
+          "bonus": {
+            "coins": 120,
+            "nitro_cores": 1
+          },
+          "flag": "clean_hotwire"
+        },
+        {
+          "id": "c",
+          "label": "Pull ALL Three and Pray",
+          "outcome": "Sparks fly, wipers turn on full speed, headlights disco-flash—somehow it starts!",
+          "bonus": {
+            "coins": 60,
+            "scrap": 1
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 150,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 4,
+      "act": 1,
+      "act_title": "Act 1: Zero Coins, Dead Battery",
+      "title": "Yard Overlook: Sniper Lights Out",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.2,
+      "speaker": "Zoya",
+      "dialogue": "Tow-yard guards are blocking the exit gate! Climb the crane catwalk, drag to aim, tap FIRE (or Space), and clear the guards + red fuel drums before they lock the barrier.",
+      "mission_config": {
+        "targets": 5,
+        "barrels": 2,
+        "time_limit": 45,
+        "enemy_speed": 0.9,
+        "biome": "harbor_dusk",
+        "peeking": false,
+        "counter_snipers": false
+      },
+      "rewards": {
+        "coins": 240,
+        "scrap": 3
+      },
+      "flag_bonus": {
+        "flag": "clean_hotwire",
+        "effect": "extra_time_10s",
+        "text": "Silent hotwire gave you +10s before guards noticed!"
+      }
+    },
+    {
+      "part_id": 5,
+      "act": 1,
+      "act_title": "Act 1: Zero Coins, Dead Battery",
+      "title": "Watchman at the Gate",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Kiran",
+      "dialogue": "One sleepy watchman with a giant flashlight just stepped in front of the open gate! He looks hungry and suspicious.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Zoya Fakes a Call from His Boss",
+          "outcome": "Watchman salutes his phone and sprints to the wrong corner. Smooth!",
+          "bonus": {
+            "cipher_keys": 1
+          }
+        },
+        {
+          "id": "b",
+          "label": "Toss a Fake Pizza Box Out the Window",
+          "outcome": "Watchman dives for the box—it's empty except a note reading 'IOU 1 Slice'.",
+          "bonus": {
+            "coins": 90,
+            "scrap": 1
+          }
+        },
+        {
+          "id": "c",
+          "label": "Rev Engine Loudly & Zoom Past",
+          "outcome": "Watchman drops his tea, yells 'MY CHAI!', and radios patrol cars!",
+          "bonus": {
+            "nitro_cores": 1
+          },
+          "flag": "gate_noisy"
+        }
+      ],
+      "rewards": {
+        "coins": 160,
+        "scrap": 1
+      }
+    },
+    {
+      "part_id": 6,
+      "act": 1,
+      "act_title": "Act 1: Zero Coins, Dead Battery",
+      "title": "Alleyway Breakout Sprint",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.2,
+      "speaker": "Kiran",
+      "dialogue": "We're out of the lot! Weave through midnight harbor traffic, hold DRIFT on tight sweeps, and reach the Safe House before the tow-yard thugs catch up!",
+      "mission_config": {
+        "distance": 1350,
+        "time_limit": 52,
+        "traffic": 6,
+        "police": 1,
+        "speed_mult": 1.0,
+        "biome": "harbor_night",
+        "weather": "rain"
+      },
+      "rewards": {
+        "coins": 280,
+        "scrap": 3,
+        "nitro_cores": 1
+      }
+    },
+    {
+      "part_id": 7,
+      "act": 1,
+      "act_title": "Act 1: Zero Coins, Dead Battery",
+      "title": "Safe House Pit-Stop",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Kiran",
+      "dialogue": "Home sweet leaky garage! Before we hit the main expressway, pick your first free street tuning calibration while I patch the exhaust with industrial tape.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Street Grip Calibration (+Scrap)",
+          "outcome": "Tires glued to wet asphalt. Ready for rainy hairpins!",
+          "bonus": {
+            "scrap": 3
+          }
+        },
+        {
+          "id": "b",
+          "label": "Turbo Pressure Tweaks (+Nitro Core)",
+          "outcome": "Exhaust pops blue flames! Zoya: 'Please don't melt my laptop.'",
+          "bonus": {
+            "nitro_cores": 2
+          }
+        },
+        {
+          "id": "c",
+          "label": "Scavenge Garage Lockers (+Coins)",
+          "outcome": "Found 200 Coins tucked inside Kiran's spare helmet.",
+          "bonus": {
+            "coins": 200
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 180,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 8,
+      "act": 1,
+      "act_title": "Act 1: Zero Coins, Dead Battery",
+      "title": "Fuel Barrel Chain Reaction",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.2,
+      "speaker": "Zoya",
+      "dialogue": "Tow-yard enforcers followed our tire tracks to the outer docks! Shoot the glowing red fuel drums to wipe out clustered guards in one glorious boom.",
+      "mission_config": {
+        "targets": 6,
+        "barrels": 3,
+        "time_limit": 45,
+        "enemy_speed": 1.0,
+        "biome": "harbor_night",
+        "peeking": false,
+        "counter_snipers": false
+      },
+      "rewards": {
+        "coins": 260,
+        "scrap": 2,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "part_id": 9,
+      "act": 1,
+      "act_title": "Act 1: Zero Coins, Dead Battery",
+      "title": "Expressway Near-Miss Warmup",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.2,
+      "speaker": "Zoya",
+      "dialogue": "Let's charge our Nitro manifold! Pass close to highway traffic for Near-Miss combos and hit the finish arch cleanly.",
+      "mission_config": {
+        "distance": 1600,
+        "time_limit": 55,
+        "traffic": 8,
+        "police": 1,
+        "speed_mult": 1.06,
+        "biome": "coastal_highway",
+        "weather": "clear"
+      },
+      "rewards": {
+        "coins": 310,
+        "nitro_cores": 1
+      }
+    },
+    {
+      "part_id": 10,
+      "act": 1,
+      "act_title": "Act 1: Zero Coins, Dead Battery",
+      "title": "Act 1 Twist: The Blinking Trunk",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Zoya",
+      "dialogue": "We cracked open the impounded stash box—and WAIT. There's a red Syndicate GPS puck blinking inside your spare tire! Someone wanted us to steal our own car back!",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Tape the Tracker to a Stray Cargo Truck",
+          "outcome": "Three syndicate SUVs just chased a truck full of cabbages to the airport. Brilliant!",
+          "bonus": {
+            "coins": 150,
+            "cipher_keys": 1
+          },
+          "flag": "decoy_truck"
+        },
+        {
+          "id": "b",
+          "label": "Reverse-Hack Its Signal with Zoya",
+          "outcome": "Zoya traces the signal straight to Rocky Gold's penthouse garage!",
+          "bonus": {
+            "syndicate_chips": 1,
+            "nitro_cores": 1
+          },
+          "flag": "traced_rocky"
+        }
+      ],
+      "rewards": {
+        "coins": 300,
+        "cipher_keys": 1,
+        "blueprints": 1
+      }
+    },
+    {
+      "part_id": 11,
+      "act": 2,
+      "act_title": "Act 2: Who Put a Tracker in My Trunk?",
+      "title": "Radar Triangulation Ping",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Zoya",
+      "dialogue": "Three radio towers picked up the tracker owner's phone. Ping A = Docks (weak), Ping B = Flyover Market (medium), Ping C = Neon Plaza Rooftop (98% signal). Where do we roll?",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Docks Warehouse",
+          "outcome": "Empty except two angry seagulls. You still salvage scrap before rushing to Neon Plaza.",
+          "bonus": {
+            "scrap": 2
+          }
+        },
+        {
+          "id": "b",
+          "label": "Neon Plaza Rooftop (98%)",
+          "outcome": "Bullseye! You catch Rocky Gold bragging on livestream about planting the tracker.",
+          "bonus": {
+            "coins": 160,
+            "cipher_keys": 1
+          },
+          "flag": "caught_rocky_live"
+        },
+        {
+          "id": "c",
+          "label": "Flyover Market",
+          "outcome": "Kiran buys emergency street momos, then spots Rocky's neon-gold SUV zooming past!",
+          "bonus": {
+            "coins": 90,
+            "scrap": 1
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 190,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 12,
+      "act": 2,
+      "act_title": "Act 2: Who Put a Tracker in My Trunk?",
+      "title": "Decode Street Slang Tip",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Kiran",
+      "dialogue": "My cousin's mechanic texted a coded warning: 'Gold Boy drinks double fizz on straight bridges, cries on tight bends.' What's Rocky Gold's weakness?",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Force Him Into Heavy Drift Corners",
+          "outcome": "Zoya: 'Spot on! His heavy gold SUV handles corners like a bathtub.'",
+          "bonus": {
+            "nitro_cores": 1,
+            "coins": 120
+          },
+          "flag": "know_rocky_weakness"
+        },
+        {
+          "id": "b",
+          "label": "Challenge Him on a Straight Line",
+          "outcome": "Kiran: 'Bad idea, his dual-nitro is insane—better pack extra scrap armor!'",
+          "bonus": {
+            "scrap": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 180,
+        "scrap": 1
+      }
+    },
+    {
+      "part_id": 13,
+      "act": 2,
+      "act_title": "Act 2: Who Put a Tracker in My Trunk?",
+      "title": "Rush Hour Slalom",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.2,
+      "speaker": "Kiran",
+      "dialogue": "Neon Plaza traffic is chaotic—nobody uses turn signals! Slice through dense vans and taxis to cut off Rocky's convoy.",
+      "mission_config": {
+        "distance": 1750,
+        "time_limit": 56,
+        "traffic": 10,
+        "police": 1,
+        "speed_mult": 1.1,
+        "biome": "neon_city",
+        "weather": "clear"
+      },
+      "rewards": {
+        "coins": 330,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 14,
+      "act": 2,
+      "act_title": "Act 2: Who Put a Tracker in My Trunk?",
+      "title": "Rocky's Valet Disguise",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Zoya",
+      "dialogue": "We're outside Rocky's VIP parking deck. The valet uniform only fits Kiran—barely. The bouncer asks for the VIP passcode.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Say 'Gold Never Rusts' (Rocky's Motto)",
+          "outcome": "Bouncer steps aside instantly! You swipe a Cipher Key off the valet hook.",
+          "bonus": {
+            "cipher_keys": 1,
+            "coins": 110
+          }
+        },
+        {
+          "id": "b",
+          "label": "Kiran Pretends to Be a Famous DJ",
+          "outcome": "Bouncer asks for a selfie. Kiran drops a terrible beatbox, still sneaks past!",
+          "bonus": {
+            "coins": 140,
+            "syndicate_chips": 1
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 200,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 15,
+      "act": 2,
+      "act_title": "Act 2: Who Put a Tracker in My Trunk?",
+      "title": "Sabotage the Airhorn?",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Kiran",
+      "dialogue": "Found Rocky's flashy SUV parked unattended! We have 10 seconds before guards return. What's the play?",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Swap His Nitro Valve (Slows Him Down)",
+          "outcome": "His boost now spits confetti-colored smoke instead of flames!",
+          "bonus": {
+            "nitro_cores": 1
+          },
+          "flag": "rocky_nerfed"
+        },
+        {
+          "id": "b",
+          "label": "Loot His Glovebox Stash",
+          "outcome": "Jackpot! Coins, a Syndicate Chip, and 47 gold-plated sunglasses.",
+          "bonus": {
+            "coins": 220,
+            "syndicate_chips": 1
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 190,
+        "scrap": 1
+      }
+    },
+    {
+      "part_id": 16,
+      "act": 2,
+      "act_title": "Act 2: Who Put a Tracker in My Trunk?",
+      "title": "Rooftop Spotter: Peeking Guards",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.2,
+      "speaker": "Zoya",
+      "dialogue": "Guards spotted us leaving the deck! Careful—these ones duck and strafe faster. Use 4X SCOPE for clean shots and watch your ammo reload.",
+      "mission_config": {
+        "targets": 7,
+        "barrels": 3,
+        "time_limit": 50,
+        "enemy_speed": 1.25,
+        "biome": "neon_city",
+        "peeking": true,
+        "counter_snipers": false
+      },
+      "rewards": {
+        "coins": 340,
+        "scrap": 3,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "part_id": 17,
+      "act": 2,
+      "act_title": "Act 2: Who Put a Tracker in My Trunk?",
+      "title": "Mini-Boss Chase: Rocky Gold",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.2,
+      "speaker": "Rocky Gold",
+      "dialogue": "YO BROKE RUNNER! Nobody touches my gold paint! Beat my SUV down the Neon Flyover—if you can survive my lane blocks!",
+      "mission_config": {
+        "distance": 2050,
+        "time_limit": 62,
+        "traffic": 9,
+        "police": 2,
+        "speed_mult": 1.15,
+        "boss_name": "ROCKY GOLD",
+        "boss_color": 16096779,
+        "biome": "neon_city",
+        "weather": "rain"
+      },
+      "rewards": {
+        "coins": 480,
+        "syndicate_chips": 1,
+        "nitro_cores": 2
+      },
+      "flag_bonus": {
+        "flag": "rocky_nerfed",
+        "effect": "slower_boss",
+        "text": "Your sabotaged Nitro valve slowed Rocky down by 12%!"
+      }
+    },
+    {
+      "part_id": 18,
+      "act": 2,
+      "act_title": "Act 2: Who Put a Tracker in My Trunk?",
+      "title": "Rocky's Rage-Text Truce",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Rocky Gold",
+      "dialogue": "Rocky just spammed 14 angry voice notes to our bot chat! He's offering 350 Coins to 'forget this race ever happened' so Viper doesn't demote him.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Take His 350 Coins (Shady Truce)",
+          "outcome": "Zoya: 'Easy Coins... though knowing Rocky, he'll still snitch later.'",
+          "bonus": {
+            "coins": 350
+          },
+          "flag": "rocky_truce"
+        },
+        {
+          "id": "b",
+          "label": "Post His Loss Clip to Street Chat",
+          "outcome": "The whole underground laughs for an hour! Street cred surges—earned 2 Syndicate Chips!",
+          "bonus": {
+            "syndicate_chips": 2,
+            "coins": 120
+          },
+          "flag": "rocky_roasted"
+        }
+      ],
+      "rewards": {
+        "coins": 210,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 19,
+      "act": 2,
+      "act_title": "Act 2: Who Put a Tracker in My Trunk?",
+      "title": "Gunner Test Drive: Kiran Takes the Wheel",
+      "play_mode": "WEB_3D",
+      "web_mode": "gunner",
+      "est_minutes": 1.2,
+      "speaker": "Kiran",
+      "dialogue": "I'M DRIVING! DON'T YELL AT ME! Rocky's backup hatchbacks are tailing us—lean out the passenger window, aim at their engines, and blow them off the highway!",
+      "mission_config": {
+        "targets": 6,
+        "barrels": 2,
+        "time_limit": 50,
+        "enemy_speed": 1.2,
+        "biome": "coastal_highway"
+      },
+      "rewards": {
+        "coins": 360,
+        "scrap": 4,
+        "nitro_cores": 1
+      }
+    },
+    {
+      "part_id": 20,
+      "act": 2,
+      "act_title": "Act 2: Who Put a Tracker in My Trunk?",
+      "title": "Act 2 Upgrade Checkpoint",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Kiran",
+      "dialogue": "Act 2 crushed! Viper's harbor customs shipment lands at midnight. Claim your Act 2 crew stash and pick our Harbor entry cover story.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Midnight Chai & Snack Delivery Van",
+          "outcome": "Kiran: 'Finally, a disguise I was born to play!'",
+          "bonus": {
+            "coins": 200,
+            "scrap": 3
+          },
+          "flag": "cover_chai"
+        },
+        {
+          "id": "b",
+          "label": "Fake Harbor Safety Inspectors",
+          "outcome": "Zoya prints glossy clipboards—nobody argues with a neon vest!",
+          "bonus": {
+            "cipher_keys": 1,
+            "nitro_cores": 1
+          },
+          "flag": "cover_inspector"
+        }
+      ],
+      "rewards": {
+        "coins": 350,
+        "blueprints": 1,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "part_id": 21,
+      "act": 3,
+      "act_title": "Act 3: The Midnight Tea-Stall Heist",
+      "title": "Forge the Harbor Gate Pass",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Zoya",
+      "dialogue": "Spot the typo on our forged Harbor Customs Pass before printing! One mistake gets us grilled at Gate 7.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Fix 'HARB0R' (Zero instead of O)",
+          "outcome": "Eagle eyes! Pass scans green at the gate terminal.",
+          "bonus": {
+            "coins": 180,
+            "cipher_keys": 1
+          },
+          "flag": "clean_pass"
+        },
+        {
+          "id": "b",
+          "label": "Change Date from 2026 to 1999",
+          "outcome": "Zoya: 'Wait—we're not time travelers!' Fixed it last second.",
+          "bonus": {
+            "coins": 70
+          }
+        },
+        {
+          "id": "c",
+          "label": "Draw a Smiley Face Next to Seal",
+          "outcome": "Kiran: 'Friendly vibes!' Guard looks confused but waves us through.",
+          "bonus": {
+            "coins": 100,
+            "scrap": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 210,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 22,
+      "act": 3,
+      "act_title": "Act 3: The Midnight Tea-Stall Heist",
+      "title": "Tune the Syndicate Frequency",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Zoya",
+      "dialogue": "Viper's dock radios hop frequencies every 30 seconds: 88.2 -> 90.4 -> 92.6 -> ??? What's the next channel?",
+      "hint": "Look at the jump between each number (+2.2).",
+      "choices": [
+        {
+          "id": "a",
+          "label": "94.8 MHz",
+          "outcome": "LOCKED IN! We can hear every guard patrol shift live.",
+          "bonus": {
+            "coins": 160,
+            "nitro_cores": 1
+          },
+          "flag": "freq_locked"
+        },
+        {
+          "id": "b",
+          "label": "95.0 MHz",
+          "outcome": "Only plays 90s retro hits. Kiran starts singing while Zoya retunes manually.",
+          "bonus": {
+            "coins": 80
+          }
+        },
+        {
+          "id": "c",
+          "label": "93.8 MHz",
+          "outcome": "Static and harbor weather reports—still grabbed spare components.",
+          "bonus": {
+            "scrap": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 200,
+        "scrap": 1
+      }
+    },
+    {
+      "part_id": 23,
+      "act": 3,
+      "act_title": "Act 3: The Midnight Tea-Stall Heist",
+      "title": "Choose Your Heist Gadget",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Kiran",
+      "dialogue": "One slot left in our trunk! Pick one tactical gadget for the Midnight Tea-Stall Heist.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "EMP Burst Module",
+          "outcome": "Disables security cameras & awards bonus Cipher Key!",
+          "bonus": {
+            "cipher_keys": 1
+          },
+          "flag": "gadget_emp"
+        },
+        {
+          "id": "b",
+          "label": "Smoke Decoy Canisters",
+          "outcome": "Kiran: 'Makes us look like ninjas on wheels!'",
+          "bonus": {
+            "nitro_cores": 1
+          },
+          "flag": "gadget_smoke"
+        },
+        {
+          "id": "c",
+          "label": "Fake Patrol Siren",
+          "outcome": "Traffic parts like magic—plus extra Coin haul.",
+          "bonus": {
+            "coins": 180
+          },
+          "flag": "gadget_siren"
+        }
+      ],
+      "rewards": {
+        "coins": 220,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 24,
+      "act": 3,
+      "act_title": "Act 3: The Midnight Tea-Stall Heist",
+      "title": "Speed-Camera Dash",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.2,
+      "speaker": "Zoya",
+      "dialogue": "Viper's harbor scouts trigger lockouts if we arrive late! Blast through 3 expressway radar zones using Nitro on the straights without smashing traffic.",
+      "mission_config": {
+        "distance": 2100,
+        "time_limit": 58,
+        "traffic": 10,
+        "police": 2,
+        "speed_mult": 1.18,
+        "biome": "harbor_night",
+        "weather": "rain"
+      },
+      "rewards": {
+        "coins": 390,
+        "nitro_cores": 2
+      }
+    },
+    {
+      "part_id": 25,
+      "act": 3,
+      "act_title": "Act 3: The Midnight Tea-Stall Heist",
+      "title": "Harbor Breach: Wave 1 Perimeter",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.2,
+      "speaker": "Zoya",
+      "dialogue": "Customs Dock 9 is swarming with syndicate sentries. Clear the perimeter watchmen from the crane perch before our tea-van rolls in.",
+      "mission_config": {
+        "targets": 8,
+        "barrels": 3,
+        "time_limit": 52,
+        "enemy_speed": 1.3,
+        "biome": "harbor_dusk",
+        "peeking": true,
+        "counter_snipers": false
+      },
+      "rewards": {
+        "coins": 380,
+        "scrap": 4
+      }
+    },
+    {
+      "part_id": 26,
+      "act": 3,
+      "act_title": "Act 3: The Midnight Tea-Stall Heist",
+      "title": "Harbor Breach: Wave 2 Armored Escort",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.2,
+      "speaker": "Kiran",
+      "dialogue": "Uh oh—reinforcements rolled up! Use those explosive red drums smartly and watch for strafing guards.",
+      "mission_config": {
+        "targets": 9,
+        "barrels": 4,
+        "time_limit": 55,
+        "enemy_speed": 1.4,
+        "biome": "harbor_night",
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 420,
+        "scrap": 4,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "part_id": 27,
+      "act": 3,
+      "act_title": "Act 3: The Midnight Tea-Stall Heist",
+      "title": "The Warehouse Vault Riddle",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Zoya",
+      "dialogue": "Four-digit keypad on Viper's ledger vault! Sticky note underneath says: 'Year of this heist (2026) minus the number of wheels on two cars (8).' Enter the code!",
+      "hint": "2026 minus 8 = ?",
+      "choices": [
+        {
+          "id": "a",
+          "label": "2018",
+          "outcome": "CLICK! Vault swings open silently! Syndicate Chips + Blueprint secured!",
+          "bonus": {
+            "syndicate_chips": 2,
+            "coins": 200
+          },
+          "flag": "vault_clean"
+        },
+        {
+          "id": "b",
+          "label": "2022",
+          "outcome": "BEEP! Wrong code—Zoya brute-forces it in 12 sweaty seconds.",
+          "bonus": {
+            "coins": 90
+          }
+        },
+        {
+          "id": "c",
+          "label": "1234",
+          "outcome": "Kiran: 'Hey, it works on my phone!' Not on Viper's vault though. Brute-forced!",
+          "bonus": {
+            "scrap": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 260,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "part_id": 28,
+      "act": 3,
+      "act_title": "Act 3: The Midnight Tea-Stall Heist",
+      "title": "Container Shortcut Sprint",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.2,
+      "speaker": "Kiran",
+      "dialogue": "Steel dock barriers are dropping! Thread the needle between freight lanes and hit Nitro to clear the closing gap!",
+      "mission_config": {
+        "distance": 2250,
+        "time_limit": 60,
+        "traffic": 11,
+        "police": 2,
+        "speed_mult": 1.2,
+        "biome": "harbor_night",
+        "weather": "fog"
+      },
+      "rewards": {
+        "coins": 410,
+        "scrap": 4,
+        "nitro_cores": 1
+      }
+    },
+    {
+      "part_id": 29,
+      "act": 3,
+      "act_title": "Act 3: The Midnight Tea-Stall Heist",
+      "title": "GREED TRAP: 15 Seconds to Alarm",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Zoya",
+      "dialogue": "We have the ledger—exit is right there! WAIT: there's an unguarded golden crate humming in the corner, 15 seconds before shutters lock. Risk it?",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "RISK IT! Pick the Lock Now",
+          "outcome": "WHOA! You dive under the closing shutter with a Legendary Blueprint + 2 Syndicate Chips!",
+          "bonus": {
+            "blueprints": 1,
+            "syndicate_chips": 2
+          },
+          "flag": "greed_won"
+        },
+        {
+          "id": "b",
+          "label": "Play Safe & Grab Loose Coins",
+          "outcome": "Zero scratches, steady Coins, and Kiran keeps his heartbeat under 200 BPM.",
+          "bonus": {
+            "coins": 240,
+            "scrap": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 250,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 30,
+      "act": 3,
+      "act_title": "Act 3: The Midnight Tea-Stall Heist",
+      "title": "Dockside Ambush Escape (Gunner)",
+      "play_mode": "WEB_3D",
+      "web_mode": "gunner",
+      "est_minutes": 1.2,
+      "speaker": "Kiran",
+      "dialogue": "THE GEARBOX STUCK IN REVERSE FOR TWO SECONDS—OKAY WE'RE MOVING! Shoot out the pursuing harbor SUVs before they ram our trunk!",
+      "mission_config": {
+        "targets": 8,
+        "barrels": 3,
+        "time_limit": 54,
+        "enemy_speed": 1.35,
+        "biome": "harbor_night"
+      },
+      "rewards": {
+        "coins": 460,
+        "scrap": 5,
+        "blueprints": 1
+      }
+    },
+    {
+      "part_id": 31,
+      "act": 4,
+      "act_title": "Act 4: Inspector Dholak's Heat Wave",
+      "title": "Police Scanner Intercept",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Inspector Dholak",
+      "dialogue": "Attention all units! This is Inspector Dholak! Block Exit 4 with spike strips and leave Exit 9 open only for the parade float! ...Oops, was my mic live?",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Take Exit 9 (Behind the Parade Float)",
+          "outcome": "Zoya: 'Inspector Dholak just handed us a clean highway lane!'",
+          "bonus": {
+            "coins": 180,
+            "nitro_cores": 1
+          },
+          "flag": "clean_exit_9"
+        },
+        {
+          "id": "b",
+          "label": "Smash Straight Through Exit 4",
+          "outcome": "Kiran: 'BOLD! Terrifying, but bold!' Scrap armor took a beating.",
+          "bonus": {
+            "scrap": 4
+          },
+          "flag": "hard_exit_4"
+        }
+      ],
+      "rewards": {
+        "coins": 240,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 32,
+      "act": 4,
+      "act_title": "Act 4: Inspector Dholak's Heat Wave",
+      "title": "Fake Parade Float Alibi",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Kiran",
+      "dialogue": "A traffic cop taps our window near Exit 9! 'Why does a racing coupe have giant speakers taped to the roof?'",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "'Official Monsoon Music Festival Soundcheck!'",
+          "outcome": "Cop nods enthusiastically and waves you past with a thumbs-up!",
+          "bonus": {
+            "coins": 190,
+            "cipher_keys": 1
+          }
+        },
+        {
+          "id": "b",
+          "label": "Blast Drumroll & Floor It",
+          "outcome": "Instant Heat Level 3! Inspector Dholak screams on radio!",
+          "bonus": {
+            "nitro_cores": 2
+          },
+          "flag": "heat_maxed"
+        }
+      ],
+      "rewards": {
+        "coins": 230,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 33,
+      "act": 4,
+      "act_title": "Act 4: Inspector Dholak's Heat Wave",
+      "title": "Interceptor Gauntlet (Heat Lv.3)",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.2,
+      "speaker": "Zoya",
+      "dialogue": "Inspector Dholak's highway patrol is on our tail! Weave through oncoming traffic, dodge cruisers, and survive 65 intense seconds!",
+      "mission_config": {
+        "distance": 2450,
+        "time_limit": 65,
+        "traffic": 12,
+        "police": 3,
+        "speed_mult": 1.24,
+        "biome": "coastal_highway",
+        "weather": "rain"
+      },
+      "rewards": {
+        "coins": 480,
+        "scrap": 5,
+        "nitro_cores": 2
+      },
+      "flag_bonus": {
+        "flag": "clean_exit_9",
+        "effect": "less_traffic",
+        "text": "Taking Exit 9 cleared 25% of highway traffic!"
+      }
+    },
+    {
+      "part_id": 34,
+      "act": 4,
+      "act_title": "Act 4: Inspector Dholak's Heat Wave",
+      "title": "Roadblock Breaker (Gunner)",
+      "play_mode": "WEB_3D",
+      "web_mode": "gunner",
+      "est_minutes": 1.2,
+      "speaker": "Zoya",
+      "dialogue": "Patrol vans lined up ahead with red fuel barrels beside the detour signs! Blast the barrels and pursuing units to tear open a lane!",
+      "mission_config": {
+        "targets": 9,
+        "barrels": 4,
+        "time_limit": 56,
+        "enemy_speed": 1.4,
+        "biome": "coastal_highway"
+      },
+      "rewards": {
+        "coins": 470,
+        "scrap": 5,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "part_id": 35,
+      "act": 4,
+      "act_title": "Act 4: Inspector Dholak's Heat Wave",
+      "title": "Underground Paint-Shop Cooldown",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Kiran",
+      "dialogue": "Duck into Chacha's 24-Hour Spray Shop! Cops are looking for our exact color—pick a fresh stealth wrap before Dholak's chopper sweeps the roof!",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Stealth Carbon Matte",
+          "outcome": "Chopper spotlight passes right over us! Heat dropped to zero.",
+          "bonus": {
+            "coins": 200,
+            "scrap": 3
+          }
+        },
+        {
+          "id": "b",
+          "label": "Electric Midnight Cyan",
+          "outcome": "Looks slick AND matches local delivery cabs—clever!",
+          "bonus": {
+            "nitro_cores": 2
+          }
+        },
+        {
+          "id": "c",
+          "label": "Flaming Mango Orange",
+          "outcome": "Zoya: 'Subtlety is dead, but wow it looks fast.'",
+          "bonus": {
+            "syndicate_chips": 1,
+            "coins": 150
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 250,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 36,
+      "act": 4,
+      "act_title": "Act 4: Inspector Dholak's Heat Wave",
+      "title": "Chacha's Secret Scrap Bin",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Kiran",
+      "dialogue": "Chacha lets us pick one box from his dusty back shelf before rolling out. No peeking!",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Heavy Clanking Steel Crate",
+          "outcome": "Loaded with 6 Alloy Scrap + reinforced bumper rivets!",
+          "bonus": {
+            "scrap": 6
+          }
+        },
+        {
+          "id": "b",
+          "label": "Glowing Blue Coolant Canister",
+          "outcome": "Pure street-grade Nitro Cores (x2)!",
+          "bonus": {
+            "nitro_cores": 2
+          }
+        },
+        {
+          "id": "c",
+          "label": "Locked Tin Box Marked 'DO NOT OPEN'",
+          "outcome": "Inside: 2 Cipher Keys and a handwritten apology from Chacha's cat.",
+          "bonus": {
+            "cipher_keys": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 240
+      }
+    },
+    {
+      "part_id": 37,
+      "act": 4,
+      "act_title": "Act 4: Inspector Dholak's Heat Wave",
+      "title": "Mountain Feeder Drift Trial",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.2,
+      "speaker": "Zoya",
+      "dialogue": "To stay off main cameras, we're taking the foggy mountain feeder road. Tight visibility—time your drifts and hold your nerve!",
+      "mission_config": {
+        "distance": 2550,
+        "time_limit": 65,
+        "traffic": 11,
+        "police": 2,
+        "speed_mult": 1.26,
+        "biome": "mountain_fog",
+        "weather": "fog"
+      },
+      "rewards": {
+        "coins": 510,
+        "nitro_cores": 2,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 38,
+      "act": 4,
+      "act_title": "Act 4: Inspector Dholak's Heat Wave",
+      "title": "Wandering Black-Market Merchant",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Zoya",
+      "dialogue": "Rare encounter! A hooded merchant in a modified van flashes headlights at the rest stop. Pick a special trade deal (free crew voucher applies!).",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Claim 2 Cipher Keys (Crate Hunter)",
+          "outcome": "Merchant nods silently and slides two titanium keys across the hood.",
+          "bonus": {
+            "cipher_keys": 2
+          }
+        },
+        {
+          "id": "b",
+          "label": "Claim 2 Syndicate Chips (Rare Gear)",
+          "outcome": "High-roller currency secured for custom unlocks!",
+          "bonus": {
+            "syndicate_chips": 2
+          }
+        },
+        {
+          "id": "c",
+          "label": "Claim 1 Vehicle Blueprint + 200 Coins",
+          "outcome": "Kiran gasps: 'That's an authentic Interceptor chassis schematic!'",
+          "bonus": {
+            "blueprints": 1,
+            "coins": 200
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 260,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 39,
+      "act": 4,
+      "act_title": "Act 4: Inspector Dholak's Heat Wave",
+      "title": "Mini-Boss Duel: Inspector Dholak",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.2,
+      "speaker": "Inspector Dholak",
+      "dialogue": "STOP IN THE NAME OF SPEED LIMITS! Nobody outruns my tuned Patrol V8! Beat me to the North Tunnel or enjoy jail samosas!",
+      "mission_config": {
+        "distance": 2700,
+        "time_limit": 68,
+        "traffic": 12,
+        "police": 3,
+        "speed_mult": 1.28,
+        "boss_name": "INSP. DHOLAK",
+        "boss_color": 3900150,
+        "biome": "coastal_highway",
+        "weather": "rain"
+      },
+      "rewards": {
+        "coins": 620,
+        "syndicate_chips": 2,
+        "nitro_cores": 2
+      }
+    },
+    {
+      "part_id": 40,
+      "act": 4,
+      "act_title": "Act 4: Inspector Dholak's Heat Wave",
+      "title": "Viper Hacks Your Terminal",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Viper",
+      "dialogue": "Impressive. You humiliated Rocky and outran Dholak. Meet my three Blacklist lieutenants on Harbor Ring tonight—win all three, and I put my Pink-Slip on the line.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Accept Coldly: 'Bring Your Spare Keys.'",
+          "outcome": "Viper smirks and cuts feed. Crew morale skyrockets!",
+          "bonus": {
+            "syndicate_chips": 1,
+            "coins": 220
+          }
+        },
+        {
+          "id": "b",
+          "label": "Send Kiran's Samosa Sticker Back",
+          "outcome": "Zoya: 'Viper literally left us on read for 40 seconds out of sheer confusion.'",
+          "bonus": {
+            "coins": 250,
+            "cipher_keys": 1
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 400,
+        "blueprints": 1,
+        "scrap": 4
+      }
+    },
+    {
+      "part_id": 41,
+      "act": 5,
+      "act_title": "Act 5: The Blacklist Qualifiers",
+      "title": "Scout the Blacklist Lieutenants",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Zoya",
+      "dialogue": "Before the qualifiers, let's decrypt one dossier on Viper's top three drivers so we know who cheats.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Decrypt Drift Queen's Telemetry",
+          "outcome": "She cuts inner lanes hard—stay outside on corners and Nitro past!",
+          "bonus": {
+            "nitro_cores": 2
+          },
+          "flag": "scout_drift"
+        },
+        {
+          "id": "b",
+          "label": "Decrypt Sniper Squad Positions",
+          "outcome": "Marked rooftop laser nests in advance! Bonus aim time in Part 44.",
+          "bonus": {
+            "cipher_keys": 1,
+            "coins": 150
+          },
+          "flag": "scout_snipers"
+        }
+      ],
+      "rewards": {
+        "coins": 280,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 42,
+      "act": 5,
+      "act_title": "Act 5: The Blacklist Qualifiers",
+      "title": "Garage Tuning Check",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Kiran",
+      "dialogue": "The Blacklist crews run serious horsepower. I found spare race parts—pick where we pour extra tuning juice right now!",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Overclock Fuel Injectors (+2 Nitro Cores)",
+          "outcome": "RPM gauge literally vibrates at idle!",
+          "bonus": {
+            "nitro_cores": 2
+          }
+        },
+        {
+          "id": "b",
+          "label": "Weld Roll-Cage Armor (+5 Scrap)",
+          "outcome": "Even a concrete barrier will apologize to us now.",
+          "bonus": {
+            "scrap": 5
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 300,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 43,
+      "act": 5,
+      "act_title": "Act 5: The Blacklist Qualifiers",
+      "title": "Blacklist Qualifier #1: Drift Specialist",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.2,
+      "speaker": "Zoya",
+      "dialogue": "Lieutenant #1 ('Apex Kai') is live on the Neon Circuit! Chain clean drifts and Nitro bursts to take first place!",
+      "mission_config": {
+        "distance": 2800,
+        "time_limit": 70,
+        "traffic": 12,
+        "police": 2,
+        "speed_mult": 1.3,
+        "boss_name": "APEX KAI",
+        "boss_color": 11032055,
+        "biome": "neon_city",
+        "weather": "clear"
+      },
+      "rewards": {
+        "coins": 560,
+        "nitro_cores": 2,
+        "scrap": 4
+      },
+      "flag_bonus": {
+        "flag": "scout_drift",
+        "effect": "extra_nitro",
+        "text": "Telemetry scout gave you full starting Nitro!"
+      }
+    },
+    {
+      "part_id": 44,
+      "act": 5,
+      "act_title": "Act 5: The Blacklist Qualifiers",
+      "title": "Sniper Counter-Duel (Laser Nests)",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.2,
+      "speaker": "Zoya",
+      "dialogue": "AMBUSH! Viper planted counter-snipers on the fuel depot catwalks! Spot red warning markers and take them out BEFORE their laser locks onto you!",
+      "mission_config": {
+        "targets": 10,
+        "barrels": 4,
+        "time_limit": 58,
+        "enemy_speed": 1.45,
+        "biome": "harbor_night",
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 540,
+        "cipher_keys": 2,
+        "scrap": 4
+      },
+      "flag_bonus": {
+        "flag": "scout_snipers",
+        "effect": "extra_time_10s",
+        "text": "Recon dossier gave you +10s jump on enemy snipers!"
+      }
+    },
+    {
+      "part_id": 45,
+      "act": 5,
+      "act_title": "Act 5: The Blacklist Qualifiers",
+      "title": "Pit-Lane Sabotage Dilemma",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Kiran",
+      "dialogue": "We slipped behind Viper's pit trailer while his guards argue about cricket scores! One quick move before they turn around:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Drain Viper's Backup Nitro Tank",
+          "outcome": "Viper's finale acceleration drops by 12%! Smart tactical move.",
+          "bonus": {
+            "nitro_cores": 1,
+            "coins": 160
+          },
+          "flag": "sabotaged_viper"
+        },
+        {
+          "id": "b",
+          "label": "Swipe Viper's Syndicate Chip Case",
+          "outcome": "GREEDY! +3 Syndicate Chips, but Viper stays at terrifying full power!",
+          "bonus": {
+            "syndicate_chips": 3
+          },
+          "flag": "viper_full_power"
+        }
+      ],
+      "rewards": {
+        "coins": 300,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 46,
+      "act": 5,
+      "act_title": "Act 5: The Blacklist Qualifiers",
+      "title": "Blacklist Qualifier #2: Midnight Traffic Demon",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.2,
+      "speaker": "Zoya",
+      "dialogue": "Lieutenant #2 ('Blitz Mara') weaves through oncoming lanes at insane speed. Stay sharp, farm Near-Miss boosts, and crush her time!",
+      "mission_config": {
+        "distance": 2950,
+        "time_limit": 72,
+        "traffic": 14,
+        "police": 2,
+        "speed_mult": 1.33,
+        "boss_name": "BLITZ MARA",
+        "boss_color": 15485081,
+        "biome": "coastal_highway",
+        "weather": "rain"
+      },
+      "rewards": {
+        "coins": 590,
+        "scrap": 5,
+        "nitro_cores": 2
+      }
+    },
+    {
+      "part_id": 47,
+      "act": 5,
+      "act_title": "Act 5: The Blacklist Qualifiers",
+      "title": "Armored Convoy Gunner Raid",
+      "play_mode": "WEB_3D",
+      "web_mode": "gunner",
+      "est_minutes": 1.2,
+      "speaker": "Kiran",
+      "dialogue": "Syndicate fuel haulers and armored escorts are blocking the Qualifier #3 start line! Blast weak spots and explode every barrel in sight!",
+      "mission_config": {
+        "targets": 11,
+        "barrels": 4,
+        "time_limit": 60,
+        "enemy_speed": 1.5,
+        "biome": "harbor_dusk"
+      },
+      "rewards": {
+        "coins": 580,
+        "scrap": 6,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "part_id": 48,
+      "act": 5,
+      "act_title": "Act 5: The Blacklist Qualifiers",
+      "title": "Crew Call-In & Dual Mode Signal",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Zoya",
+      "dialogue": "Qualifier #3 uses a Nitro Jammer! Send a Crew Signal to sync your tactical HUD (or rally your Telegram squad for co-op backup).",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Sync Solo Overclock Protocol",
+          "outcome": "Handling responsiveness sharpened—plus 250 Coins & 1 Blueprint fragment!",
+          "bonus": {
+            "coins": 250,
+            "blueprints": 1
+          }
+        },
+        {
+          "id": "b",
+          "label": "Broadcast Squad Rally Ping (Dual Ready)",
+          "outcome": "Global radar lit up! Crew rewards +2 Syndicate Chips!",
+          "bonus": {
+            "syndicate_chips": 2,
+            "scrap": 3
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 300,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "part_id": 49,
+      "act": 5,
+      "act_title": "Act 5: The Blacklist Qualifiers",
+      "title": "Blacklist Qualifier #3: No-Nitro Pure Skill",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.2,
+      "speaker": "Viper",
+      "dialogue": "Signal jammer active—your Nitro is offline! Beat Lieutenant #3 ('Cold Zero') on pure line control and near-miss momentum!",
+      "mission_config": {
+        "distance": 2850,
+        "time_limit": 72,
+        "traffic": 13,
+        "police": 2,
+        "speed_mult": 1.28,
+        "nitro_disabled": true,
+        "boss_name": "COLD ZERO",
+        "boss_color": 1357990,
+        "biome": "mountain_fog",
+        "weather": "fog"
+      },
+      "rewards": {
+        "coins": 650,
+        "syndicate_chips": 2,
+        "nitro_cores": 3
+      }
+    },
+    {
+      "part_id": 50,
+      "act": 5,
+      "act_title": "Act 5: The Blacklist Qualifiers",
+      "title": "Act 5 Cliffhanger: The Harbor Mole",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Zoya",
+      "dialogue": "WAIT A SECOND! I just traced who tipped off Viper's snipers in Part 44... the ping came from INSIDE our own Harbor Safe House network! Who do we suspect first?",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Inspect Kiran's Spare Phone",
+          "outcome": "False alarm—it's just 400 samosa recipes and a leaked weather app... wait, Chacha's paint shop router was cloned!",
+          "bonus": {
+            "cipher_keys": 1,
+            "coins": 200
+          },
+          "flag": "mole_lead_router"
+        },
+        {
+          "id": "b",
+          "label": "Trace Rocky's Earlier Message Header",
+          "outcome": "BINGO! Someone in the Harbor Dock Office forwarded our garage plate to Viper!",
+          "bonus": {
+            "syndicate_chips": 2,
+            "coins": 180
+          },
+          "flag": "mole_lead_dock"
+        }
+      ],
+      "rewards": {
+        "coins": 450,
+        "blueprints": 1,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "part_id": 51,
+      "act": 6,
+      "act_title": "Act 6: Midnight Showdown — Viper",
+      "title": "Kiran's Ridiculously Dramatic Pep Talk",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Kiran",
+      "dialogue": "This is it—Act 6, Harbor Suspension Bridge! Even if our bumper falls off, we cross that line first! Pick your Finale Bonus Perk:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Reinforced Bridge Armor (+6 Scrap)",
+          "outcome": "Built like a rolling fortress!",
+          "bonus": {
+            "scrap": 6
+          },
+          "flag": "perk_armor"
+        },
+        {
+          "id": "b",
+          "label": "Overdrive Nitro Canisters (+3 Nitro Cores)",
+          "outcome": "Blue flame exhaust ready to melt asphalt!",
+          "bonus": {
+            "nitro_cores": 3
+          },
+          "flag": "perk_nitro"
+        },
+        {
+          "id": "c",
+          "label": "High-Caliber Scope Kit (+2 Cipher Keys)",
+          "outcome": "Zero recoil, pinpoint bridge clearance.",
+          "bonus": {
+            "cipher_keys": 2
+          },
+          "flag": "perk_scope"
+        }
+      ],
+      "rewards": {
+        "coins": 350,
+        "scrap": 4
+      }
+    },
+    {
+      "part_id": 52,
+      "act": 6,
+      "act_title": "Act 6: Midnight Showdown — Viper",
+      "title": "Bridge Toll Lock Verification",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Zoya",
+      "dialogue": "Viper sealed the Harbor Bridge tollbooths with three digital relays. Cut the ONLY relay drawing 0 Amps (the decoy trap):",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Relay Alpha (45A — Active Gate)",
+          "outcome": "Sparks showered! Still bypassed the tollbar with 2 seconds to spare.",
+          "bonus": {
+            "coins": 140
+          }
+        },
+        {
+          "id": "b",
+          "label": "Relay Beta (0A — Silent Decoy)",
+          "outcome": "GENIUS! Cutting the decoy disarmed Viper's spike trap ahead!",
+          "bonus": {
+            "coins": 280,
+            "syndicate_chips": 1
+          },
+          "flag": "bridge_traps_off"
+        },
+        {
+          "id": "c",
+          "label": "Relay Gamma (120A — Floodlights)",
+          "outcome": "Bridge went pitch-dark for 3 seconds—looks super cinematic though!",
+          "bonus": {
+            "nitro_cores": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 320,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 53,
+      "act": 6,
+      "act_title": "Act 6: Midnight Showdown — Viper",
+      "title": "Bridge Tower Sniper Clear",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.2,
+      "speaker": "Zoya",
+      "dialogue": "Viper's rooftop sharpshooters own the Harbor Bridge toll plaza! Take out all laser-guided guards and explode the barricade drums!",
+      "mission_config": {
+        "targets": 11,
+        "barrels": 4,
+        "time_limit": 60,
+        "enemy_speed": 1.5,
+        "biome": "harbor_night",
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 620,
+        "scrap": 5,
+        "cipher_keys": 2
+      }
+    },
+    {
+      "part_id": 54,
+      "act": 6,
+      "act_title": "Act 6: Midnight Showdown — Viper",
+      "title": "Tollgate Smash Escape",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.2,
+      "speaker": "Kiran",
+      "dialogue": "Tollgates are up—THREE interceptor cruisers just dropped onto the bridge behind us! Hit Nitro and tear through the storm!",
+      "mission_config": {
+        "distance": 3000,
+        "time_limit": 72,
+        "traffic": 14,
+        "police": 3,
+        "speed_mult": 1.35,
+        "biome": "harbor_night",
+        "weather": "rain"
+      },
+      "rewards": {
+        "coins": 640,
+        "nitro_cores": 3,
+        "scrap": 5
+      },
+      "flag_bonus": {
+        "flag": "bridge_traps_off",
+        "effect": "less_traffic",
+        "text": "Disarming Relay Beta cleared Viper's bridge roadblocks!"
+      }
+    },
+    {
+      "part_id": 55,
+      "act": 6,
+      "act_title": "Act 6: Midnight Showdown — Viper",
+      "title": "Mid-Chase Firewall Override",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Zoya",
+      "dialogue": "DRAWBRIDGE IS RISING! Quick—type the 3-step firewall override sequence: 'OPEN -> LOCK -> BOOST'!",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "OPEN → LOCK → BOOST",
+          "outcome": "BRIDGE LOCKED FLAT! You launch across with sparks flying—crowd goes wild!",
+          "bonus": {
+            "coins": 320,
+            "nitro_cores": 2,
+            "syndicate_chips": 1
+          }
+        },
+        {
+          "id": "b",
+          "label": "BOOST → OPEN → LOCK",
+          "outcome": "Bridge rose 2 meters—you Dukes-of-Hazzard jumped the gap! Kiran fainted briefly!",
+          "bonus": {
+            "coins": 200,
+            "scrap": 4
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 360,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "part_id": 56,
+      "act": 6,
+      "act_title": "Act 6: Midnight Showdown — Viper",
+      "title": "Viper's Twin Escort Takedown (Gunner)",
+      "play_mode": "WEB_3D",
+      "web_mode": "gunner",
+      "est_minutes": 1.2,
+      "speaker": "Kiran",
+      "dialogue": "Viper's bodyguard SUVs are trying to sandwich us into the bridge cables! Light them up before Boss Phase 1 begins!",
+      "mission_config": {
+        "targets": 12,
+        "barrels": 4,
+        "time_limit": 62,
+        "enemy_speed": 1.55,
+        "biome": "harbor_night"
+      },
+      "rewards": {
+        "coins": 680,
+        "scrap": 6,
+        "syndicate_chips": 1
+      }
+    },
+    {
+      "part_id": 57,
+      "act": 6,
+      "act_title": "Act 6: Midnight Showdown — Viper",
+      "title": "BOSS PHASE 1: Viper's Highway Feint",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.2,
+      "speaker": "Viper",
+      "dialogue": "Let's see if your scrap-yard coupe can survive Harbor Highway at 240 km/h! Read my brake lights or eat my tire smoke!",
+      "mission_config": {
+        "distance": 3200,
+        "time_limit": 75,
+        "traffic": 14,
+        "police": 3,
+        "speed_mult": 1.38,
+        "boss_name": "VIPER (PHASE 1)",
+        "boss_color": 15680580,
+        "biome": "neon_city",
+        "weather": "rain"
+      },
+      "rewards": {
+        "coins": 780,
+        "nitro_cores": 3,
+        "syndicate_chips": 2
+      },
+      "flag_bonus": {
+        "flag": "sabotaged_viper",
+        "effect": "slower_boss",
+        "text": "Pit-lane sabotage cut Viper's Phase 1 turbo boost!"
+      }
+    },
+    {
+      "part_id": 58,
+      "act": 6,
+      "act_title": "Act 6: Midnight Showdown — Viper",
+      "title": "BOSS PHASE 2: Full Redline Overdrive",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.2,
+      "speaker": "Viper",
+      "dialogue": "NO MORE GAMES! Full Redline down the Coastal Pier—winner owns the Harbor, loser walks home!",
+      "mission_config": {
+        "distance": 3500,
+        "time_limit": 78,
+        "traffic": 15,
+        "police": 3,
+        "speed_mult": 1.42,
+        "boss_name": "VIPER (FINAL)",
+        "boss_color": 14427686,
+        "biome": "harbor_night",
+        "weather": "rain"
+      },
+      "rewards": {
+        "coins": 1200,
+        "syndicate_chips": 3,
+        "blueprints": 2,
+        "nitro_cores": 3
+      },
+      "flag_bonus": {
+        "flag": "sabotaged_viper",
+        "effect": "slower_boss",
+        "text": "Your pit-lane sabotage gave you the edge in the final stretch!"
+      }
+    },
+    {
+      "part_id": 59,
+      "act": 6,
+      "act_title": "Act 6: Midnight Showdown — Viper",
+      "title": "The Final Choice: Keycard or Mole Name?",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Viper",
+      "dialogue": "Viper's coupe skids harmlessly into foam barriers, smoke pouring from his hood. Sirens wail in the distance. You have 5 seconds before patrol swarms the bridge:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Grab His Syndicate Keycard (Secret Shortcut)",
+          "outcome": "Keycard secured! Unlocks a massive Cipher Key + Coin vault for Stage 2!",
+          "bonus": {
+            "cipher_keys": 3,
+            "coins": 500
+          },
+          "flag": "took_keycard"
+        },
+        {
+          "id": "b",
+          "label": "Force Him to Name the Harbor Mole",
+          "outcome": "Viper grins darkly: 'Ask the Chief Dispatcher on Monsoon Expressway—Cyclone Rao owns half the city.' Stage 2 mystery unlocked!",
+          "bonus": {
+            "syndicate_chips": 3,
+            "blueprints": 1
+          },
+          "flag": "exposed_mole"
+        }
+      ],
+      "rewards": {
+        "coins": 600,
+        "syndicate_chips": 2
+      }
+    },
+    {
+      "part_id": 60,
+      "act": 6,
+      "act_title": "Act 6: Midnight Showdown — Viper",
+      "title": "STAGE 1 VICTORY! Welcome to the Redline",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1,
+      "speaker": "Kiran",
+      "dialogue": "WE DID IT!! From zero Coins and a dead battery to owning the Harbor Blacklist! Zoya's pouring celebration chai, your garage is stocked, and Cyclone Rao's Monsoon Expressway is already lighting up our radar for Day 2!",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Claim Stage 1 Grand Chest & Toast the Crew!",
+          "outcome": "STAGE 1 COMPLETE! 2,500 Coins, 5 Syndicate Chips, 3 Blueprints, and Stage 1 Finisher Badge added to your cloud account!",
+          "bonus": {
+            "coins": 2500,
+            "syndicate_chips": 5,
+            "blueprints": 3,
+            "cipher_keys": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 500,
+        "scrap": 10,
+        "nitro_cores": 4
+      }
+    }
+  ]
+}

@@ -1,0 +1,270 @@
+{
+  "vehicles": [
+    {
+      "car_id": "kestrel_gt",
+      "name": "Kestrel GT-R",
+      "class": "Street Coupe",
+      "model_type": "coupe",
+      "tagline": "Rescued from Impound Lot 4. Runs on dreams and Kiran's duct tape.",
+      "default_color": "#e11d48",
+      "stats": {
+        "speed_mult": 1.0,
+        "armor_bonus": 0,
+        "nitro_mult": 1.0,
+        "drift_mult": 1.0
+      },
+      "cost": {
+        "coins": 0,
+        "blueprints": 0,
+        "scrap": 0
+      },
+      "starter": true
+    },
+    {
+      "car_id": "monsoon_interceptor",
+      "name": "Monsoon Interceptor V8",
+      "class": "Highway Interceptor",
+      "model_type": "interceptor",
+      "tagline": "Wide-body rain cutter with twin hood scoops and relentless top-end pull.",
+      "default_color": "#0284c7",
+      "stats": {
+        "speed_mult": 1.12,
+        "armor_bonus": 25,
+        "nitro_mult": 1.15,
+        "drift_mult": 1.05
+      },
+      "cost": {
+        "coins": 1800,
+        "blueprints": 3,
+        "scrap": 8
+      },
+      "starter": false
+    },
+    {
+      "car_id": "nomad_4x4",
+      "name": "Nomad Armored 4x4",
+      "class": "Heavy Heist SUV",
+      "model_type": "suv",
+      "tagline": "Steel bullbar, roof floodlights, and enough armor to shrug off roadblocks.",
+      "default_color": "#d97706",
+      "stats": {
+        "speed_mult": 1.04,
+        "armor_bonus": 85,
+        "nitro_mult": 1.0,
+        "drift_mult": 0.96
+      },
+      "cost": {
+        "coins": 2400,
+        "blueprints": 4,
+        "scrap": 14
+      },
+      "starter": false
+    },
+    {
+      "car_id": "spectre_apex",
+      "name": "Spectre Apex-X",
+      "class": "Redline Hypercar",
+      "model_type": "hypercar",
+      "tagline": "Razor-low wedge silhouette built to humiliate Syndicate Blacklist bosses.",
+      "default_color": "#a855f7",
+      "stats": {
+        "speed_mult": 1.24,
+        "armor_bonus": 40,
+        "nitro_mult": 1.3,
+        "drift_mult": 1.22
+      },
+      "cost": {
+        "coins": 4500,
+        "blueprints": 7,
+        "syndicate_chips": 6
+      },
+      "starter": false
+    }
+  ],
+  "weapons": [
+    {
+      "weapon_id": "ghost_pistol",
+      "name": "Kestrel-9 Silenced",
+      "class": "Tactical Marksman",
+      "tagline": "Reliable suppressed pistol/carbine hybrid for dockside stealth clears.",
+      "stats": {
+        "damage": 1,
+        "mag_size": 6,
+        "reload_ms": 850,
+        "scope_fov": 25,
+        "aim_assist_px": 62
+      },
+      "cost": {
+        "coins": 0,
+        "syndicate_chips": 0,
+        "blueprints": 0
+      },
+      "starter": true
+    },
+    {
+      "weapon_id": "vortex_carbine",
+      "name": "Vortex-47 Burst Carbine",
+      "class": "Convoy Shredder",
+      "tagline": "12-round rapid mag with lightning reload—melts pursuing Gunner SUVs.",
+      "stats": {
+        "damage": 1,
+        "mag_size": 12,
+        "reload_ms": 580,
+        "scope_fov": 28,
+        "aim_assist_px": 70
+      },
+      "cost": {
+        "coins": 1600,
+        "syndicate_chips": 3,
+        "scrap": 10
+      },
+      "starter": false
+    },
+    {
+      "weapon_id": "longshot_mk4",
+      "name": "Longshot Mk.4 Rail-Sniper",
+      "class": "Heavy Anti-Armor",
+      "tagline": "2x punch per round—1-shots armored Gunner SUVs with a crystal 5X optic.",
+      "stats": {
+        "damage": 2,
+        "mag_size": 5,
+        "reload_ms": 920,
+        "scope_fov": 19,
+        "aim_assist_px": 68
+      },
+      "cost": {
+        "coins": 3200,
+        "syndicate_chips": 5,
+        "blueprints": 4
+      },
+      "starter": false
+    }
+  ],
+  "daily_streak_rewards": [
+    {
+      "day": 1,
+      "label": "200 Coins + 2 Scrap",
+      "rewards": {
+        "coins": 200,
+        "scrap": 2
+      }
+    },
+    {
+      "day": 2,
+      "label": "300 Coins + 1 Nitro Core",
+      "rewards": {
+        "coins": 300,
+        "nitro_cores": 1
+      }
+    },
+    {
+      "day": 3,
+      "label": "400 Coins + 1 Cipher Key",
+      "rewards": {
+        "coins": 400,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "day": 4,
+      "label": "500 Coins + 4 Scrap",
+      "rewards": {
+        "coins": 500,
+        "scrap": 4
+      }
+    },
+    {
+      "day": 5,
+      "label": "650 Coins + 2 Syndicate Chips",
+      "rewards": {
+        "coins": 650,
+        "syndicate_chips": 2
+      }
+    },
+    {
+      "day": 6,
+      "label": "800 Coins + 2 Nitro Cores + 1 Key",
+      "rewards": {
+        "coins": 800,
+        "nitro_cores": 2,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "day": 7,
+      "label": "1,500 Coins + 2 Blueprints + 2 Chips",
+      "rewards": {
+        "coins": 1500,
+        "blueprints": 2,
+        "syndicate_chips": 2
+      }
+    }
+  ],
+  "referral_tiers": [
+    {
+      "tier": 1,
+      "friends_required": 1,
+      "label": "500 Coins + 2 Nitro Cores + Squad Emblem",
+      "rewards": {
+        "coins": 500,
+        "nitro_cores": 2
+      }
+    },
+    {
+      "tier": 2,
+      "friends_required": 3,
+      "label": "1,200 Coins + 2 Cipher Keys + 2 Chips",
+      "rewards": {
+        "coins": 1200,
+        "cipher_keys": 2,
+        "syndicate_chips": 2
+      }
+    },
+    {
+      "tier": 3,
+      "friends_required": 5,
+      "label": "2,200 Coins + 2 Blueprints + 3 Chips",
+      "rewards": {
+        "coins": 2200,
+        "blueprints": 2,
+        "syndicate_chips": 3
+      }
+    },
+    {
+      "tier": 4,
+      "friends_required": 10,
+      "label": "5,000 Coins + 5 Blueprints + Clan Charter",
+      "rewards": {
+        "coins": 5000,
+        "blueprints": 5,
+        "syndicate_chips": 5
+      }
+    }
+  ],
+  "daily_mutators": [
+    {
+      "id": "monsoon_overdrive",
+      "name": "Monsoon Overdrive",
+      "desc": "+25% Nitro recharge rate in all 3D races today!",
+      "effect": "fast_nitro"
+    },
+    {
+      "id": "explosive_harvest",
+      "name": "Explosive Harvest",
+      "desc": "Extra explosive fuel drums spawn in Sniper & Gunner missions!",
+      "effect": "extra_barrels"
+    },
+    {
+      "id": "high_stakes_rep",
+      "name": "Double Rep Night",
+      "desc": "+50% bonus Rep Points on every cleared part & Syndicate Op!",
+      "effect": "bonus_rep"
+    },
+    {
+      "id": "iron_chassis",
+      "name": "Iron Chassis Day",
+      "desc": "+25% extra Vehicle Hull Armor across all Highway chases!",
+      "effect": "extra_armor"
+    }
+  ]
+}

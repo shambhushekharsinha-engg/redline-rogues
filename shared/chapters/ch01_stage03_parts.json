@@ -1,0 +1,2023 @@
+{
+  "chapter_id": 1,
+  "stage_id": 3,
+  "chapter_title": "Chapter 1: The Harbor Syndicate (Full 5-Stage Arc)",
+  "stage_title": "Stage 3: Neon Metro Underground",
+  "target_duration_minutes": 100,
+  "total_parts": 60,
+  "hybrid_bot_web_parts": 30,
+  "web_3d_parts": 30,
+  "parts": [
+    {
+      "part_id": 1,
+      "act": 1,
+      "act_title": "Act 1: Subway Freight Loop",
+      "title": "Subway Freight Loop: Entry Reconnaissance",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Zoya",
+      "dialogue": "We just entered Subway Freight Loop! The neon signs here are brighter than Kiran's high-beams. Before we roll in hot, pick our tactical infiltration plan:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Spoof Traffic Cameras (Stealth)",
+          "outcome": "Traffic grids flash green! Fewer patrol cars ahead.",
+          "bonus": {
+            "coins": 261,
+            "cipher_keys": 1
+          },
+          "flag": "s3_a1_stealth"
+        },
+        {
+          "id": "b",
+          "label": "Overclock Exhaust Valves (Loud & Fast)",
+          "outcome": "Kiran grins wildly—starting with full Nitro!",
+          "bonus": {
+            "nitro_cores": 2,
+            "scrap": 2
+          },
+          "flag": "s3_a1_nitro"
+        },
+        {
+          "id": "c",
+          "label": "Bribe Night-Shift Lookout with Chai",
+          "outcome": "Lookout spills the secret crate stash location!",
+          "bonus": {
+            "coins": 391,
+            "syndicate_chips": 1
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 435,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 2,
+      "act": 1,
+      "act_title": "Act 1: Subway Freight Loop",
+      "title": "Subway Freight Loop Approach Sprint",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.7,
+      "speaker": "Kiran",
+      "dialogue": "Hit the throttle through Subway Freight Loop! Weave past dense traffic, rack up Near-Miss combos, and reach the breach zone!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "clear",
+        "distance": 3100,
+        "time_limit": 67,
+        "traffic": 12,
+        "police": 1,
+        "speed_mult": 1.28
+      },
+      "rewards": {
+        "coins": 790,
+        "nitro_cores": 2,
+        "scrap": 3
+      },
+      "flag_bonus": {
+        "flag": "s3_a1_nitro",
+        "effect": "extra_nitro",
+        "text": "Overclocked exhaust gave you 100% starting Nitro!"
+      }
+    },
+    {
+      "part_id": 3,
+      "act": 1,
+      "act_title": "Act 1: Subway Freight Loop",
+      "title": "Encrypted Syndicate Relay #3.1",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Zoya",
+      "dialogue": "Firewall gate locked! Subway train arrives every 7 minutes: 00:07, 00:14, 00:21 -> next?",
+      "hint": "Solve Zoya's logic check carefully for rare loot!",
+      "choices": [
+        {
+          "id": "a",
+          "label": "00:28",
+          "outcome": "ACCESS GRANTED! Clean bypass earned bonus Cipher Key & Chips!",
+          "bonus": {
+            "cipher_keys": 1,
+            "syndicate_chips": 1,
+            "coins": 160
+          },
+          "flag": "s3_a1_hack"
+        },
+        {
+          "id": "b",
+          "label": "00:26",
+          "outcome": "ALARM TRIPPED! Zoya brute-forces the lock in 9 sweaty seconds while Kiran panics.",
+          "bonus": {
+            "coins": 70,
+            "scrap": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 435,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 4,
+      "act": 1,
+      "act_title": "Act 1: Subway Freight Loop",
+      "title": "Subway Freight Loop Perimeter Sniper Sweep",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.7,
+      "speaker": "Zoya",
+      "dialogue": "Neon Fang's sharpshooters are guarding Subway Freight Loop! Watch for red laser sights and detonate fuel drums for chain KOs!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "rain",
+        "targets": 10,
+        "barrels": 4,
+        "time_limit": 56,
+        "enemy_speed": 1.32,
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 830,
+        "cipher_keys": 1,
+        "scrap": 4
+      },
+      "flag_bonus": {
+        "flag": "s3_a1_hack",
+        "effect": "extra_time_10s",
+        "text": "Clean firewall hack gave you +10s jump on guards!"
+      }
+    },
+    {
+      "part_id": 5,
+      "act": 1,
+      "act_title": "Act 1: Subway Freight Loop",
+      "title": "Greed Trap: Subway Freight Loop Stash Vault",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Kiran",
+      "dialogue": "Found an unmarked Syndicate crate ticking with a 12-second silent lockout timer inside Subway Freight Loop. Risk opening it?",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "RISK IT! Crack the Tumbler Now",
+          "outcome": "CLUTCH! Pulled a Blueprint + Syndicate Chips right before the shutter slammed!",
+          "bonus": {
+            "blueprints": 1,
+            "syndicate_chips": 2
+          },
+          "flag": "s3_a1_greed"
+        },
+        {
+          "id": "b",
+          "label": "Grab Loose Alloy Scrap & Bail",
+          "outcome": "Zero risk—clean haul of Scrap & Coins.",
+          "bonus": {
+            "scrap": 5,
+            "coins": 200
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 465
+      }
+    },
+    {
+      "part_id": 6,
+      "act": 1,
+      "act_title": "Act 1: Subway Freight Loop",
+      "title": "Subway Freight Loop Convoy Gunner Ambush",
+      "play_mode": "WEB_3D",
+      "web_mode": "gunner",
+      "est_minutes": 1.7,
+      "speaker": "Kiran",
+      "dialogue": "Neon Fang sent armored escort SUVs to box us in! Lean out with your equipped firearm and shred their tires & barrels!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "rain",
+        "targets": 10,
+        "barrels": 4,
+        "time_limit": 56,
+        "enemy_speed": 1.32,
+        "peeking": true,
+        "counter_snipers": false
+      },
+      "rewards": {
+        "coins": 850,
+        "scrap": 5,
+        "nitro_cores": 1
+      }
+    },
+    {
+      "part_id": 7,
+      "act": 1,
+      "act_title": "Act 1: Subway Freight Loop",
+      "title": "Kiran's Pit-Lane Sabotage (Neon Fang)",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Kiran",
+      "dialogue": "Caught Neon Fang's mechanic taking a nap beside their tuned coupe! One quick move before they wake up:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Detune Their Turbo Wastegate (-12% Boss Speed)",
+          "outcome": "Smooth sabotage! Neon Fang loses top-end punch in the upcoming race!",
+          "bonus": {
+            "nitro_cores": 2
+          },
+          "flag": "s3_a1_nerf"
+        },
+        {
+          "id": "b",
+          "label": "Swipe Their Rare Syndicate Chip Case",
+          "outcome": "Greedy move! +2 Syndicate Chips, but Neon Fang stays at 100% speed!",
+          "bonus": {
+            "syndicate_chips": 2,
+            "coins": 180
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 475,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 8,
+      "act": 1,
+      "act_title": "Act 1: Subway Freight Loop",
+      "title": "High-Heat Escape: Subway Freight Loop",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.7,
+      "speaker": "Zoya",
+      "dialogue": "Patrol units locked down the exit lanes of Subway Freight Loop! Dodge cruisers, hit Nitro on straights, and break the cordon!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "clear",
+        "distance": 2624,
+        "time_limit": 67,
+        "traffic": 12,
+        "police": 2,
+        "speed_mult": 1.28
+      },
+      "rewards": {
+        "coins": 870,
+        "nitro_cores": 2,
+        "scrap": 4
+      },
+      "flag_bonus": {
+        "flag": "s3_a1_stealth",
+        "effect": "less_traffic",
+        "text": "Camera spoof cleared 25% of highway traffic!"
+      }
+    },
+    {
+      "part_id": 9,
+      "act": 1,
+      "act_title": "Act 1: Subway Freight Loop",
+      "title": "Showdown vs Neon Fang",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.7,
+      "speaker": "Neon Fang",
+      "dialogue": "Think your garage heap can survive Subway Freight Loop? Prove it at 250 km/h—winner takes the district Blueprint!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "clear",
+        "distance": 3730,
+        "time_limit": 67,
+        "traffic": 12,
+        "police": 1,
+        "speed_mult": 1.28,
+        "boss_name": "NEON FANG",
+        "boss_color": 11032055
+      },
+      "rewards": {
+        "coins": 1010,
+        "syndicate_chips": 2,
+        "blueprints": 1,
+        "nitro_cores": 2
+      },
+      "flag_bonus": {
+        "flag": "s3_a1_nerf",
+        "effect": "slower_boss",
+        "text": "Pit sabotage cut Neon Fang's turbo boost by 12%!"
+      }
+    },
+    {
+      "part_id": 10,
+      "act": 1,
+      "act_title": "Act 1: Subway Freight Loop",
+      "title": "Act 1 Cleared: Subway Freight Loop Intel",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Zoya",
+      "dialogue": "Subway Freight Loop belongs to Redline Rogues! Claim your Act 1 crew stash and prep for the next escalation.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Claim Act 1 Loot & Advance!",
+          "outcome": "Progress synced! Crew Rep surges and next sector opens.",
+          "bonus": {
+            "coins": 490,
+            "blueprints": 0,
+            "cipher_keys": 1
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 300,
+        "scrap": 4
+      }
+    },
+    {
+      "part_id": 11,
+      "act": 2,
+      "act_title": "Act 2: Hologram Arcade Deck",
+      "title": "Hologram Arcade Deck: Entry Reconnaissance",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Zoya",
+      "dialogue": "We just entered Hologram Arcade Deck! Kiran tried to spend our upgrade Coins on a claw machine. Before we roll in hot, pick our tactical infiltration plan:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Spoof Traffic Cameras (Stealth)",
+          "outcome": "Traffic grids flash green! Fewer patrol cars ahead.",
+          "bonus": {
+            "coins": 288,
+            "cipher_keys": 1
+          },
+          "flag": "s3_a2_stealth"
+        },
+        {
+          "id": "b",
+          "label": "Overclock Exhaust Valves (Loud & Fast)",
+          "outcome": "Kiran grins wildly—starting with full Nitro!",
+          "bonus": {
+            "nitro_cores": 2,
+            "scrap": 2
+          },
+          "flag": "s3_a2_nitro"
+        },
+        {
+          "id": "c",
+          "label": "Bribe Night-Shift Lookout with Chai",
+          "outcome": "Lookout spills the secret crate stash location!",
+          "bonus": {
+            "coins": 432,
+            "syndicate_chips": 1
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 480,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 12,
+      "act": 2,
+      "act_title": "Act 2: Hologram Arcade Deck",
+      "title": "Hologram Arcade Deck Approach Sprint",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.7,
+      "speaker": "Kiran",
+      "dialogue": "Hit the throttle through Hologram Arcade Deck! Weave past dense traffic, rack up Near-Miss combos, and reach the breach zone!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "rain",
+        "distance": 3260,
+        "time_limit": 70,
+        "traffic": 13,
+        "police": 2,
+        "speed_mult": 1.32
+      },
+      "rewards": {
+        "coins": 860,
+        "nitro_cores": 2,
+        "scrap": 3
+      },
+      "flag_bonus": {
+        "flag": "s3_a2_nitro",
+        "effect": "extra_nitro",
+        "text": "Overclocked exhaust gave you 100% starting Nitro!"
+      }
+    },
+    {
+      "part_id": 13,
+      "act": 2,
+      "act_title": "Act 2: Hologram Arcade Deck",
+      "title": "Encrypted Syndicate Relay #3.2",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Zoya",
+      "dialogue": "Firewall gate locked! Arcade code: 3 coins per token, how many coins for 12 tokens?",
+      "hint": "Solve Zoya's logic check carefully for rare loot!",
+      "choices": [
+        {
+          "id": "a",
+          "label": "36",
+          "outcome": "ACCESS GRANTED! Clean bypass earned bonus Cipher Key & Chips!",
+          "bonus": {
+            "cipher_keys": 1,
+            "syndicate_chips": 1,
+            "coins": 160
+          },
+          "flag": "s3_a2_hack"
+        },
+        {
+          "id": "b",
+          "label": "32",
+          "outcome": "ALARM TRIPPED! Zoya brute-forces the lock in 9 sweaty seconds while Kiran panics.",
+          "bonus": {
+            "coins": 70,
+            "scrap": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 480,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 14,
+      "act": 2,
+      "act_title": "Act 2: Hologram Arcade Deck",
+      "title": "Hologram Arcade Deck Perimeter Sniper Sweep",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.7,
+      "speaker": "Zoya",
+      "dialogue": "Pixel Vex's sharpshooters are guarding Hologram Arcade Deck! Watch for red laser sights and detonate fuel drums for chain KOs!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "rain",
+        "targets": 11,
+        "barrels": 3,
+        "time_limit": 58,
+        "enemy_speed": 1.39,
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 900,
+        "cipher_keys": 1,
+        "scrap": 4
+      },
+      "flag_bonus": {
+        "flag": "s3_a2_hack",
+        "effect": "extra_time_10s",
+        "text": "Clean firewall hack gave you +10s jump on guards!"
+      }
+    },
+    {
+      "part_id": 15,
+      "act": 2,
+      "act_title": "Act 2: Hologram Arcade Deck",
+      "title": "Greed Trap: Hologram Arcade Deck Stash Vault",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Kiran",
+      "dialogue": "Found an unmarked Syndicate crate ticking with a 12-second silent lockout timer inside Hologram Arcade Deck. Risk opening it?",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "RISK IT! Crack the Tumbler Now",
+          "outcome": "CLUTCH! Pulled a Blueprint + Syndicate Chips right before the shutter slammed!",
+          "bonus": {
+            "blueprints": 1,
+            "syndicate_chips": 2
+          },
+          "flag": "s3_a2_greed"
+        },
+        {
+          "id": "b",
+          "label": "Grab Loose Alloy Scrap & Bail",
+          "outcome": "Zero risk—clean haul of Scrap & Coins.",
+          "bonus": {
+            "scrap": 5,
+            "coins": 200
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 510
+      }
+    },
+    {
+      "part_id": 16,
+      "act": 2,
+      "act_title": "Act 2: Hologram Arcade Deck",
+      "title": "Hologram Arcade Deck Convoy Gunner Ambush",
+      "play_mode": "WEB_3D",
+      "web_mode": "gunner",
+      "est_minutes": 1.7,
+      "speaker": "Kiran",
+      "dialogue": "Pixel Vex sent armored escort SUVs to box us in! Lean out with your equipped firearm and shred their tires & barrels!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "rain",
+        "targets": 11,
+        "barrels": 4,
+        "time_limit": 58,
+        "enemy_speed": 1.39,
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 920,
+        "scrap": 5,
+        "nitro_cores": 1
+      }
+    },
+    {
+      "part_id": 17,
+      "act": 2,
+      "act_title": "Act 2: Hologram Arcade Deck",
+      "title": "Kiran's Pit-Lane Sabotage (Pixel Vex)",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Kiran",
+      "dialogue": "Caught Pixel Vex's mechanic taking a nap beside their tuned coupe! One quick move before they wake up:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Detune Their Turbo Wastegate (-12% Boss Speed)",
+          "outcome": "Smooth sabotage! Pixel Vex loses top-end punch in the upcoming race!",
+          "bonus": {
+            "nitro_cores": 2
+          },
+          "flag": "s3_a2_nerf"
+        },
+        {
+          "id": "b",
+          "label": "Swipe Their Rare Syndicate Chip Case",
+          "outcome": "Greedy move! +2 Syndicate Chips, but Pixel Vex stays at 100% speed!",
+          "bonus": {
+            "syndicate_chips": 2,
+            "coins": 180
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 520,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 18,
+      "act": 2,
+      "act_title": "Act 2: Hologram Arcade Deck",
+      "title": "High-Heat Escape: Hologram Arcade Deck",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.7,
+      "speaker": "Zoya",
+      "dialogue": "Patrol units locked down the exit lanes of Hologram Arcade Deck! Dodge cruisers, hit Nitro on straights, and break the cordon!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "rain",
+        "distance": 2904,
+        "time_limit": 70,
+        "traffic": 13,
+        "police": 3,
+        "speed_mult": 1.32
+      },
+      "rewards": {
+        "coins": 940,
+        "nitro_cores": 2,
+        "scrap": 4
+      },
+      "flag_bonus": {
+        "flag": "s3_a2_stealth",
+        "effect": "less_traffic",
+        "text": "Camera spoof cleared 25% of highway traffic!"
+      }
+    },
+    {
+      "part_id": 19,
+      "act": 2,
+      "act_title": "Act 2: Hologram Arcade Deck",
+      "title": "Showdown vs Pixel Vex",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.7,
+      "speaker": "Pixel Vex",
+      "dialogue": "Think your garage heap can survive Hologram Arcade Deck? Prove it at 250 km/h—winner takes the district Blueprint!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "rain",
+        "distance": 3910,
+        "time_limit": 70,
+        "traffic": 13,
+        "police": 2,
+        "speed_mult": 1.32,
+        "boss_name": "PIXEL VEX",
+        "boss_color": 15485081
+      },
+      "rewards": {
+        "coins": 1080,
+        "syndicate_chips": 2,
+        "blueprints": 1,
+        "nitro_cores": 2
+      },
+      "flag_bonus": {
+        "flag": "s3_a2_nerf",
+        "effect": "slower_boss",
+        "text": "Pit sabotage cut Pixel Vex's turbo boost by 12%!"
+      }
+    },
+    {
+      "part_id": 20,
+      "act": 2,
+      "act_title": "Act 2: Hologram Arcade Deck",
+      "title": "Act 2 Cleared: Hologram Arcade Deck Intel",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Zoya",
+      "dialogue": "Hologram Arcade Deck belongs to Redline Rogues! Claim your Act 2 crew stash and prep for the next escalation.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Claim Act 2 Loot & Advance!",
+          "outcome": "Progress synced! Crew Rep surges and next sector opens.",
+          "bonus": {
+            "coins": 580,
+            "blueprints": 1,
+            "cipher_keys": 1
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 300,
+        "scrap": 4
+      }
+    },
+    {
+      "part_id": 21,
+      "act": 3,
+      "act_title": "Act 3: Midnight Ring Tunnel",
+      "title": "Midnight Ring Tunnel: Entry Reconnaissance",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Zoya",
+      "dialogue": "We just entered Midnight Ring Tunnel! Echoes in here make our exhaust sound like a fighter jet. Before we roll in hot, pick our tactical infiltration plan:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Spoof Traffic Cameras (Stealth)",
+          "outcome": "Traffic grids flash green! Fewer patrol cars ahead.",
+          "bonus": {
+            "coins": 315,
+            "cipher_keys": 1
+          },
+          "flag": "s3_a3_stealth"
+        },
+        {
+          "id": "b",
+          "label": "Overclock Exhaust Valves (Loud & Fast)",
+          "outcome": "Kiran grins wildly—starting with full Nitro!",
+          "bonus": {
+            "nitro_cores": 2,
+            "scrap": 2
+          },
+          "flag": "s3_a3_nitro"
+        },
+        {
+          "id": "c",
+          "label": "Bribe Night-Shift Lookout with Chai",
+          "outcome": "Lookout spills the secret crate stash location!",
+          "bonus": {
+            "coins": 472,
+            "syndicate_chips": 1
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 525,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 22,
+      "act": 3,
+      "act_title": "Act 3: Midnight Ring Tunnel",
+      "title": "Midnight Ring Tunnel Approach Sprint",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.7,
+      "speaker": "Kiran",
+      "dialogue": "Hit the throttle through Midnight Ring Tunnel! Weave past dense traffic, rack up Near-Miss combos, and reach the breach zone!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "clear",
+        "distance": 3420,
+        "time_limit": 73,
+        "traffic": 14,
+        "police": 2,
+        "speed_mult": 1.36
+      },
+      "rewards": {
+        "coins": 930,
+        "nitro_cores": 2,
+        "scrap": 3
+      },
+      "flag_bonus": {
+        "flag": "s3_a3_nitro",
+        "effect": "extra_nitro",
+        "text": "Overclocked exhaust gave you 100% starting Nitro!"
+      }
+    },
+    {
+      "part_id": 23,
+      "act": 3,
+      "act_title": "Act 3: Midnight Ring Tunnel",
+      "title": "Encrypted Syndicate Relay #3.3",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Zoya",
+      "dialogue": "Firewall gate locked! Tunnel vents cycle: 2, 4, 8, 16 -> next safe valve?",
+      "hint": "Solve Zoya's logic check carefully for rare loot!",
+      "choices": [
+        {
+          "id": "a",
+          "label": "32",
+          "outcome": "ACCESS GRANTED! Clean bypass earned bonus Cipher Key & Chips!",
+          "bonus": {
+            "cipher_keys": 1,
+            "syndicate_chips": 1,
+            "coins": 160
+          },
+          "flag": "s3_a3_hack"
+        },
+        {
+          "id": "b",
+          "label": "24",
+          "outcome": "ALARM TRIPPED! Zoya brute-forces the lock in 9 sweaty seconds while Kiran panics.",
+          "bonus": {
+            "coins": 70,
+            "scrap": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 525,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 24,
+      "act": 3,
+      "act_title": "Act 3: Midnight Ring Tunnel",
+      "title": "Midnight Ring Tunnel Perimeter Sniper Sweep",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.7,
+      "speaker": "Zoya",
+      "dialogue": "Shadow Rim's sharpshooters are guarding Midnight Ring Tunnel! Watch for red laser sights and detonate fuel drums for chain KOs!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "rain",
+        "targets": 12,
+        "barrels": 4,
+        "time_limit": 60,
+        "enemy_speed": 1.46,
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 970,
+        "cipher_keys": 1,
+        "scrap": 4
+      },
+      "flag_bonus": {
+        "flag": "s3_a3_hack",
+        "effect": "extra_time_10s",
+        "text": "Clean firewall hack gave you +10s jump on guards!"
+      }
+    },
+    {
+      "part_id": 25,
+      "act": 3,
+      "act_title": "Act 3: Midnight Ring Tunnel",
+      "title": "Greed Trap: Midnight Ring Tunnel Stash Vault",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Kiran",
+      "dialogue": "Found an unmarked Syndicate crate ticking with a 12-second silent lockout timer inside Midnight Ring Tunnel. Risk opening it?",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "RISK IT! Crack the Tumbler Now",
+          "outcome": "CLUTCH! Pulled a Blueprint + Syndicate Chips right before the shutter slammed!",
+          "bonus": {
+            "blueprints": 1,
+            "syndicate_chips": 2
+          },
+          "flag": "s3_a3_greed"
+        },
+        {
+          "id": "b",
+          "label": "Grab Loose Alloy Scrap & Bail",
+          "outcome": "Zero risk—clean haul of Scrap & Coins.",
+          "bonus": {
+            "scrap": 5,
+            "coins": 200
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 555
+      }
+    },
+    {
+      "part_id": 26,
+      "act": 3,
+      "act_title": "Act 3: Midnight Ring Tunnel",
+      "title": "Midnight Ring Tunnel Convoy Gunner Ambush",
+      "play_mode": "WEB_3D",
+      "web_mode": "gunner",
+      "est_minutes": 1.7,
+      "speaker": "Kiran",
+      "dialogue": "Shadow Rim sent armored escort SUVs to box us in! Lean out with your equipped firearm and shred their tires & barrels!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "rain",
+        "targets": 12,
+        "barrels": 4,
+        "time_limit": 60,
+        "enemy_speed": 1.46,
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 990,
+        "scrap": 5,
+        "nitro_cores": 1
+      }
+    },
+    {
+      "part_id": 27,
+      "act": 3,
+      "act_title": "Act 3: Midnight Ring Tunnel",
+      "title": "Kiran's Pit-Lane Sabotage (Shadow Rim)",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Kiran",
+      "dialogue": "Caught Shadow Rim's mechanic taking a nap beside their tuned coupe! One quick move before they wake up:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Detune Their Turbo Wastegate (-12% Boss Speed)",
+          "outcome": "Smooth sabotage! Shadow Rim loses top-end punch in the upcoming race!",
+          "bonus": {
+            "nitro_cores": 2
+          },
+          "flag": "s3_a3_nerf"
+        },
+        {
+          "id": "b",
+          "label": "Swipe Their Rare Syndicate Chip Case",
+          "outcome": "Greedy move! +2 Syndicate Chips, but Shadow Rim stays at 100% speed!",
+          "bonus": {
+            "syndicate_chips": 2,
+            "coins": 180
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 565,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 28,
+      "act": 3,
+      "act_title": "Act 3: Midnight Ring Tunnel",
+      "title": "High-Heat Escape: Midnight Ring Tunnel",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.7,
+      "speaker": "Zoya",
+      "dialogue": "Patrol units locked down the exit lanes of Midnight Ring Tunnel! Dodge cruisers, hit Nitro on straights, and break the cordon!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "clear",
+        "distance": 3184,
+        "time_limit": 73,
+        "traffic": 14,
+        "police": 3,
+        "speed_mult": 1.36
+      },
+      "rewards": {
+        "coins": 1010,
+        "nitro_cores": 2,
+        "scrap": 4
+      },
+      "flag_bonus": {
+        "flag": "s3_a3_stealth",
+        "effect": "less_traffic",
+        "text": "Camera spoof cleared 25% of highway traffic!"
+      }
+    },
+    {
+      "part_id": 29,
+      "act": 3,
+      "act_title": "Act 3: Midnight Ring Tunnel",
+      "title": "Showdown vs Shadow Rim",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.7,
+      "speaker": "Shadow Rim",
+      "dialogue": "Think your garage heap can survive Midnight Ring Tunnel? Prove it at 250 km/h—winner takes the district Blueprint!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "clear",
+        "distance": 4090,
+        "time_limit": 73,
+        "traffic": 14,
+        "police": 2,
+        "speed_mult": 1.36,
+        "boss_name": "SHADOW RIM",
+        "boss_color": 6514417
+      },
+      "rewards": {
+        "coins": 1150,
+        "syndicate_chips": 2,
+        "blueprints": 1,
+        "nitro_cores": 2
+      },
+      "flag_bonus": {
+        "flag": "s3_a3_nerf",
+        "effect": "slower_boss",
+        "text": "Pit sabotage cut Shadow Rim's turbo boost by 12%!"
+      }
+    },
+    {
+      "part_id": 30,
+      "act": 3,
+      "act_title": "Act 3: Midnight Ring Tunnel",
+      "title": "Act 3 Cleared: Midnight Ring Tunnel Intel",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Zoya",
+      "dialogue": "Midnight Ring Tunnel belongs to Redline Rogues! Claim your Act 3 crew stash and prep for the next escalation.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Claim Act 3 Loot & Advance!",
+          "outcome": "Progress synced! Crew Rep surges and next sector opens.",
+          "bonus": {
+            "coins": 670,
+            "blueprints": 0,
+            "cipher_keys": 1
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 300,
+        "scrap": 4
+      }
+    },
+    {
+      "part_id": 31,
+      "act": 4,
+      "act_title": "Act 4: Skyrail Depot",
+      "title": "Skyrail Depot: Entry Reconnaissance",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Zoya",
+      "dialogue": "We just entered Skyrail Depot! Skyrail guards wear glowing visors—impossible to miss through a 5X scope. Before we roll in hot, pick our tactical infiltration plan:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Spoof Traffic Cameras (Stealth)",
+          "outcome": "Traffic grids flash green! Fewer patrol cars ahead.",
+          "bonus": {
+            "coins": 342,
+            "cipher_keys": 1
+          },
+          "flag": "s3_a4_stealth"
+        },
+        {
+          "id": "b",
+          "label": "Overclock Exhaust Valves (Loud & Fast)",
+          "outcome": "Kiran grins wildly—starting with full Nitro!",
+          "bonus": {
+            "nitro_cores": 2,
+            "scrap": 2
+          },
+          "flag": "s3_a4_nitro"
+        },
+        {
+          "id": "c",
+          "label": "Bribe Night-Shift Lookout with Chai",
+          "outcome": "Lookout spills the secret crate stash location!",
+          "bonus": {
+            "coins": 513,
+            "syndicate_chips": 1
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 570,
+        "scrap": 4
+      }
+    },
+    {
+      "part_id": 32,
+      "act": 4,
+      "act_title": "Act 4: Skyrail Depot",
+      "title": "Skyrail Depot Approach Sprint",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.7,
+      "speaker": "Kiran",
+      "dialogue": "Hit the throttle through Skyrail Depot! Weave past dense traffic, rack up Near-Miss combos, and reach the breach zone!",
+      "mission_config": {
+        "biome": "harbor_night",
+        "weather": "rain",
+        "distance": 3580,
+        "time_limit": 76,
+        "traffic": 15,
+        "police": 3,
+        "speed_mult": 1.4
+      },
+      "rewards": {
+        "coins": 1000,
+        "nitro_cores": 2,
+        "scrap": 3
+      },
+      "flag_bonus": {
+        "flag": "s3_a4_nitro",
+        "effect": "extra_nitro",
+        "text": "Overclocked exhaust gave you 100% starting Nitro!"
+      }
+    },
+    {
+      "part_id": 33,
+      "act": 4,
+      "act_title": "Act 4: Skyrail Depot",
+      "title": "Encrypted Syndicate Relay #3.4",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Zoya",
+      "dialogue": "Firewall gate locked! Reverse the override pin '7-4-9-2' to drop the steel gate:",
+      "hint": "Solve Zoya's logic check carefully for rare loot!",
+      "choices": [
+        {
+          "id": "a",
+          "label": "2-9-4-7",
+          "outcome": "ACCESS GRANTED! Clean bypass earned bonus Cipher Key & Chips!",
+          "bonus": {
+            "cipher_keys": 1,
+            "syndicate_chips": 1,
+            "coins": 160
+          },
+          "flag": "s3_a4_hack"
+        },
+        {
+          "id": "b",
+          "label": "7-9-4-2",
+          "outcome": "ALARM TRIPPED! Zoya brute-forces the lock in 9 sweaty seconds while Kiran panics.",
+          "bonus": {
+            "coins": 70,
+            "scrap": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 570,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 34,
+      "act": 4,
+      "act_title": "Act 4: Skyrail Depot",
+      "title": "Skyrail Depot Perimeter Sniper Sweep",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.7,
+      "speaker": "Zoya",
+      "dialogue": "Pulse Zero's sharpshooters are guarding Skyrail Depot! Watch for red laser sights and detonate fuel drums for chain KOs!",
+      "mission_config": {
+        "biome": "harbor_night",
+        "weather": "rain",
+        "targets": 13,
+        "barrels": 3,
+        "time_limit": 62,
+        "enemy_speed": 1.53,
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 1040,
+        "cipher_keys": 1,
+        "scrap": 4
+      },
+      "flag_bonus": {
+        "flag": "s3_a4_hack",
+        "effect": "extra_time_10s",
+        "text": "Clean firewall hack gave you +10s jump on guards!"
+      }
+    },
+    {
+      "part_id": 35,
+      "act": 4,
+      "act_title": "Act 4: Skyrail Depot",
+      "title": "Greed Trap: Skyrail Depot Stash Vault",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Kiran",
+      "dialogue": "Found an unmarked Syndicate crate ticking with a 12-second silent lockout timer inside Skyrail Depot. Risk opening it?",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "RISK IT! Crack the Tumbler Now",
+          "outcome": "CLUTCH! Pulled a Blueprint + Syndicate Chips right before the shutter slammed!",
+          "bonus": {
+            "blueprints": 1,
+            "syndicate_chips": 2
+          },
+          "flag": "s3_a4_greed"
+        },
+        {
+          "id": "b",
+          "label": "Grab Loose Alloy Scrap & Bail",
+          "outcome": "Zero risk—clean haul of Scrap & Coins.",
+          "bonus": {
+            "scrap": 5,
+            "coins": 200
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 600
+      }
+    },
+    {
+      "part_id": 36,
+      "act": 4,
+      "act_title": "Act 4: Skyrail Depot",
+      "title": "Skyrail Depot Convoy Gunner Ambush",
+      "play_mode": "WEB_3D",
+      "web_mode": "gunner",
+      "est_minutes": 1.7,
+      "speaker": "Kiran",
+      "dialogue": "Pulse Zero sent armored escort SUVs to box us in! Lean out with your equipped firearm and shred their tires & barrels!",
+      "mission_config": {
+        "biome": "harbor_night",
+        "weather": "rain",
+        "targets": 13,
+        "barrels": 4,
+        "time_limit": 62,
+        "enemy_speed": 1.53,
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 1060,
+        "scrap": 5,
+        "nitro_cores": 1
+      }
+    },
+    {
+      "part_id": 37,
+      "act": 4,
+      "act_title": "Act 4: Skyrail Depot",
+      "title": "Kiran's Pit-Lane Sabotage (Pulse Zero)",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Kiran",
+      "dialogue": "Caught Pulse Zero's mechanic taking a nap beside their tuned coupe! One quick move before they wake up:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Detune Their Turbo Wastegate (-12% Boss Speed)",
+          "outcome": "Smooth sabotage! Pulse Zero loses top-end punch in the upcoming race!",
+          "bonus": {
+            "nitro_cores": 2
+          },
+          "flag": "s3_a4_nerf"
+        },
+        {
+          "id": "b",
+          "label": "Swipe Their Rare Syndicate Chip Case",
+          "outcome": "Greedy move! +2 Syndicate Chips, but Pulse Zero stays at 100% speed!",
+          "bonus": {
+            "syndicate_chips": 2,
+            "coins": 180
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 610,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 38,
+      "act": 4,
+      "act_title": "Act 4: Skyrail Depot",
+      "title": "High-Heat Escape: Skyrail Depot",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.7,
+      "speaker": "Zoya",
+      "dialogue": "Patrol units locked down the exit lanes of Skyrail Depot! Dodge cruisers, hit Nitro on straights, and break the cordon!",
+      "mission_config": {
+        "biome": "harbor_night",
+        "weather": "rain",
+        "distance": 3464,
+        "time_limit": 76,
+        "traffic": 15,
+        "police": 4,
+        "speed_mult": 1.4
+      },
+      "rewards": {
+        "coins": 1080,
+        "nitro_cores": 2,
+        "scrap": 4
+      },
+      "flag_bonus": {
+        "flag": "s3_a4_stealth",
+        "effect": "less_traffic",
+        "text": "Camera spoof cleared 25% of highway traffic!"
+      }
+    },
+    {
+      "part_id": 39,
+      "act": 4,
+      "act_title": "Act 4: Skyrail Depot",
+      "title": "Showdown vs Pulse Zero",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.7,
+      "speaker": "Pulse Zero",
+      "dialogue": "Think your garage heap can survive Skyrail Depot? Prove it at 250 km/h—winner takes the district Blueprint!",
+      "mission_config": {
+        "biome": "harbor_night",
+        "weather": "rain",
+        "distance": 4270,
+        "time_limit": 76,
+        "traffic": 15,
+        "police": 3,
+        "speed_mult": 1.4,
+        "boss_name": "PULSE ZERO",
+        "boss_color": 1357990
+      },
+      "rewards": {
+        "coins": 1220,
+        "syndicate_chips": 2,
+        "blueprints": 1,
+        "nitro_cores": 2
+      },
+      "flag_bonus": {
+        "flag": "s3_a4_nerf",
+        "effect": "slower_boss",
+        "text": "Pit sabotage cut Pulse Zero's turbo boost by 12%!"
+      }
+    },
+    {
+      "part_id": 40,
+      "act": 4,
+      "act_title": "Act 4: Skyrail Depot",
+      "title": "Act 4 Cleared: Skyrail Depot Intel",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Zoya",
+      "dialogue": "Skyrail Depot belongs to Redline Rogues! Claim your Act 4 crew stash and prep for the next escalation.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Claim Act 4 Loot & Advance!",
+          "outcome": "Progress synced! Crew Rep surges and next sector opens.",
+          "bonus": {
+            "coins": 760,
+            "blueprints": 1,
+            "cipher_keys": 1
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 300,
+        "scrap": 4
+      }
+    },
+    {
+      "part_id": 41,
+      "act": 5,
+      "act_title": "Act 5: Corrupt Precinct Garage",
+      "title": "Corrupt Precinct Garage: Entry Reconnaissance",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Zoya",
+      "dialogue": "We just entered Corrupt Precinct Garage! Inspector Dholak secretly tipped us off about Vance's dirty precinct! Before we roll in hot, pick our tactical infiltration plan:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Spoof Traffic Cameras (Stealth)",
+          "outcome": "Traffic grids flash green! Fewer patrol cars ahead.",
+          "bonus": {
+            "coins": 369,
+            "cipher_keys": 1
+          },
+          "flag": "s3_a5_stealth"
+        },
+        {
+          "id": "b",
+          "label": "Overclock Exhaust Valves (Loud & Fast)",
+          "outcome": "Kiran grins wildly—starting with full Nitro!",
+          "bonus": {
+            "nitro_cores": 2,
+            "scrap": 2
+          },
+          "flag": "s3_a5_nitro"
+        },
+        {
+          "id": "c",
+          "label": "Bribe Night-Shift Lookout with Chai",
+          "outcome": "Lookout spills the secret crate stash location!",
+          "bonus": {
+            "coins": 553,
+            "syndicate_chips": 1
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 615,
+        "scrap": 4
+      }
+    },
+    {
+      "part_id": 42,
+      "act": 5,
+      "act_title": "Act 5: Corrupt Precinct Garage",
+      "title": "Corrupt Precinct Garage Approach Sprint",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.7,
+      "speaker": "Kiran",
+      "dialogue": "Hit the throttle through Corrupt Precinct Garage! Weave past dense traffic, rack up Near-Miss combos, and reach the breach zone!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "storm",
+        "distance": 3740,
+        "time_limit": 79,
+        "traffic": 16,
+        "police": 3,
+        "speed_mult": 1.44
+      },
+      "rewards": {
+        "coins": 1070,
+        "nitro_cores": 2,
+        "scrap": 3
+      },
+      "flag_bonus": {
+        "flag": "s3_a5_nitro",
+        "effect": "extra_nitro",
+        "text": "Overclocked exhaust gave you 100% starting Nitro!"
+      }
+    },
+    {
+      "part_id": 43,
+      "act": 5,
+      "act_title": "Act 5: Corrupt Precinct Garage",
+      "title": "Encrypted Syndicate Relay #3.5",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Zoya",
+      "dialogue": "Firewall gate locked! If 4 cruisers split 100L of fuel equally, each tank gets?",
+      "hint": "Solve Zoya's logic check carefully for rare loot!",
+      "choices": [
+        {
+          "id": "a",
+          "label": "25L",
+          "outcome": "ACCESS GRANTED! Clean bypass earned bonus Cipher Key & Chips!",
+          "bonus": {
+            "cipher_keys": 1,
+            "syndicate_chips": 1,
+            "coins": 160
+          },
+          "flag": "s3_a5_hack"
+        },
+        {
+          "id": "b",
+          "label": "20L",
+          "outcome": "ALARM TRIPPED! Zoya brute-forces the lock in 9 sweaty seconds while Kiran panics.",
+          "bonus": {
+            "coins": 70,
+            "scrap": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 615,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 44,
+      "act": 5,
+      "act_title": "Act 5: Corrupt Precinct Garage",
+      "title": "Corrupt Precinct Garage Perimeter Sniper Sweep",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.7,
+      "speaker": "Zoya",
+      "dialogue": "Capt. Vance's sharpshooters are guarding Corrupt Precinct Garage! Watch for red laser sights and detonate fuel drums for chain KOs!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "rain",
+        "targets": 14,
+        "barrels": 4,
+        "time_limit": 64,
+        "enemy_speed": 1.6,
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 1110,
+        "cipher_keys": 1,
+        "scrap": 4
+      },
+      "flag_bonus": {
+        "flag": "s3_a5_hack",
+        "effect": "extra_time_10s",
+        "text": "Clean firewall hack gave you +10s jump on guards!"
+      }
+    },
+    {
+      "part_id": 45,
+      "act": 5,
+      "act_title": "Act 5: Corrupt Precinct Garage",
+      "title": "Greed Trap: Corrupt Precinct Garage Stash Vault",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Kiran",
+      "dialogue": "Found an unmarked Syndicate crate ticking with a 12-second silent lockout timer inside Corrupt Precinct Garage. Risk opening it?",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "RISK IT! Crack the Tumbler Now",
+          "outcome": "CLUTCH! Pulled a Blueprint + Syndicate Chips right before the shutter slammed!",
+          "bonus": {
+            "blueprints": 1,
+            "syndicate_chips": 2
+          },
+          "flag": "s3_a5_greed"
+        },
+        {
+          "id": "b",
+          "label": "Grab Loose Alloy Scrap & Bail",
+          "outcome": "Zero risk—clean haul of Scrap & Coins.",
+          "bonus": {
+            "scrap": 5,
+            "coins": 200
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 645
+      }
+    },
+    {
+      "part_id": 46,
+      "act": 5,
+      "act_title": "Act 5: Corrupt Precinct Garage",
+      "title": "Corrupt Precinct Garage Convoy Gunner Ambush",
+      "play_mode": "WEB_3D",
+      "web_mode": "gunner",
+      "est_minutes": 1.7,
+      "speaker": "Kiran",
+      "dialogue": "Capt. Vance sent armored escort SUVs to box us in! Lean out with your equipped firearm and shred their tires & barrels!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "rain",
+        "targets": 14,
+        "barrels": 4,
+        "time_limit": 64,
+        "enemy_speed": 1.6,
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 1130,
+        "scrap": 5,
+        "nitro_cores": 1
+      }
+    },
+    {
+      "part_id": 47,
+      "act": 5,
+      "act_title": "Act 5: Corrupt Precinct Garage",
+      "title": "Kiran's Pit-Lane Sabotage (Capt. Vance)",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Kiran",
+      "dialogue": "Caught Capt. Vance's mechanic taking a nap beside their tuned coupe! One quick move before they wake up:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Detune Their Turbo Wastegate (-12% Boss Speed)",
+          "outcome": "Smooth sabotage! Capt. Vance loses top-end punch in the upcoming race!",
+          "bonus": {
+            "nitro_cores": 2
+          },
+          "flag": "s3_a5_nerf"
+        },
+        {
+          "id": "b",
+          "label": "Swipe Their Rare Syndicate Chip Case",
+          "outcome": "Greedy move! +2 Syndicate Chips, but Capt. Vance stays at 100% speed!",
+          "bonus": {
+            "syndicate_chips": 2,
+            "coins": 180
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 655,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 48,
+      "act": 5,
+      "act_title": "Act 5: Corrupt Precinct Garage",
+      "title": "High-Heat Escape: Corrupt Precinct Garage",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.7,
+      "speaker": "Zoya",
+      "dialogue": "Patrol units locked down the exit lanes of Corrupt Precinct Garage! Dodge cruisers, hit Nitro on straights, and break the cordon!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "storm",
+        "distance": 3744,
+        "time_limit": 79,
+        "traffic": 16,
+        "police": 4,
+        "speed_mult": 1.44,
+        "nitro_disabled": true
+      },
+      "rewards": {
+        "coins": 1150,
+        "nitro_cores": 2,
+        "scrap": 4
+      },
+      "flag_bonus": {
+        "flag": "s3_a5_stealth",
+        "effect": "less_traffic",
+        "text": "Camera spoof cleared 25% of highway traffic!"
+      }
+    },
+    {
+      "part_id": 49,
+      "act": 5,
+      "act_title": "Act 5: Corrupt Precinct Garage",
+      "title": "Showdown vs Capt. Vance",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.7,
+      "speaker": "Capt. Vance",
+      "dialogue": "Think your garage heap can survive Corrupt Precinct Garage? Prove it at 250 km/h—winner takes the district Blueprint!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "storm",
+        "distance": 4450,
+        "time_limit": 79,
+        "traffic": 16,
+        "police": 3,
+        "speed_mult": 1.44,
+        "boss_name": "CAPT. VANCE",
+        "boss_color": 3900150
+      },
+      "rewards": {
+        "coins": 1290,
+        "syndicate_chips": 2,
+        "blueprints": 1,
+        "nitro_cores": 2
+      },
+      "flag_bonus": {
+        "flag": "s3_a5_nerf",
+        "effect": "slower_boss",
+        "text": "Pit sabotage cut Capt. Vance's turbo boost by 12%!"
+      }
+    },
+    {
+      "part_id": 50,
+      "act": 5,
+      "act_title": "Act 5: Corrupt Precinct Garage",
+      "title": "Act 5 Cleared: Corrupt Precinct Garage Intel",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Zoya",
+      "dialogue": "Corrupt Precinct Garage belongs to Redline Rogues! Claim your Act 5 crew stash and prep for the next escalation.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Claim Act 5 Loot & Advance!",
+          "outcome": "Progress synced! Crew Rep surges and next sector opens.",
+          "bonus": {
+            "coins": 850,
+            "blueprints": 0,
+            "cipher_keys": 1
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 300,
+        "scrap": 4
+      }
+    },
+    {
+      "part_id": 51,
+      "act": 6,
+      "act_title": "Act 6: Phantom Core Megatunnel",
+      "title": "Phantom Core Megatunnel: Entry Reconnaissance",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Zoya",
+      "dialogue": "We just entered Phantom Core Megatunnel! Kuro Phantom himself just unlocked the Megatunnel shutters! Before we roll in hot, pick our tactical infiltration plan:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Spoof Traffic Cameras (Stealth)",
+          "outcome": "Traffic grids flash green! Fewer patrol cars ahead.",
+          "bonus": {
+            "coins": 396,
+            "cipher_keys": 1
+          },
+          "flag": "s3_a6_stealth"
+        },
+        {
+          "id": "b",
+          "label": "Overclock Exhaust Valves (Loud & Fast)",
+          "outcome": "Kiran grins wildly—starting with full Nitro!",
+          "bonus": {
+            "nitro_cores": 2,
+            "scrap": 2
+          },
+          "flag": "s3_a6_nitro"
+        },
+        {
+          "id": "c",
+          "label": "Bribe Night-Shift Lookout with Chai",
+          "outcome": "Lookout spills the secret crate stash location!",
+          "bonus": {
+            "coins": 594,
+            "syndicate_chips": 1
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 660,
+        "scrap": 5
+      }
+    },
+    {
+      "part_id": 52,
+      "act": 6,
+      "act_title": "Act 6: Phantom Core Megatunnel",
+      "title": "Phantom Core Megatunnel Approach Sprint",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.7,
+      "speaker": "Kiran",
+      "dialogue": "Hit the throttle through Phantom Core Megatunnel! Weave past dense traffic, rack up Near-Miss combos, and reach the breach zone!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "rain",
+        "distance": 3900,
+        "time_limit": 82,
+        "traffic": 17,
+        "police": 4,
+        "speed_mult": 1.48
+      },
+      "rewards": {
+        "coins": 1140,
+        "nitro_cores": 2,
+        "scrap": 3
+      },
+      "flag_bonus": {
+        "flag": "s3_a6_nitro",
+        "effect": "extra_nitro",
+        "text": "Overclocked exhaust gave you 100% starting Nitro!"
+      }
+    },
+    {
+      "part_id": 53,
+      "act": 6,
+      "act_title": "Act 6: Phantom Core Megatunnel",
+      "title": "Encrypted Syndicate Relay #3.6",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Zoya",
+      "dialogue": "Firewall gate locked! Final Metro Cipher: (15 x 4) - 12 = ?",
+      "hint": "Solve Zoya's logic check carefully for rare loot!",
+      "choices": [
+        {
+          "id": "a",
+          "label": "48",
+          "outcome": "ACCESS GRANTED! Clean bypass earned bonus Cipher Key & Chips!",
+          "bonus": {
+            "cipher_keys": 1,
+            "syndicate_chips": 1,
+            "coins": 160
+          },
+          "flag": "s3_a6_hack"
+        },
+        {
+          "id": "b",
+          "label": "52",
+          "outcome": "ALARM TRIPPED! Zoya brute-forces the lock in 9 sweaty seconds while Kiran panics.",
+          "bonus": {
+            "coins": 70,
+            "scrap": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 660,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 54,
+      "act": 6,
+      "act_title": "Act 6: Phantom Core Megatunnel",
+      "title": "Phantom Core Megatunnel Perimeter Sniper Sweep",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.7,
+      "speaker": "Zoya",
+      "dialogue": "Kuro Phantom's sharpshooters are guarding Phantom Core Megatunnel! Watch for red laser sights and detonate fuel drums for chain KOs!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "rain",
+        "targets": 15,
+        "barrels": 3,
+        "time_limit": 66,
+        "enemy_speed": 1.67,
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 1180,
+        "cipher_keys": 1,
+        "scrap": 4
+      },
+      "flag_bonus": {
+        "flag": "s3_a6_hack",
+        "effect": "extra_time_10s",
+        "text": "Clean firewall hack gave you +10s jump on guards!"
+      }
+    },
+    {
+      "part_id": 55,
+      "act": 6,
+      "act_title": "Act 6: Phantom Core Megatunnel",
+      "title": "Greed Trap: Phantom Core Megatunnel Stash Vault",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Kiran",
+      "dialogue": "Found an unmarked Syndicate crate ticking with a 12-second silent lockout timer inside Phantom Core Megatunnel. Risk opening it?",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "RISK IT! Crack the Tumbler Now",
+          "outcome": "CLUTCH! Pulled a Blueprint + Syndicate Chips right before the shutter slammed!",
+          "bonus": {
+            "blueprints": 1,
+            "syndicate_chips": 2
+          },
+          "flag": "s3_a6_greed"
+        },
+        {
+          "id": "b",
+          "label": "Grab Loose Alloy Scrap & Bail",
+          "outcome": "Zero risk—clean haul of Scrap & Coins.",
+          "bonus": {
+            "scrap": 5,
+            "coins": 200
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 690
+      }
+    },
+    {
+      "part_id": 56,
+      "act": 6,
+      "act_title": "Act 6: Phantom Core Megatunnel",
+      "title": "Phantom Core Megatunnel Convoy Gunner Ambush",
+      "play_mode": "WEB_3D",
+      "web_mode": "gunner",
+      "est_minutes": 1.7,
+      "speaker": "Kiran",
+      "dialogue": "Kuro Phantom sent armored escort SUVs to box us in! Lean out with your equipped firearm and shred their tires & barrels!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "rain",
+        "targets": 15,
+        "barrels": 4,
+        "time_limit": 66,
+        "enemy_speed": 1.67,
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 1200,
+        "scrap": 5,
+        "nitro_cores": 1
+      }
+    },
+    {
+      "part_id": 57,
+      "act": 6,
+      "act_title": "Act 6: Phantom Core Megatunnel",
+      "title": "Kiran's Pit-Lane Sabotage (Kuro Phantom)",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Kiran",
+      "dialogue": "Caught Kuro Phantom's mechanic taking a nap beside their tuned coupe! One quick move before they wake up:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Detune Their Turbo Wastegate (-12% Boss Speed)",
+          "outcome": "Smooth sabotage! Kuro Phantom loses top-end punch in the upcoming race!",
+          "bonus": {
+            "nitro_cores": 2
+          },
+          "flag": "s3_a6_nerf"
+        },
+        {
+          "id": "b",
+          "label": "Swipe Their Rare Syndicate Chip Case",
+          "outcome": "Greedy move! +2 Syndicate Chips, but Kuro Phantom stays at 100% speed!",
+          "bonus": {
+            "syndicate_chips": 2,
+            "coins": 180
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 700,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 58,
+      "act": 6,
+      "act_title": "Act 6: Phantom Core Megatunnel",
+      "title": "High-Heat Escape: Phantom Core Megatunnel",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.7,
+      "speaker": "Zoya",
+      "dialogue": "Patrol units locked down the exit lanes of Phantom Core Megatunnel! Dodge cruisers, hit Nitro on straights, and break the cordon!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "rain",
+        "distance": 4024,
+        "time_limit": 82,
+        "traffic": 17,
+        "police": 4,
+        "speed_mult": 1.48
+      },
+      "rewards": {
+        "coins": 1220,
+        "nitro_cores": 2,
+        "scrap": 4
+      },
+      "flag_bonus": {
+        "flag": "s3_a6_stealth",
+        "effect": "less_traffic",
+        "text": "Camera spoof cleared 25% of highway traffic!"
+      }
+    },
+    {
+      "part_id": 59,
+      "act": 6,
+      "act_title": "Act 6: Phantom Core Megatunnel",
+      "title": "BOSS FINALE: KURO PHANTOM",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.7,
+      "speaker": "KURO PHANTOM",
+      "dialogue": "Think your garage heap can survive Phantom Core Megatunnel? Prove it at 250 km/h—winner takes the district Blueprint!",
+      "mission_config": {
+        "biome": "neon_city",
+        "weather": "rain",
+        "distance": 4630,
+        "time_limit": 82,
+        "traffic": 17,
+        "police": 4,
+        "speed_mult": 1.48,
+        "boss_name": "KURO PHANTOM",
+        "boss_color": 9647082
+      },
+      "rewards": {
+        "coins": 1360,
+        "syndicate_chips": 2,
+        "blueprints": 2,
+        "nitro_cores": 2
+      },
+      "flag_bonus": {
+        "flag": "s3_a6_nerf",
+        "effect": "slower_boss",
+        "text": "Pit sabotage cut Kuro Phantom's turbo boost by 12%!"
+      }
+    },
+    {
+      "part_id": 60,
+      "act": 6,
+      "act_title": "Act 6: Phantom Core Megatunnel",
+      "title": "Act 6 Cleared: Phantom Core Megatunnel Intel",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.3,
+      "speaker": "Zoya",
+      "dialogue": "Phantom Core Megatunnel belongs to Redline Rogues! Claim your Act 6 crew stash and prep for the next escalation.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Claim Act 6 Loot & Advance!",
+          "outcome": "Progress synced! Crew Rep surges and next sector opens.",
+          "bonus": {
+            "coins": 940,
+            "blueprints": 1,
+            "cipher_keys": 1
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 300,
+        "scrap": 4
+      }
+    }
+  ]
+}

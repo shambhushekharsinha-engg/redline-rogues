@@ -1,0 +1,867 @@
+import json
+import os
+import secrets
+import sqlite3
+import uuid
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Set
+
+CURRENCIES = ("coins", "scrap", "nitro_cores", "cipher_keys", "syndicate_chips", "blueprints")
+
+# Partial-rights caps for ADMIN role (SUDO has unlimited rights)
+ADMIN_GIFT_CAPS = {
+    "coins": 1000,
+    "scrap": 5,
+    "nitro_cores": 3,
+    "cipher_keys": 2,
+    "syndicate_chips": 2,
+    "blueprints": 1,
+}
+
+CRATE_TABLE = [
+    {"id": "coins_pack", "label": "450 Gold Coins", "odds": 0.40, "rewards": {"coins": 450}},
+    {"id": "scrap_pack", "label": "5 Alloy Scrap + 150 Coins", "odds": 0.25, "rewards": {"scrap": 5, "coins": 150}},
+    {"id": "nitro_pack", "label": "2 Nitro Cores + 200 Coins", "odds": 0.18, "rewards": {"nitro_cores": 2, "coins": 200}},
+    {"id": "chip_pack", "label": "2 Syndicate Chips", "odds": 0.12, "rewards": {"syndicate_chips": 2}},
+    {"id": "blueprint_jackpot", "label": "1 Rare Blueprint + 500 Coins", "odds": 0.05, "rewards": {"blueprints": 1, "coins": 500}},
+]
+
+
+def utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def utc_today_str() -> str:
+    return datetime.now(timezone.utc).date().isoformat()
+
+
+def _gen_referral_code() -> str:
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    return "ROGUE-" + "".join(secrets.choice(alphabet) for _ in range(5))
+
+
+class Database:
+    """Transactional SQLite repository (PostgreSQL-compatible schema for Supabase/Neon)."""
+
+    def __init__(self, db_path: Optional[str] = None):
+        env_url = os.getenv("DATABASE_URL", "sqlite:///./redline_rogues.db")
+        if db_path:
+            self.db_path = db_path
+        elif env_url.startswith("sqlite:///"):
+            self.db_path = env_url.replace("sqlite:///", "", 1)
+        else:
+            self.db_path = "./redline_rogues.db"
+        self.init_db()
+
+    @contextmanager
+    def connect(self):
+        conn = sqlite3.connect(self.db_path, timeout=15.0)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA foreign_keys=ON;")
+        conn.execute("PRAGMA busy_timeout=5000;")
+        try:
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def init_db(self) -> None:
+        schema_file = Path(__file__).parent / "schema.sql"
+        schema_sql = schema_file.read_text(encoding="utf-8")
+        with self.connect() as conn:
+            conn.executescript(schema_sql)
+            # Forward migrations for older DBs
+            user_cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+            for col_name, col_def in [
+                ("equipped_weapon", "TEXT NOT NULL DEFAULT 'ghost_pistol'"),
+                ("referral_code", "TEXT"),
+                ("referred_by", "TEXT"),
+                ("login_streak", "INT NOT NULL DEFAULT 0"),
+                ("last_daily_claim", "TEXT"),
+                ("role", "TEXT NOT NULL DEFAULT 'user'"),
+                ("is_banned", "INT NOT NULL DEFAULT 0"),
+                ("ban_reason", "TEXT"),
+                ("is_shadowbanned", "INT NOT NULL DEFAULT 0"),
+                ("muted_until", "TEXT"),
+                ("warnings_count", "INT NOT NULL DEFAULT 0"),
+                ("risk_score", "INT NOT NULL DEFAULT 0"),
+                ("captcha_required", "INT NOT NULL DEFAULT 0"),
+            ]:
+                if col_name not in user_cols:
+                    conn.execute(f"ALTER TABLE users ADD COLUMN {col_name} {col_def}")
+            g_cols = {r["name"] for r in conn.execute("PRAGMA table_info(garage_upgrades)").fetchall()}
+            if "unlocked_weapons_json" not in g_cols:
+                conn.execute('''ALTER TABLE garage_upgrades ADD COLUMN unlocked_weapons_json TEXT NOT NULL DEFAULT '["ghost_pistol"]' ''')
+
+            now = utc_now_iso()
+            defaults = {
+                "ads_enabled": os.getenv("ADS_ENABLED", "false").lower() == "true",
+                "shop_enabled": os.getenv("SHOP_ENABLED", "false").lower() == "true",
+                "maintenance_mode": os.getenv("MAINTENANCE_MODE", "false").lower() == "true",
+                "web_shop_methods": ["UPI", "PayPal"],
+                "telegram_shop_methods": ["Telegram Stars (XTR)"],
+                "play_shop_methods": ["Google Play Billing"],
+                "min_dau_for_ads": 1000,
+                "crate_odds": [{"label": c["label"], "odds_pct": int(round(c["odds"] * 100))} for c in CRATE_TABLE],
+            }
+            for k, v in defaults.items():
+                conn.execute(
+                    "INSERT OR IGNORE INTO remote_config (key, value_json, updated_at) VALUES (?, ?, ?)",
+                    (k, json.dumps(v), now),
+                )
+
+    def get_remote_config(self) -> Dict[str, Any]:
+        with self.connect() as conn:
+            rows = conn.execute("SELECT key, value_json FROM remote_config").fetchall()
+            return {r["key"]: json.loads(r["value_json"]) for r in rows}
+
+    def set_remote_config(self, key: str, value: Any) -> Dict[str, Any]:
+        with self.connect() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO remote_config (key, value_json, updated_at) VALUES (?, ?, ?)",
+                (key, json.dumps(value), utc_now_iso()),
+            )
+        return self.get_remote_config()
+
+    # ---------------- Users & Identities ----------------
+    def create_user(
+        self,
+        runner_name: str,
+        provider: str,
+        provider_user_id: str,
+        password_hash: Optional[str] = None,
+        home_city: str = "Mumbai, IN",
+        country_code: str = "IN",
+        referral_code_used: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        user_id = str(uuid.uuid4())
+        now = utc_now_iso()
+        clean_name = (runner_name or "RogueRunner").strip()[:32] or "RogueRunner"
+        my_ref = _gen_referral_code()
+        with self.connect() as conn:
+            referrer_id = None
+            if referral_code_used:
+                ref_row = conn.execute(
+                    "SELECT user_id FROM users WHERE referral_code = ?",
+                    (referral_code_used.strip().upper(),),
+                ).fetchone()
+                if ref_row:
+                    referrer_id = ref_row["user_id"]
+
+            conn.execute(
+                """INSERT INTO users (
+                    user_id, runner_name, home_city, country_code, referral_code, referred_by, created_at, last_seen_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (user_id, clean_name, home_city, country_code, my_ref, referrer_id, now, now),
+            )
+            conn.execute(
+                """INSERT INTO auth_identities (
+                    user_id, provider, provider_user_id, password_hash, linked_at
+                ) VALUES (?, ?, ?, ?, ?)""",
+                (user_id, provider, str(provider_user_id), password_hash, now),
+            )
+            conn.execute(
+                "INSERT INTO garage_upgrades (user_id, updated_at) VALUES (?, ?)",
+                (user_id, now),
+            )
+            conn.execute(
+                """INSERT INTO wallet_ledger (user_id, currency, delta, balance_after, reason, ref_id, created_at)
+                   VALUES (?, 'coins', 300, 300, 'starter_pack', 'init', ?)""",
+                (user_id, now),
+            )
+            if referrer_id:
+                conn.execute(
+                    "INSERT OR IGNORE INTO referrals (referrer_id, referred_id, is_verified_active, created_at) VALUES (?, ?, 0, ?)",
+                    (referrer_id, user_id, now),
+                )
+        return self.get_user_bundle(user_id)
+
+    def find_identity(self, provider: str, provider_user_id: str) -> Optional[Dict[str, Any]]:
+        with self.connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM auth_identities WHERE provider = ? AND provider_user_id = ?",
+                (provider, str(provider_user_id)),
+            ).fetchone()
+            return dict(row) if row else None
+
+    def find_user_by_tg_or_query(self, query: str) -> Optional[Dict[str, Any]]:
+        q = str(query).strip()
+        ident = self.find_identity("telegram", q)
+        if ident:
+            return self.get_user_bundle(ident["user_id"])
+        with self.connect() as conn:
+            row = conn.execute(
+                "SELECT user_id FROM users WHERE user_id = ? OR LOWER(runner_name) = LOWER(?) OR referral_code = UPPER(?)",
+                (q, q, q),
+            ).fetchone()
+            if row:
+                return self.get_user_bundle(row["user_id"])
+        return None
+
+    def link_identity(
+        self, user_id: str, provider: str, provider_user_id: str, password_hash: Optional[str] = None
+    ) -> bool:
+        now = utc_now_iso()
+        with self.connect() as conn:
+            existing = conn.execute(
+                "SELECT user_id FROM auth_identities WHERE provider = ? AND provider_user_id = ?",
+                (provider, str(provider_user_id)),
+            ).fetchone()
+            if existing:
+                return existing["user_id"] == user_id
+            conn.execute(
+                """INSERT INTO auth_identities (user_id, provider, provider_user_id, password_hash, linked_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (user_id, provider, str(provider_user_id), password_hash, now),
+            )
+            return True
+
+    def get_user_bundle(self, user_id: str) -> Optional[Dict[str, Any]]:
+        with self.connect() as conn:
+            u = conn.execute("SELECT * FROM users WHERE user_id = ?", (user_id,)).fetchone()
+            if not u:
+                return None
+            u_dict = dict(u)
+            if not u_dict.get("referral_code"):
+                code = _gen_referral_code()
+                conn.execute("UPDATE users SET referral_code = ? WHERE user_id = ?", (code, user_id))
+                u_dict["referral_code"] = code
+
+            g = conn.execute("SELECT * FROM garage_upgrades WHERE user_id = ?", (user_id,)).fetchone()
+            prog = conn.execute(
+                "SELECT chapter_id, stage_id, part_id, choice_id, score, completed_via, completed_at FROM stage_progress WHERE user_id = ? ORDER BY stage_id ASC, part_id ASC",
+                (user_id,),
+            ).fetchall()
+            flags = conn.execute("SELECT flag_key, flag_value FROM user_flags WHERE user_id = ?", (user_id,)).fetchall()
+            ids = conn.execute("SELECT provider, provider_user_id, linked_at FROM auth_identities WHERE user_id = ?", (user_id,)).fetchall()
+            refs_total = conn.execute("SELECT COUNT(*) AS c FROM referrals WHERE referrer_id = ?", (user_id,)).fetchone()["c"]
+            refs_verified = conn.execute("SELECT COUNT(*) AS c FROM referrals WHERE referrer_id = ? AND is_verified_active = 1", (user_id,)).fetchone()["c"]
+            claimed_tiers = [r["tier"] for r in conn.execute("SELECT tier FROM referral_tier_claims WHERE user_id = ?", (user_id,)).fetchall()]
+            recent_ledger = conn.execute(
+                "SELECT currency, delta, balance_after, reason, created_at FROM wallet_ledger WHERE user_id = ? ORDER BY id DESC LIMIT 6",
+                (user_id,),
+            ).fetchall()
+
+            conn.execute("UPDATE users SET last_seen_at = ? WHERE user_id = ?", (utc_now_iso(), user_id))
+            garage_dict = dict(g) if g else {}
+            if "unlocked_cars_json" in garage_dict:
+                garage_dict["unlocked_cars"] = json.loads(garage_dict.pop("unlocked_cars_json"))
+            if "unlocked_weapons_json" in garage_dict:
+                garage_dict["unlocked_weapons"] = json.loads(garage_dict.pop("unlocked_weapons_json"))
+
+            return {
+                "user": u_dict,
+                "garage": garage_dict,
+                "completed_parts": [dict(r) for r in prog],
+                "flags": {r["flag_key"]: r["flag_value"] for r in flags},
+                "identities": [dict(r) for r in ids],
+                "recent_ledger": [dict(r) for r in recent_ledger],
+                "referrals": {
+                    "code": u_dict["referral_code"],
+                    "total_invited": refs_total,
+                    "verified_active": refs_verified,
+                    "claimed_tiers": claimed_tiers,
+                },
+            }
+
+    def update_profile(
+        self,
+        user_id: str,
+        runner_name: Optional[str] = None,
+        home_city: Optional[str] = None,
+        car_color: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        with self.connect() as conn:
+            if runner_name:
+                conn.execute("UPDATE users SET runner_name = ? WHERE user_id = ?", (runner_name.strip()[:32], user_id))
+            if home_city:
+                cc = home_city.split(",")[-1].strip()[:3].upper() if "," in home_city else "GLB"
+                conn.execute("UPDATE users SET home_city = ?, country_code = ? WHERE user_id = ?", (home_city.strip()[:48], cc, user_id))
+            if car_color and car_color.startswith("#") and len(car_color) == 7:
+                conn.execute("UPDATE users SET car_color = ? WHERE user_id = ?", (car_color, user_id))
+        return self.get_user_bundle(user_id)
+
+    # ---------------- RBAC (Sudo / Admin / User) & Moderation ----------------
+    def resolve_role(self, tg_id: str, env_sudo_ids: Set[str]) -> str:
+        tg_s = str(tg_id)
+        if tg_s in env_sudo_ids:
+            return "sudo"
+        ident = self.find_identity("telegram", tg_s)
+        if not ident:
+            return "user"
+        with self.connect() as conn:
+            row = conn.execute("SELECT role FROM users WHERE user_id = ?", (ident["user_id"],)).fetchone()
+            return row["role"] if row and row["role"] in ("sudo", "admin", "user") else "user"
+
+    def set_role_by_tg_id(self, target_tg_id: str, new_role: str, actor_tg_id: str) -> Dict[str, Any]:
+        if new_role not in ("sudo", "admin", "user"):
+            raise ValueError("Role must be sudo, admin, or user")
+        ident = self.find_identity("telegram", str(target_tg_id))
+        if not ident:
+            raise ValueError(f"Telegram user {target_tg_id} has not started the bot yet.")
+        with self.connect() as conn:
+            conn.execute("UPDATE users SET role = ? WHERE user_id = ?", (new_role, ident["user_id"]))
+        self.log_audit(actor_tg_id, "sudo", "set_role", str(target_tg_id), {"new_role": new_role})
+        return self.get_user_bundle(ident["user_id"])
+
+    def list_staff(self, env_sudo_ids: Set[str]) -> List[Dict[str, Any]]:
+        with self.connect() as conn:
+            rows = conn.execute(
+                """SELECT u.runner_name, u.role, a.provider_user_id AS tg_id
+                   FROM users u
+                   JOIN auth_identities a ON a.user_id = u.user_id AND a.provider = 'telegram'
+                   WHERE u.role IN ('sudo', 'admin')"""
+            ).fetchall()
+            staff = [dict(r) for r in rows]
+        seen = {s["tg_id"] for s in staff}
+        for sid in sorted(env_sudo_ids):
+            if sid and sid not in seen:
+                staff.append({"runner_name": "ENV Owner", "role": "sudo", "tg_id": sid})
+        return staff
+
+    def ban_user(self, target_query: str, banned: bool, reason: str, actor_tg_id: str, actor_role: str) -> Dict[str, Any]:
+        bundle = self.find_user_by_tg_or_query(target_query)
+        if not bundle:
+            raise ValueError("Target user not found.")
+        if bundle["user"]["role"] == "sudo":
+            raise ValueError("Cannot ban a Sudo owner.")
+        uid = bundle["user"]["user_id"]
+        with self.connect() as conn:
+            conn.execute("UPDATE users SET is_banned = ?, ban_reason = ? WHERE user_id = ?", (1 if banned else 0, reason if banned else None, uid))
+        self.log_audit(actor_tg_id, actor_role, "ban" if banned else "unban", target_query, {"reason": reason})
+        return self.get_user_bundle(uid)
+
+    def shadowban_user(self, target_query: str, shadow: bool, actor_tg_id: str) -> Dict[str, Any]:
+        bundle = self.find_user_by_tg_or_query(target_query)
+        if not bundle:
+            raise ValueError("Target user not found.")
+        uid = bundle["user"]["user_id"]
+        with self.connect() as conn:
+            conn.execute("UPDATE users SET is_shadowbanned = ? WHERE user_id = ?", (1 if shadow else 0, uid))
+        self.log_audit(actor_tg_id, "sudo", "shadowban" if shadow else "unshadowban", target_query, {})
+        return self.get_user_bundle(uid)
+
+    def mute_user(self, target_query: str, hours: int, actor_tg_id: str, actor_role: str) -> Dict[str, Any]:
+        bundle = self.find_user_by_tg_or_query(target_query)
+        if not bundle:
+            raise ValueError("Target user not found.")
+        if bundle["user"]["role"] == "sudo":
+            raise ValueError("Cannot mute a Sudo owner.")
+        uid = bundle["user"]["user_id"]
+        until = (datetime.now(timezone.utc) + timedelta(hours=hours)).isoformat() if hours > 0 else None
+        with self.connect() as conn:
+            conn.execute("UPDATE users SET muted_until = ? WHERE user_id = ?", (until, uid))
+        self.log_audit(actor_tg_id, actor_role, "mute" if hours > 0 else "unmute", target_query, {"hours": hours})
+        return self.get_user_bundle(uid)
+
+    def warn_user(self, target_query: str, reason: str, actor_tg_id: str, actor_role: str) -> Dict[str, Any]:
+        bundle = self.find_user_by_tg_or_query(target_query)
+        if not bundle:
+            raise ValueError("Target user not found.")
+        uid = bundle["user"]["user_id"]
+        with self.connect() as conn:
+            conn.execute("UPDATE users SET warnings_count = warnings_count + 1 WHERE user_id = ?", (uid,))
+        self.log_audit(actor_tg_id, actor_role, "warn", target_query, {"reason": reason})
+        return self.get_user_bundle(uid)
+
+    def staff_adjust_currency(
+        self, target_query: str, currency: str, delta: int, actor_tg_id: str, actor_role: str, reason: str = "staff_grant"
+    ) -> Dict[str, Any]:
+        cur = currency.strip().lower()
+        if cur not in CURRENCIES:
+            raise ValueError(f"Invalid currency. Choose one of: {', '.join(CURRENCIES)}")
+        if actor_role == "admin":
+            if delta <= 0:
+                raise ValueError("Admins have partial rights and cannot deduct currencies (Sudo only).")
+            cap = ADMIN_GIFT_CAPS.get(cur, 1)
+            if delta > cap:
+                raise ValueError(f"Admin gift cap for {cur} is {cap} per command (Sudo has unlimited rights).")
+        elif actor_role != "sudo":
+            raise ValueError("Unauthorized role.")
+
+        bundle = self.find_user_by_tg_or_query(target_query)
+        if not bundle:
+            raise ValueError("Target user not found.")
+        uid = bundle["user"]["user_id"]
+        applied = self.apply_rewards(uid, {cur: delta}, reason=reason, ref_id=f"by_{actor_tg_id}")
+        self.log_audit(actor_tg_id, actor_role, "adjust_currency", target_query, {"currency": cur, "delta": delta, "reason": reason})
+        return {"applied": applied, "bundle": self.get_user_bundle(uid)}
+
+    def sudo_set_stage_progress(self, target_query: str, stage_id: int, up_to_part: int, actor_tg_id: str) -> Dict[str, Any]:
+        bundle = self.find_user_by_tg_or_query(target_query)
+        if not bundle:
+            raise ValueError("Target user not found.")
+        uid = bundle["user"]["user_id"]
+        now = utc_now_iso()
+        with self.connect() as conn:
+            # Mark all parts in prior stages and up_to_part in current stage complete
+            stage_totals = {1: 60, 2: 65, 3: 60, 4: 60, 5: 60}
+            for prev_st in range(1, stage_id):
+                for p in range(1, stage_totals.get(prev_st, 60) + 1):
+                    conn.execute(
+                        "INSERT OR IGNORE INTO stage_progress (user_id, chapter_id, stage_id, part_id, choice_id, score, completed_via, completed_at) VALUES (?, 1, ?, ?, 'a', 100, 'sudo', ?)",
+                        (uid, prev_st, p, now),
+                    )
+            for p in range(1, up_to_part + 1):
+                conn.execute(
+                    "INSERT OR IGNORE INTO stage_progress (user_id, chapter_id, stage_id, part_id, choice_id, score, completed_via, completed_at) VALUES (?, 1, ?, ?, 'a', 100, 'sudo', ?)",
+                    (uid, stage_id, p, now),
+                )
+        self.log_audit(actor_tg_id, "sudo", "set_stage_progress", target_query, {"stage_id": stage_id, "up_to_part": up_to_part})
+        return self.get_user_bundle(uid)
+
+    def log_audit(self, actor_tg_id: str, actor_role: str, action: str, target_info: str, details: Dict[str, Any]) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                "INSERT INTO admin_audit_log (actor_tg_id, actor_role, action, target_info, details_json, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (str(actor_tg_id), actor_role, action, target_info, json.dumps(details), utc_now_iso()),
+            )
+
+    def get_audit_logs(self, limit: int = 12) -> List[Dict[str, Any]]:
+        with self.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM admin_audit_log ORDER BY id DESC LIMIT ?", (limit,)
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def list_all_telegram_ids(self) -> List[int]:
+        with self.connect() as conn:
+            rows = conn.execute(
+                """SELECT a.provider_user_id
+                   FROM auth_identities a
+                   JOIN users u ON u.user_id = a.user_id
+                   WHERE a.provider = 'telegram' AND u.is_banned = 0"""
+            ).fetchall()
+            out = []
+            for r in rows:
+                try:
+                    out.append(int(r["provider_user_id"]))
+                except ValueError:
+                    pass
+            return out
+
+    def get_global_stats(self) -> Dict[str, Any]:
+        cutoff_24h = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+        with self.connect() as conn:
+            total_users = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
+            dau_24h = conn.execute("SELECT COUNT(*) AS c FROM users WHERE last_seen_at >= ?", (cutoff_24h,)).fetchone()["c"]
+            banned = conn.execute("SELECT COUNT(*) AS c FROM users WHERE is_banned = 1").fetchone()["c"]
+            parts_done = conn.execute("SELECT COUNT(*) AS c FROM stage_progress").fetchone()["c"]
+            econ = conn.execute(
+                "SELECT COALESCE(SUM(coins),0) AS coins, COALESCE(SUM(blueprints),0) AS blueprints, COALESCE(SUM(syndicate_chips),0) AS chips FROM users"
+            ).fetchone()
+            cfg = self.get_remote_config()
+            return {
+                "total_users": total_users,
+                "dau_24h": dau_24h,
+                "banned_users": banned,
+                "total_parts_cleared": parts_done,
+                "total_coins": int(econ["coins"]),
+                "total_blueprints": int(econ["blueprints"]),
+                "total_chips": int(econ["chips"]),
+                "ads_enabled": cfg.get("ads_enabled", False),
+                "shop_enabled": cfg.get("shop_enabled", False),
+                "maintenance_mode": cfg.get("maintenance_mode", False),
+            }
+
+    # ---------------- Double-Entry Wallet ----------------
+    def apply_rewards(
+        self,
+        user_id: str,
+        deltas: Dict[str, int],
+        reason: str,
+        ref_id: str = "",
+        rep_delta: int = 0,
+    ) -> Dict[str, int]:
+        now = utc_now_iso()
+        applied: Dict[str, int] = {}
+        with self.connect() as conn:
+            u = conn.execute("SELECT * FROM users WHERE user_id = ?", (user_id,)).fetchone()
+            if not u:
+                raise ValueError("User not found")
+            for cur, amount in deltas.items():
+                if cur not in CURRENCIES or not amount:
+                    continue
+                if int(u[cur]) + int(amount) < 0:
+                    raise ValueError(f"Insufficient {cur}")
+            for cur, amount in deltas.items():
+                if cur not in CURRENCIES or not amount:
+                    continue
+                new_val = int(u[cur]) + int(amount)
+                conn.execute(f"UPDATE users SET {cur} = ? WHERE user_id = ?", (new_val, user_id))
+                conn.execute(
+                    """INSERT INTO wallet_ledger (user_id, currency, delta, balance_after, reason, ref_id, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (user_id, cur, int(amount), new_val, reason, ref_id, now),
+                )
+                applied[cur] = int(amount)
+            if rep_delta:
+                conn.execute("UPDATE users SET rep_points = rep_points + ? WHERE user_id = ?", (int(rep_delta), user_id))
+        return applied
+
+    # ---------------- Campaign Progress & Referral Verification ----------------
+    def record_part_completion(
+        self,
+        user_id: str,
+        chapter_id: int,
+        stage_id: int,
+        part_id: int,
+        rewards: Dict[str, int],
+        choice_id: Optional[str] = None,
+        flag_key: Optional[str] = None,
+        score: int = 0,
+        completed_via: str = "web",
+        rep_multiplier: float = 1.0,
+    ) -> Dict[str, Any]:
+        now = utc_now_iso()
+        with self.connect() as conn:
+            existing = conn.execute(
+                "SELECT 1 FROM stage_progress WHERE user_id = ? AND chapter_id = ? AND stage_id = ? AND part_id = ?",
+                (user_id, chapter_id, stage_id, part_id),
+            ).fetchone()
+            first_clear = existing is None
+            if first_clear:
+                conn.execute(
+                    """INSERT INTO stage_progress (user_id, chapter_id, stage_id, part_id, choice_id, score, completed_via, completed_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (user_id, chapter_id, stage_id, part_id, choice_id, score, completed_via, now),
+                )
+            else:
+                conn.execute(
+                    """UPDATE stage_progress SET score = MAX(score, ?), completed_at = ?
+                       WHERE user_id = ? AND chapter_id = ? AND stage_id = ? AND part_id = ?""",
+                    (score, now, user_id, chapter_id, stage_id, part_id),
+                )
+            if flag_key:
+                conn.execute(
+                    "INSERT OR REPLACE INTO user_flags (user_id, flag_key, flag_value, created_at) VALUES (?, ?, '1', ?)",
+                    (user_id, flag_key, now),
+                )
+            total_done = conn.execute("SELECT COUNT(*) AS c FROM stage_progress WHERE user_id = ?", (user_id,)).fetchone()["c"]
+            if total_done >= 3:
+                conn.execute(
+                    "UPDATE referrals SET is_verified_active = 1, verified_at = COALESCE(verified_at, ?) WHERE referred_id = ? AND is_verified_active = 0",
+                    (now, user_id),
+                )
+
+        payout = rewards if first_clear else {"coins": max(35, int(rewards.get("coins", 100) * 0.25))}
+        base_rep = 120 if (first_clear and stage_id == 2) else (100 if first_clear else 15)
+        rep_gain = int(round(base_rep * rep_multiplier))
+        applied = self.apply_rewards(
+            user_id,
+            payout,
+            reason="stage_part_first_clear" if first_clear else "stage_part_replay",
+            ref_id=f"ch{chapter_id}_st{stage_id}_p{part_id}",
+            rep_delta=rep_gain,
+        )
+        return {"first_clear": first_clear, "awarded": applied, "rep_gained": rep_gain, "bundle": self.get_user_bundle(user_id)}
+
+    # ---------------- Garage, Cars, Weapons ----------------
+    def upgrade_garage_stat(self, user_id: str, stat: str) -> Dict[str, Any]:
+        valid = {
+            "engine": ("engine_lv", "nitro_cores"),
+            "nitro": ("nitro_lv", "nitro_cores"),
+            "armor": ("armor_lv", "scrap"),
+            "tires": ("tires_lv", "scrap"),
+            "scope": ("scope_lv", "cipher_keys"),
+        }
+        if stat not in valid:
+            raise ValueError("Invalid upgrade stat")
+        col, rare_cur = valid[stat]
+        with self.connect() as conn:
+            g = conn.execute("SELECT * FROM garage_upgrades WHERE user_id = ?", (user_id,)).fetchone()
+            u = conn.execute("SELECT * FROM users WHERE user_id = ?", (user_id,)).fetchone()
+            if not g or not u:
+                raise ValueError("User not found")
+            cur_lv = int(g[col])
+            if cur_lv >= 10:
+                raise ValueError("Stat already at max level 10")
+            coin_cost = 200 * cur_lv * cur_lv
+            rare_cost = cur_lv if cur_lv >= 2 else 1
+            if int(u["coins"]) < coin_cost:
+                raise ValueError(f"Need {coin_cost} Coins")
+            if int(u[rare_cur]) < rare_cost:
+                raise ValueError(f"Need {rare_cost} {rare_cur}")
+            now = utc_now_iso()
+            new_coins = int(u["coins"]) - coin_cost
+            new_rare = int(u[rare_cur]) - rare_cost
+            conn.execute(f"UPDATE users SET coins = ?, {rare_cur} = ? WHERE user_id = ?", (new_coins, new_rare, user_id))
+            conn.execute(f"UPDATE garage_upgrades SET {col} = ?, updated_at = ? WHERE user_id = ?", (cur_lv + 1, now, user_id))
+            conn.execute(
+                "INSERT INTO wallet_ledger (user_id, currency, delta, balance_after, reason, ref_id, created_at) VALUES (?, 'coins', ?, ?, 'garage_upgrade', ?, ?)",
+                (user_id, -coin_cost, new_coins, f"{stat}_lv{cur_lv+1}", now),
+            )
+            conn.execute(
+                "INSERT INTO wallet_ledger (user_id, currency, delta, balance_after, reason, ref_id, created_at) VALUES (?, ?, ?, ?, 'garage_upgrade', ?, ?)",
+                (user_id, rare_cur, -rare_cost, new_rare, f"{stat}_lv{cur_lv+1}", now),
+            )
+        return {"stat": stat, "new_level": cur_lv + 1, "bundle": self.get_user_bundle(user_id)}
+
+    def unlock_or_equip_car(self, user_id: str, car_spec: Dict[str, Any], action: str = "unlock") -> Dict[str, Any]:
+        car_id = car_spec["car_id"]
+        bundle = self.get_user_bundle(user_id)
+        if not bundle:
+            raise ValueError("User not found")
+        unlocked = list(bundle["garage"].get("unlocked_cars", ["kestrel_gt"]))
+        if action == "equip":
+            if car_id not in unlocked:
+                raise ValueError("Car not unlocked yet")
+            with self.connect() as conn:
+                conn.execute("UPDATE users SET equipped_car = ?, car_color = ? WHERE user_id = ?", (car_id, car_spec["default_color"], user_id))
+            return {"equipped_car": car_id, "bundle": self.get_user_bundle(user_id)}
+        if car_id in unlocked:
+            return self.unlock_or_equip_car(user_id, car_spec, action="equip")
+        deltas = {k: -int(v) for k, v in car_spec.get("cost", {}).items() if v}
+        self.apply_rewards(user_id, deltas, reason="unlock_car", ref_id=car_id)
+        unlocked.append(car_id)
+        with self.connect() as conn:
+            conn.execute("UPDATE garage_upgrades SET unlocked_cars_json = ?, updated_at = ? WHERE user_id = ?", (json.dumps(unlocked), utc_now_iso(), user_id))
+            conn.execute("UPDATE users SET equipped_car = ?, car_color = ? WHERE user_id = ?", (car_id, car_spec["default_color"], user_id))
+        return {"unlocked_car": car_id, "equipped_car": car_id, "bundle": self.get_user_bundle(user_id)}
+
+    def unlock_or_equip_weapon(self, user_id: str, weapon_spec: Dict[str, Any], action: str = "unlock") -> Dict[str, Any]:
+        wid = weapon_spec["weapon_id"]
+        bundle = self.get_user_bundle(user_id)
+        if not bundle:
+            raise ValueError("User not found")
+        unlocked = list(bundle["garage"].get("unlocked_weapons", ["ghost_pistol"]))
+        if action == "equip":
+            if wid not in unlocked:
+                raise ValueError("Weapon not unlocked yet")
+            with self.connect() as conn:
+                conn.execute("UPDATE users SET equipped_weapon = ? WHERE user_id = ?", (wid, user_id))
+            return {"equipped_weapon": wid, "bundle": self.get_user_bundle(user_id)}
+        if wid in unlocked:
+            return self.unlock_or_equip_weapon(user_id, weapon_spec, action="equip")
+        deltas = {k: -int(v) for k, v in weapon_spec.get("cost", {}).items() if v}
+        self.apply_rewards(user_id, deltas, reason="unlock_weapon", ref_id=wid)
+        unlocked.append(wid)
+        with self.connect() as conn:
+            conn.execute("UPDATE garage_upgrades SET unlocked_weapons_json = ?, updated_at = ? WHERE user_id = ?", (json.dumps(unlocked), utc_now_iso(), user_id))
+            conn.execute("UPDATE users SET equipped_weapon = ? WHERE user_id = ?", (wid, user_id))
+        return {"unlocked_weapon": wid, "equipped_weapon": wid, "bundle": self.get_user_bundle(user_id)}
+
+    # ---------------- Daily Check-In, Referrals, Jugaad, Crates ----------------
+    def claim_daily_streak(self, user_id: str, streak_table: List[Dict[str, Any]], today_override: Optional[str] = None) -> Dict[str, Any]:
+        today = today_override or utc_today_str()
+        today_dt = datetime.fromisoformat(today).date()
+        yesterday = (today_dt - timedelta(days=1)).isoformat()
+        with self.connect() as conn:
+            u = conn.execute("SELECT login_streak, last_daily_claim FROM users WHERE user_id = ?", (user_id,)).fetchone()
+            if not u:
+                raise ValueError("User not found")
+            if u["last_daily_claim"] == today:
+                raise ValueError("Daily check-in already claimed today! Come back tomorrow.")
+            new_streak = (int(u["login_streak"]) + 1) if u["last_daily_claim"] == yesterday else 1
+            if new_streak > len(streak_table):
+                new_streak = 1
+            conn.execute("UPDATE users SET login_streak = ?, last_daily_claim = ? WHERE user_id = ?", (new_streak, today, user_id))
+        reward_entry = streak_table[new_streak - 1]
+        applied = self.apply_rewards(user_id, reward_entry["rewards"], reason="daily_checkin", ref_id=f"day_{new_streak}", rep_delta=75)
+        return {"day": new_streak, "label": reward_entry["label"], "awarded": applied, "bundle": self.get_user_bundle(user_id)}
+
+    def bind_referral_code(self, user_id: str, ref_code: str) -> Dict[str, Any]:
+        now = utc_now_iso()
+        with self.connect() as conn:
+            u = conn.execute("SELECT referred_by, referral_code FROM users WHERE user_id = ?", (user_id,)).fetchone()
+            if not u:
+                raise ValueError("User not found")
+            if u["referred_by"]:
+                raise ValueError("You have already linked a crew invite code.")
+            if u["referral_code"] == ref_code.strip().upper():
+                raise ValueError("Cannot use your own referral code.")
+            ref = conn.execute("SELECT user_id, runner_name FROM users WHERE referral_code = ?", (ref_code.strip().upper(),)).fetchone()
+            if not ref:
+                raise ValueError("Unknown crew invite code.")
+            conn.execute("UPDATE users SET referred_by = ? WHERE user_id = ?", (ref["user_id"], user_id))
+            total_done = conn.execute("SELECT COUNT(*) AS c FROM stage_progress WHERE user_id = ?", (user_id,)).fetchone()["c"]
+            verified = 1 if total_done >= 3 else 0
+            conn.execute(
+                "INSERT OR IGNORE INTO referrals (referrer_id, referred_id, is_verified_active, created_at, verified_at) VALUES (?, ?, ?, ?, ?)",
+                (ref["user_id"], user_id, verified, now, now if verified else None),
+            )
+        applied = self.apply_rewards(user_id, {"coins": 200, "scrap": 2}, reason="referral_welcome", ref_id=ref_code)
+        return {"linked_to": ref["runner_name"], "awarded": applied, "bundle": self.get_user_bundle(user_id)}
+
+    def claim_referral_tier(self, user_id: str, tier_spec: Dict[str, Any]) -> Dict[str, Any]:
+        tier = int(tier_spec["tier"])
+        needed = int(tier_spec["friends_required"])
+        with self.connect() as conn:
+            verified = conn.execute("SELECT COUNT(*) AS c FROM referrals WHERE referrer_id = ? AND is_verified_active = 1", (user_id,)).fetchone()["c"]
+            if verified < needed:
+                raise ValueError(f"Need {needed} verified active friends (have {verified}; friends verify after clearing 3 parts).")
+            already = conn.execute("SELECT 1 FROM referral_tier_claims WHERE user_id = ? AND tier = ?", (user_id, tier)).fetchone()
+            if already:
+                raise ValueError(f"Tier {tier} already claimed.")
+            conn.execute("INSERT INTO referral_tier_claims (user_id, tier, claimed_at) VALUES (?, ?, ?)", (user_id, tier, utc_now_iso()))
+        applied = self.apply_rewards(user_id, tier_spec["rewards"], reason="referral_tier", ref_id=f"tier_{tier}", rep_delta=250)
+        return {"tier": tier, "awarded": applied, "bundle": self.get_user_bundle(user_id)}
+
+    def buy_jugaad_boost(self, user_id: str) -> Dict[str, Any]:
+        applied = self.apply_rewards(user_id, {"coins": -100}, reason="jugaad_plan_b_boost", ref_id="1run")
+        return {"boost_active": True, "cost": applied, "bundle": self.get_user_bundle(user_id)}
+
+    def open_contraband_crate(self, user_id: str, rng_roll: float) -> Dict[str, Any]:
+        self.apply_rewards(user_id, {"cipher_keys": -1}, reason="open_contraband_crate", ref_id="crate")
+        acc = 0.0
+        chosen = CRATE_TABLE[-1]
+        for entry in CRATE_TABLE:
+            acc += entry["odds"]
+            if rng_roll <= acc:
+                chosen = entry
+                break
+        applied = self.apply_rewards(user_id, chosen["rewards"], reason="crate_reward", ref_id=chosen["id"])
+        return {
+            "reward_id": chosen["id"], "reward_label": chosen["label"],
+            "awarded": applied, "odds_pct": int(round(chosen["odds"] * 100)),
+            "bundle": self.get_user_bundle(user_id),
+        }
+
+    def save_transfer_code(self, user_id: str, code: str, expires_at: str) -> None:
+        with self.connect() as conn:
+            conn.execute("INSERT OR REPLACE INTO transfer_codes (code, user_id, expires_at, used_at) VALUES (?, ?, ?, NULL)", (code, user_id, expires_at))
+
+    def redeem_transfer_code(self, code: str) -> Optional[str]:
+        now = utc_now_iso()
+        with self.connect() as conn:
+            row = conn.execute("SELECT * FROM transfer_codes WHERE code = ?", (code.upper().strip(),)).fetchone()
+            if not row or row["used_at"] is not None or row["expires_at"] < now:
+                return None
+            conn.execute("UPDATE transfer_codes SET used_at = ? WHERE code = ?", (now, row["code"]))
+            return row["user_id"]
+
+    def record_monetag_reward(self, ymid: str, user_id: str, placement: str, reward_event_type: str, event_type: str, zone_id: str) -> Dict[str, Any]:
+        if reward_event_type != "valued":
+            return {"credited": False, "reason": "non_valued_event"}
+        now = utc_now_iso()
+        with self.connect() as conn:
+            if conn.execute("SELECT 1 FROM ad_reward_logs WHERE ymid = ?", (ymid,)).fetchone():
+                return {"credited": False, "reason": "duplicate_ymid"}
+            conn.execute(
+                "INSERT INTO ad_reward_logs (ymid, user_id, provider, placement, reward_event_type, event_type, zone_id, granted, created_at) VALUES (?, ?, 'monetag', ?, ?, ?, ?, 1, ?)",
+                (ymid, user_id, placement, reward_event_type, event_type, zone_id, now),
+            )
+        payout = {"coins": 250, "nitro_cores": 1} if placement == "bonus_crate" else {"coins": 200}
+        self.apply_rewards(user_id, payout, reason="monetag_rewarded_ad", ref_id=ymid)
+        return {"credited": True, "awarded": payout}
+
+    def get_leaderboard(self, limit: int = 20) -> Dict[str, List[Dict[str, Any]]]:
+        with self.connect() as conn:
+            players = conn.execute(
+                """SELECT runner_name, home_city, country_code, rep_points, equipped_car
+                   FROM users
+                   WHERE is_banned = 0 AND is_shadowbanned = 0
+                   ORDER BY rep_points DESC LIMIT ?""",
+                (limit,),
+            ).fetchall()
+            cities = conn.execute(
+                """SELECT home_city, country_code, COUNT(*) AS active_runners,
+                          SUM(rep_points) AS total_rep,
+                          CAST(ROUND(AVG(rep_points)) AS INT) AS avg_rep
+                   FROM users
+                   WHERE is_banned = 0 AND is_shadowbanned = 0
+                   GROUP BY home_city, country_code
+                   ORDER BY avg_rep DESC, total_rep DESC
+                   LIMIT 12"""
+            ).fetchall()
+            return {"players": [dict(r) for r in players], "cities": [dict(r) for r in cities]}
+
+    # ---------------- Anti-Autoscript / Visual CAPTCHA State ----------------
+    def consume_run_nonce(self, nonce: str, user_id: str, stage_id: int, part_id: int) -> bool:
+        with self.connect() as conn:
+            if conn.execute("SELECT 1 FROM run_nonces WHERE nonce = ?", (nonce,)).fetchone():
+                return False
+            conn.execute(
+                "INSERT INTO run_nonces (nonce, user_id, stage_id, part_id, used_at) VALUES (?, ?, ?, ?, ?)",
+                (nonce, user_id, stage_id, part_id, utc_now_iso()),
+            )
+            return True
+
+    def record_antibot_event(self, user_id: str, event_type: str, risk_delta: int, details: str = "") -> Dict[str, Any]:
+        now = utc_now_iso()
+        with self.connect() as conn:
+            conn.execute(
+                "INSERT INTO antibot_events (user_id, event_type, risk_delta, details, created_at) VALUES (?, ?, ?, ?, ?)",
+                (user_id, event_type, int(risk_delta), details[:240], now),
+            )
+            conn.execute(
+                "UPDATE users SET risk_score = MAX(0, risk_score + ?) WHERE user_id = ?",
+                (int(risk_delta), user_id),
+            )
+            row = conn.execute("SELECT risk_score, captcha_required FROM users WHERE user_id = ?", (user_id,)).fetchone()
+            req = 1 if (row and row["risk_score"] >= 30) else (row["captcha_required"] if row else 0)
+            if req:
+                conn.execute("UPDATE users SET captcha_required = 1 WHERE user_id = ?", (user_id,))
+            return {"risk_score": row["risk_score"] if row else 0, "captcha_required": bool(req)}
+
+    def set_captcha_required(self, target_query: str, required: bool, actor_tg_id: str = "system") -> Dict[str, Any]:
+        b = self.find_user_by_tg_or_query(target_query)
+        if not b:
+            raise ValueError("Target user not found.")
+        uid = b["user"]["user_id"]
+        with self.connect() as conn:
+            conn.execute("UPDATE users SET captcha_required = ? WHERE user_id = ?", (1 if required else 0, uid))
+        if actor_tg_id != "system":
+            self.log_audit(actor_tg_id, "sudo", "force_captcha", target_query, {"required": required})
+        return self.get_user_bundle(uid)
+
+    def save_captcha_challenge(self, user_id: str, challenge_id: str, answer: str, options: List[str], ttl_sec: int = 90) -> None:
+        now = utc_now_iso()
+        exp = (datetime.now(timezone.utc) + timedelta(seconds=ttl_sec)).isoformat()
+        with self.connect() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO antibot_challenges (challenge_id, user_id, answer, options_json, attempts, solved, expires_at, created_at) VALUES (?, ?, ?, ?, 0, 0, ?, ?)",
+                (challenge_id, user_id, answer.upper(), json.dumps(options), exp, now),
+            )
+
+    def verify_captcha_challenge(self, user_id: str, challenge_id: str, guess: str) -> Dict[str, Any]:
+        now = utc_now_iso()
+        with self.connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM antibot_challenges WHERE challenge_id = ? AND user_id = ?",
+                (challenge_id, user_id),
+            ).fetchone()
+            if not row:
+                return {"verified": False, "reason": "Challenge not found."}
+            if row["solved"]:
+                return {"verified": True, "reason": "Already verified."}
+            if row["expires_at"] < now:
+                return {"verified": False, "reason": "Challenge expired (90s limit). Request a fresh plate."}
+            if row["attempts"] >= 2:
+                return {"verified": False, "reason": "Max attempts reached. Request a fresh plate."}
+            clean_guess = guess.strip().upper()
+            if clean_guess == row["answer"]:
+                conn.execute("UPDATE antibot_challenges SET solved = 1, attempts = attempts + 1 WHERE challenge_id = ?", (challenge_id,))
+                conn.execute("UPDATE users SET captcha_required = 0, risk_score = MAX(0, risk_score - 35) WHERE user_id = ?", (user_id,))
+                conn.execute(
+                    "INSERT INTO antibot_events (user_id, event_type, risk_delta, details, created_at) VALUES (?, 'captcha_passed', -35, ?, ?)",
+                    (user_id, challenge_id, now),
+                )
+                return {"verified": True, "reason": "Human verified! Security lock cleared."}
+            else:
+                conn.execute("UPDATE antibot_challenges SET attempts = attempts + 1 WHERE challenge_id = ?", (challenge_id,))
+                conn.execute("UPDATE users SET risk_score = risk_score + 15, captcha_required = 1 WHERE user_id = ?", (user_id,))
+                conn.execute(
+                    "INSERT INTO antibot_events (user_id, event_type, risk_delta, details, created_at) VALUES (?, 'captcha_failed', 15, ?, ?)",
+                    (user_id, f"guessed={clean_guess}", now),
+                )
+                rem = 2 - (row["attempts"] + 1)
+                return {"verified": False, "reason": f"Wrong code ({rem} attempt(s) left)."}
+
+    def get_antibot_logs(self, limit: int = 15) -> List[Dict[str, Any]]:
+        with self.connect() as conn:
+            rows = conn.execute(
+                """SELECT e.*, u.runner_name
+                   FROM antibot_events e
+                   LEFT JOIN users u ON u.user_id = e.user_id
+                   ORDER BY e.id DESC LIMIT ?""",
+                (limit,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+

@@ -1,0 +1,161 @@
+{
+  "game_title": "REDLINE ROGUES",
+  "tagline": "Street Racing. Tactical Heists. Global Crew.",
+  "economy_note": "Zero real-money cash values. Strictly virtual Coins and Rare Crafting Items.",
+  "chapters": [
+    {
+      "chapter": 1,
+      "title": "The Harbor Syndicate",
+      "target_days": 7,
+      "est_hours": 28,
+      "stages": 5,
+      "parts_per_stage": 60,
+      "biome": "Rain-Lit Coastal Docks & Highway",
+      "boss": "Viper",
+      "status": "LIVE_ALL_5_STAGES (305 Parts)"
+    },
+    {
+      "chapter": 2,
+      "title": "Monsoon Expressway",
+      "target_days": 8,
+      "est_hours": 32,
+      "stages": 8,
+      "parts_per_stage": 65,
+      "biome": "Stormy Coastal Flyovers",
+      "boss": "Cyclone Rao",
+      "status": "UPCOMING"
+    },
+    {
+      "chapter": 3,
+      "title": "Neon Metro Underground",
+      "target_days": 10,
+      "est_hours": 40,
+      "stages": 9,
+      "parts_per_stage": 75,
+      "biome": "Midnight Downtown Tunnels",
+      "boss": "Kuro Phantom",
+      "status": "UPCOMING"
+    },
+    {
+      "chapter": 4,
+      "title": "Mountain Tunnel Pass",
+      "target_days": 12,
+      "est_hours": 48,
+      "stages": 10,
+      "parts_per_stage": 85,
+      "biome": "Foggy Alpine Hairpins",
+      "boss": "Iron Baron",
+      "status": "UPCOMING"
+    },
+    {
+      "chapter": 5,
+      "title": "Port Container Maze",
+      "target_days": 14,
+      "est_hours": 56,
+      "stages": 10,
+      "parts_per_stage": 90,
+      "biome": "Industrial Freight Yard",
+      "boss": "Captain Rust",
+      "status": "UPCOMING"
+    },
+    {
+      "chapter": 6,
+      "title": "Desert Border Convoy",
+      "target_days": 16,
+      "est_hours": 64,
+      "stages": 11,
+      "parts_per_stage": 95,
+      "biome": "Sun-Scorched Canyon Highway",
+      "boss": "Mirage",
+      "status": "UPCOMING"
+    },
+    {
+      "chapter": 7,
+      "title": "Old City Rooftops",
+      "target_days": 18,
+      "est_hours": 72,
+      "stages": 12,
+      "parts_per_stage": 100,
+      "biome": "Dense Heritage Alleys & Overpasses",
+      "boss": "The Broker",
+      "status": "UPCOMING"
+    },
+    {
+      "chapter": 8,
+      "title": "Dusk Industrial Ring",
+      "target_days": 20,
+      "est_hours": 80,
+      "stages": 12,
+      "parts_per_stage": 105,
+      "biome": "Refinery Bridges & Smog Roads",
+      "boss": "Forge",
+      "status": "UPCOMING"
+    },
+    {
+      "chapter": 9,
+      "title": "Bayou Smuggler Run",
+      "target_days": 22,
+      "est_hours": 88,
+      "stages": 13,
+      "parts_per_stage": 110,
+      "biome": "Flooded Causeways & Swamps",
+      "boss": "Gator King",
+      "status": "UPCOMING"
+    },
+    {
+      "chapter": 10,
+      "title": "Alpine Snow Blackout",
+      "target_days": 25,
+      "est_hours": 100,
+      "stages": 14,
+      "parts_per_stage": 115,
+      "biome": "Icy Switchbacks & Radar Outposts",
+      "boss": "Frostbite",
+      "status": "UPCOMING"
+    },
+    {
+      "chapter": 11,
+      "title": "Skybridge Lockdown",
+      "target_days": 28,
+      "est_hours": 112,
+      "stages": 15,
+      "parts_per_stage": 120,
+      "biome": "Elevated Suspension Megabridges",
+      "boss": "Warden X",
+      "status": "UPCOMING"
+    },
+    {
+      "chapter": 12,
+      "title": "Pacific Cargo Fleet",
+      "target_days": 30,
+      "est_hours": 120,
+      "stages": 15,
+      "parts_per_stage": 125,
+      "biome": "Offshore Docks & Coastal Cliffs",
+      "boss": "Admiral Shade",
+      "status": "UPCOMING"
+    },
+    {
+      "chapter": 13,
+      "title": "Capital Heatwave",
+      "target_days": 35,
+      "est_hours": 140,
+      "stages": 16,
+      "parts_per_stage": 130,
+      "biome": "Grand Boulevards & Ring Roads",
+      "boss": "The Director",
+      "status": "UPCOMING"
+    },
+    {
+      "chapter": 14,
+      "title": "Redline Zero (Grand Finale)",
+      "target_days": 40,
+      "est_hours": 160,
+      "stages": 18,
+      "parts_per_stage": 140,
+      "biome": "Multi-Biome Cross-Border Gauntlet",
+      "boss": "Zero Prime",
+      "status": "UPCOMING"
+    }
+  ]
+}

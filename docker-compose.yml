@@ -1,0 +1,12 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - backend/.env
+    volumes:
+      - ./data:/app/backend/data
+    environment:
+      - DATABASE_URL=sqlite:///./data/redline_rogues.db
+    restart: unless-stopped

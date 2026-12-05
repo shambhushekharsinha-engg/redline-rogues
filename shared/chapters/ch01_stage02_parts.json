@@ -1,0 +1,2024 @@
+{
+  "chapter_id": 1,
+  "stage_id": 2,
+  "chapter_title": "Chapter 1: The Harbor Syndicate (7-Day Arc)",
+  "stage_title": "Stage 2: Monsoon Express",
+  "target_duration_minutes": 80,
+  "total_parts": 65,
+  "hybrid_bot_web_parts": 32,
+  "web_3d_parts": 33,
+  "parts": [
+    {
+      "part_id": 1,
+      "act": 1,
+      "act_title": "Act 1: Storm Warning on Flyover 9",
+      "title": "Monsoon Alert: Zero Umbrellas",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Kiran",
+      "dialogue": "Boss! Day 2 of Chapter 1 and the sky just turned into a waterfall! My wiper blades flew off on the ramp. How do we prep for Cyclone Rao's Monsoon Expressway?",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Coat Windshield in Hydrophobic Wax",
+          "outcome": "Rain slides right off like magic! Clear storm visibility unlocked.",
+          "bonus": {
+            "nitro_cores": 1,
+            "coins": 120
+          },
+          "flag": "wax_shield"
+        },
+        {
+          "id": "b",
+          "label": "Bolt Heavy Mud-Grip Treads",
+          "outcome": "Handles puddles like a tank—+3 Alloy Scrap saved too!",
+          "bonus": {
+            "scrap": 3
+          },
+          "flag": "mud_treads"
+        },
+        {
+          "id": "c",
+          "label": "Pack 2 Thermos Flasks of Ginger Chai",
+          "outcome": "Zoya rolls her eyes, then drinks half of it and boosts morale!",
+          "bonus": {
+            "coins": 180,
+            "cipher_keys": 1
+          },
+          "flag": "chai_morale"
+        }
+      ],
+      "rewards": {
+        "coins": 220,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 2,
+      "act": 1,
+      "act_title": "Act 1: Storm Warning on Flyover 9",
+      "title": "Decode the Mole's Burner SIM",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Zoya",
+      "dialogue": "Viper pointed us toward the Monsoon Expressway Chief Dispatcher. I pulled three call logs from his tower: Line 1 = Pizza Hut, Line 2 = Encrypted Cargo Drop at Pier 14, Line 3 = Kiran's Mom asking if he ate.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Tap Line 2 (Pier 14 Drop)",
+          "outcome": "JACKPOT! Cyclone Rao's armored fuel convoy rolls out in 12 minutes!",
+          "bonus": {
+            "cipher_keys": 1,
+            "coins": 160
+          },
+          "flag": "tapped_pier14"
+        },
+        {
+          "id": "b",
+          "label": "Answer Line 3 Politely",
+          "outcome": "Kiran's mom blesses the whole crew AND reminds Kiran where he hid 250 emergency Coins!",
+          "bonus": {
+            "coins": 250,
+            "scrap": 1
+          },
+          "flag": "mom_blessing"
+        }
+      ],
+      "rewards": {
+        "coins": 210,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 3,
+      "act": 1,
+      "act_title": "Act 1: Storm Warning on Flyover 9",
+      "title": "Storm Ramp Entry Sprint",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.35,
+      "speaker": "Kiran",
+      "dialogue": "Lightning's cracking overhead! Blast up the drenched expressway ramp, dodge hydroplaning vans, and hit the Pier 14 exit!",
+      "mission_config": {
+        "distance": 1850,
+        "time_limit": 56,
+        "traffic": 9,
+        "police": 1,
+        "speed_mult": 1.15,
+        "biome": "harbor_night",
+        "weather": "storm"
+      },
+      "rewards": {
+        "coins": 360,
+        "nitro_cores": 1,
+        "scrap": 3
+      },
+      "flag_bonus": {
+        "flag": "wax_shield",
+        "effect": "extra_nitro",
+        "text": "Hydrophobic wax kept visibility sharp—starting with full Nitro!"
+      }
+    },
+    {
+      "part_id": 4,
+      "act": 1,
+      "act_title": "Act 1: Storm Warning on Flyover 9",
+      "title": "Overpass Watchtower Clear",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.35,
+      "speaker": "Zoya",
+      "dialogue": "Cyclone's lookout guards are perched above the wet overpass! Use 4X SCOPE through the storm and detonate the fuel drums.",
+      "mission_config": {
+        "targets": 7,
+        "barrels": 3,
+        "time_limit": 48,
+        "enemy_speed": 1.15,
+        "biome": "harbor_night",
+        "peeking": true,
+        "counter_snipers": false
+      },
+      "rewards": {
+        "coins": 380,
+        "scrap": 3,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "part_id": 5,
+      "act": 1,
+      "act_title": "Act 1: Storm Warning on Flyover 9",
+      "title": "Tollbooth Clerk Bribe or Bluff",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Kiran",
+      "dialogue": "A grumpy monsoon toll clerk refuses to lift the boom barrier because our license plate is covered in mud!",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Flash Viper's Confiscated Keycard",
+          "outcome": "Clerk salutes nervously and opens the VIP Express Lane!",
+          "bonus": {
+            "coins": 200,
+            "syndicate_chips": 1
+          },
+          "flag": "vip_lane"
+        },
+        {
+          "id": "b",
+          "label": "Claim We're Storm-Chasing Scientists",
+          "outcome": "Clerk asks to see the weather radar; Zoya shows Tetris on her laptop. Somehow works!",
+          "bonus": {
+            "coins": 170,
+            "scrap": 2
+          },
+          "flag": "fake_scientists"
+        }
+      ],
+      "rewards": {
+        "coins": 220,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 6,
+      "act": 1,
+      "act_title": "Act 1: Storm Warning on Flyover 9",
+      "title": "Slippery Causeway Slalom",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.35,
+      "speaker": "Zoya",
+      "dialogue": "Crosswinds on the causeway! Weave past slow cargo trucks and rack up Near-Miss combos for turbo charge.",
+      "mission_config": {
+        "distance": 2050,
+        "time_limit": 58,
+        "traffic": 11,
+        "police": 2,
+        "speed_mult": 1.18,
+        "biome": "coastal_highway",
+        "weather": "storm"
+      },
+      "rewards": {
+        "coins": 410,
+        "nitro_cores": 2
+      }
+    },
+    {
+      "part_id": 7,
+      "act": 1,
+      "act_title": "Act 1: Storm Warning on Flyover 9",
+      "title": "Rain-Soaked Radio Riddle",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Zoya",
+      "dialogue": "Cyclone Rao's lieutenant uses a storm code: 'Category 1 = 120 km/h, Category 2 = 160 km/h, Category 3 = 200 km/h... What speed triggers Category 4?'",
+      "hint": "Each Category jumps by +40 km/h.",
+      "choices": [
+        {
+          "id": "a",
+          "label": "240 km/h",
+          "outcome": "Radio unlocked! We hear Rao's convoy route live.",
+          "bonus": {
+            "coins": 210,
+            "cipher_keys": 1
+          },
+          "flag": "cat4_decoded"
+        },
+        {
+          "id": "b",
+          "label": "220 km/h",
+          "outcome": "Static bursts—Zoya manually cracks it 10 seconds later.",
+          "bonus": {
+            "coins": 100,
+            "scrap": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 230,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 8,
+      "act": 1,
+      "act_title": "Act 1: Storm Warning on Flyover 9",
+      "title": "Pier 14 Convoy Gunner Strike",
+      "play_mode": "WEB_3D",
+      "web_mode": "gunner",
+      "est_minutes": 1.35,
+      "speaker": "Kiran",
+      "dialogue": "HOLD ON! Puddles are splashing over the hood! Lean out and take down Cyclone's storm-escort SUVs before they vanish into the mist!",
+      "mission_config": {
+        "targets": 8,
+        "barrels": 3,
+        "time_limit": 52,
+        "enemy_speed": 1.25,
+        "biome": "coastal_highway"
+      },
+      "rewards": {
+        "coins": 430,
+        "scrap": 4,
+        "nitro_cores": 1
+      }
+    },
+    {
+      "part_id": 9,
+      "act": 1,
+      "act_title": "Act 1: Storm Warning on Flyover 9",
+      "title": "Meet 'Diesel' — The Rebel Trucker",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Kiran",
+      "dialogue": "A friendly giant trucker named Diesel pulls alongside our coupe at the roadside dhaba! He hates Cyclone Rao for hiking highway tolls. Pick his free favor:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Borrow His Spare Heavy Armor Plates (+5 Scrap)",
+          "outcome": "Diesel welds steel bars straight onto our bumper!",
+          "bonus": {
+            "scrap": 5
+          },
+          "flag": "diesel_armor"
+        },
+        {
+          "id": "b",
+          "label": "Get His Secret Highway Shortcut Map (+2 Nitro Cores)",
+          "outcome": "Shaves 10 seconds off every monsoon canyon run!",
+          "bonus": {
+            "nitro_cores": 2,
+            "coins": 150
+          },
+          "flag": "diesel_shortcut"
+        }
+      ],
+      "rewards": {
+        "coins": 240,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 10,
+      "act": 1,
+      "act_title": "Act 1: Storm Warning on Flyover 9",
+      "title": "Mini-Boss: 'Splash' the Drift Maniac",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.35,
+      "speaker": "Zoya",
+      "dialogue": "Cyclone's street enforcer 'Splash' drives a bright cyan coupe that throws huge water rooster-tails! Beat him to Junction 12!",
+      "mission_config": {
+        "distance": 2300,
+        "time_limit": 64,
+        "traffic": 11,
+        "police": 2,
+        "speed_mult": 1.22,
+        "boss_name": "SPLASH",
+        "boss_color": 440020,
+        "biome": "coastal_highway",
+        "weather": "storm"
+      },
+      "rewards": {
+        "coins": 540,
+        "syndicate_chips": 1,
+        "blueprints": 1
+      }
+    },
+    {
+      "part_id": 11,
+      "act": 1,
+      "act_title": "Act 1: Storm Warning on Flyover 9",
+      "title": "Act 1 Debrief: The Dispatcher's Name",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Zoya",
+      "dialogue": "Splash dropped his encrypted tablet in a puddle—lucky for us it's waterproof! The Harbor Mole is Chief Dispatcher Vikram, and he's hiding at Flyover Control Tower.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Track Vikram Quietly Through Backroads",
+          "outcome": "Stealth bonus locked—+1 Cipher Key & 220 Coins!",
+          "bonus": {
+            "cipher_keys": 1,
+            "coins": 220
+          },
+          "flag": "stealth_vikram"
+        },
+        {
+          "id": "b",
+          "label": "Broadcast Vikram's Secret to Street Radio",
+          "outcome": "Half the racers in the city start honking outside his tower! +2 Syndicate Chips!",
+          "bonus": {
+            "syndicate_chips": 2
+          },
+          "flag": "loud_vikram"
+        }
+      ],
+      "rewards": {
+        "coins": 320,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 12,
+      "act": 2,
+      "act_title": "Act 2: The Dispatcher's Double-Cross",
+      "title": "Vikram's Decoy Van",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Zoya",
+      "dialogue": "Two identical silver vans just rolled out of Control Tower. Van A has wet mud on its roof rack; Van B has fresh dry tires. Which one was actually parked inside the dry garage with Vikram?",
+      "hint": "Look for which van stayed dry indoors.",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Chase Van B (Dry Tires = Garage!)",
+          "outcome": "Sherlock on wheels! You nail Vikram's real convoy!",
+          "bonus": {
+            "coins": 230,
+            "cipher_keys": 1
+          },
+          "flag": "found_vikram"
+        },
+        {
+          "id": "b",
+          "label": "Chase Van A (Muddy Roof)",
+          "outcome": "Turns out it's a laundry van! Kiran grabs clean towels while we U-turn.",
+          "bonus": {
+            "coins": 110,
+            "scrap": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 240,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 13,
+      "act": 2,
+      "act_title": "Act 2: The Dispatcher's Double-Cross",
+      "title": "Flyover Pursuit: Catch Vikram's Van",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.35,
+      "speaker": "Kiran",
+      "dialogue": "There's the silver van weaving between buses! Floor the throttle and catch up before he hits the tunnel!",
+      "mission_config": {
+        "distance": 2200,
+        "time_limit": 60,
+        "traffic": 12,
+        "police": 2,
+        "speed_mult": 1.22,
+        "biome": "neon_city",
+        "weather": "storm"
+      },
+      "rewards": {
+        "coins": 440,
+        "nitro_cores": 2
+      }
+    },
+    {
+      "part_id": 14,
+      "act": 2,
+      "act_title": "Act 2: The Dispatcher's Double-Cross",
+      "title": "Kiran's Emergency Samosa Trap",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Kiran",
+      "dialogue": "Vikram stopped at a red light beside a street stall! We can block his bumper or jam his door lock remotely.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Zoya Jams His Electronic Door Lock",
+          "outcome": "Vikram yells from inside while his wipers slap wildly! Easy intel swipe.",
+          "bonus": {
+            "cipher_keys": 1,
+            "coins": 180
+          },
+          "flag": "jammed_van"
+        },
+        {
+          "id": "b",
+          "label": "Box Him In with Diesel's Help",
+          "outcome": "Diesel honks a ship-grade airhorn—Vikram surrenders his briefcase immediately!",
+          "bonus": {
+            "scrap": 4,
+            "syndicate_chips": 1
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 250,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 15,
+      "act": 2,
+      "act_title": "Act 2: The Dispatcher's Double-Cross",
+      "title": "Control Tower Courtyard Sniper",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.35,
+      "speaker": "Zoya",
+      "dialogue": "Vikram's hired guards poured out of the toll depot! Drop the counter-snipers first before their red warning flashes finish!",
+      "mission_config": {
+        "targets": 8,
+        "barrels": 3,
+        "time_limit": 52,
+        "enemy_speed": 1.3,
+        "biome": "harbor_dusk",
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 460,
+        "scrap": 4,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "part_id": 16,
+      "act": 2,
+      "act_title": "Act 2: The Dispatcher's Double-Cross",
+      "title": "The Double-Cross Envelope",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Zoya",
+      "dialogue": "Vikram laughs nervously: 'I didn't just leak your plate to Viper—Cyclone Rao promised me immunity if I lured you onto Bridge 9 tonight!'",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Force Him to Flip the Bridge Sensors",
+          "outcome": "Now WE know where Rao's ambush sits! Bonus in Act 3.",
+          "bonus": {
+            "nitro_cores": 2,
+            "coins": 160
+          },
+          "flag": "flipped_sensors"
+        },
+        {
+          "id": "b",
+          "label": "Confiscate His Syndicate Chip Pouch",
+          "outcome": "Rich haul—+2 Syndicate Chips, though Bridge 9 stays hot!",
+          "bonus": {
+            "syndicate_chips": 2,
+            "coins": 180
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 270,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 17,
+      "act": 2,
+      "act_title": "Act 2: The Dispatcher's Double-Cross",
+      "title": "Bridge 9 Recon Gunner Run",
+      "play_mode": "WEB_3D",
+      "web_mode": "gunner",
+      "est_minutes": 1.35,
+      "speaker": "Kiran",
+      "dialogue": "Bridge 9 security SUVs spotted us early! Keep steady and blast their tires and red cargo barrels!",
+      "mission_config": {
+        "targets": 9,
+        "barrels": 3,
+        "time_limit": 54,
+        "enemy_speed": 1.32,
+        "biome": "coastal_highway"
+      },
+      "rewards": {
+        "coins": 470,
+        "scrap": 5
+      }
+    },
+    {
+      "part_id": 18,
+      "act": 2,
+      "act_title": "Act 2: The Dispatcher's Double-Cross",
+      "title": "Lightning Strike Power Outage",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Zoya",
+      "dialogue": "BOOM! A lightning bolt just fried the expressway traffic lights! Pick our backup power route:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Run Infrared Headlights (Stealth)",
+          "outcome": "Cars never see us coming—+1 Cipher Key!",
+          "bonus": {
+            "cipher_keys": 1,
+            "coins": 190
+          },
+          "flag": "ir_lights"
+        },
+        {
+          "id": "b",
+          "label": "Siphon Generator Battery (+2 Nitro Cores)",
+          "outcome": "Supercharged manifold ready to scream!",
+          "bonus": {
+            "nitro_cores": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 260,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 19,
+      "act": 2,
+      "act_title": "Act 2: The Dispatcher's Double-Cross",
+      "title": "Blackout Expressway Dash",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.35,
+      "speaker": "Zoya",
+      "dialogue": "Zero streetlamps, heavy rain, dense midnight commuters! Trust your headlights and chain drifts to survive!",
+      "mission_config": {
+        "distance": 2400,
+        "time_limit": 63,
+        "traffic": 13,
+        "police": 2,
+        "speed_mult": 1.25,
+        "biome": "harbor_night",
+        "weather": "storm"
+      },
+      "rewards": {
+        "coins": 490,
+        "nitro_cores": 2,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 20,
+      "act": 2,
+      "act_title": "Act 2: The Dispatcher's Double-Cross",
+      "title": "Greed Trap: Drowned Armored Truck",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Kiran",
+      "dialogue": "An abandoned Syndicate armored van is half-submerged on the shoulder with its rear latch jammed. Floodwaters are rising fast!",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Wrench Open the Safe Box (Risk It!)",
+          "outcome": "BOOM! Scored a Rare Blueprint + 2 Syndicate Chips before the wave hit!",
+          "bonus": {
+            "blueprints": 1,
+            "syndicate_chips": 2
+          },
+          "flag": "truck_looted"
+        },
+        {
+          "id": "b",
+          "label": "Strip Loose Alloy Bumpers Safely",
+          "outcome": "Clean +6 Alloy Scrap and zero wet shoes.",
+          "bonus": {
+            "scrap": 6,
+            "coins": 150
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 280
+      }
+    },
+    {
+      "part_id": 21,
+      "act": 2,
+      "act_title": "Act 2: The Dispatcher's Double-Cross",
+      "title": "Mini-Boss: 'Volt' the Interceptor",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.35,
+      "speaker": "Zoya",
+      "dialogue": "Cyclone's #2 enforcer 'Volt' drives a lightning-yellow coupe with crazy acceleration! Out-drift him through the neon storm!",
+      "mission_config": {
+        "distance": 2600,
+        "time_limit": 66,
+        "traffic": 12,
+        "police": 3,
+        "speed_mult": 1.27,
+        "boss_name": "VOLT",
+        "boss_color": 15381256,
+        "biome": "neon_city",
+        "weather": "storm"
+      },
+      "rewards": {
+        "coins": 610,
+        "syndicate_chips": 2,
+        "nitro_cores": 2
+      }
+    },
+    {
+      "part_id": 22,
+      "act": 2,
+      "act_title": "Act 2: The Dispatcher's Double-Cross",
+      "title": "Act 2 Complete: Toll Plaza Blueprint",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Kiran",
+      "dialogue": "Volt's dashcam showed Cyclone Rao's secret toll-plaza vault! Claim your Act 2 Blueprint & gear up for Act 3.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Claim Act 2 Stash & Tune Up",
+          "outcome": "Blueprint secured! Flooded Toll Plaza dead ahead.",
+          "bonus": {
+            "blueprints": 1,
+            "coins": 300,
+            "scrap": 4
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 350,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "part_id": 23,
+      "act": 3,
+      "act_title": "Act 3: Flooded Toll Plaza Ambush",
+      "title": "Water-Level Pressure Math",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Zoya",
+      "dialogue": "Toll Plaza floodgates hold back 3 lanes: Lane 1 has 1.2m water (stalls engines), Lane 2 has 0.2m water, Lane 3 is blocked by cones. Which lane do we hit at 180 km/h?",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Lane 2 (Shallow 0.2m Hydro-Skim)",
+          "outcome": "Clean spray, zero engine stall, bonus Nitro Core!",
+          "bonus": {
+            "nitro_cores": 2,
+            "coins": 180
+          },
+          "flag": "clean_toll_lane"
+        },
+        {
+          "id": "b",
+          "label": "Smash Through Lane 3 Cones",
+          "outcome": "Cones fly like confetti—looks hilarious on CCTV!",
+          "bonus": {
+            "coins": 160,
+            "scrap": 3
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 260,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 24,
+      "act": 3,
+      "act_title": "Act 3: Flooded Toll Plaza Ambush",
+      "title": "Toll Canopy Rooftop Sniper",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.35,
+      "speaker": "Zoya",
+      "dialogue": "Rao's snipers lined the tollbooth awning! Take out the red-flashing laser guards before they shred our hood!",
+      "mission_config": {
+        "targets": 9,
+        "barrels": 4,
+        "time_limit": 54,
+        "enemy_speed": 1.35,
+        "biome": "harbor_night",
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 510,
+        "cipher_keys": 2,
+        "scrap": 4
+      }
+    },
+    {
+      "part_id": 25,
+      "act": 3,
+      "act_title": "Act 3: Flooded Toll Plaza Ambush",
+      "title": "Hydroplane Barrier Sprint",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.35,
+      "speaker": "Kiran",
+      "dialogue": "Barriers are slamming down one by one! Hit Nitro on the clean stretches and weave past stalled patrol vans!",
+      "mission_config": {
+        "distance": 2550,
+        "time_limit": 65,
+        "traffic": 13,
+        "police": 3,
+        "speed_mult": 1.28,
+        "biome": "coastal_highway",
+        "weather": "storm"
+      },
+      "rewards": {
+        "coins": 520,
+        "nitro_cores": 2
+      },
+      "flag_bonus": {
+        "flag": "clean_toll_lane",
+        "effect": "less_traffic",
+        "text": "Picking Lane 2 cleared flooded wrecks ahead!"
+      }
+    },
+    {
+      "part_id": 26,
+      "act": 3,
+      "act_title": "Act 3: Flooded Toll Plaza Ambush",
+      "title": "Kiran's Waterproofing Miracle",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Kiran",
+      "dialogue": "Water leaked into our glovebox! Quick—save ONE thing before the fuse pops:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Save Zoya's Hacking Dongle (+2 Keys)",
+          "outcome": "Zoya: 'I might actually forgive you for the samosa crumbs.'",
+          "bonus": {
+            "cipher_keys": 2
+          }
+        },
+        {
+          "id": "b",
+          "label": "Save the Spare Turbo Solenoid (+2 Nitro)",
+          "outcome": "Boost pressure jumps by 15%!",
+          "bonus": {
+            "nitro_cores": 2,
+            "coins": 150
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 270,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 27,
+      "act": 3,
+      "act_title": "Act 3: Flooded Toll Plaza Ambush",
+      "title": "Toll Plaza Escort Gunner Brawl",
+      "play_mode": "WEB_3D",
+      "web_mode": "gunner",
+      "est_minutes": 1.35,
+      "speaker": "Kiran",
+      "dialogue": "Rao sent 10 armored monsoon vans straight into the toll lanes! Shoot barrels for massive chain explosions!",
+      "mission_config": {
+        "targets": 10,
+        "barrels": 4,
+        "time_limit": 56,
+        "enemy_speed": 1.38,
+        "biome": "harbor_night"
+      },
+      "rewards": {
+        "coins": 540,
+        "scrap": 5,
+        "syndicate_chips": 1
+      }
+    },
+    {
+      "part_id": 28,
+      "act": 3,
+      "act_title": "Act 3: Flooded Toll Plaza Ambush",
+      "title": "Intercepted Patrol Dog-Whistle",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Inspector Dholak",
+      "dialogue": "Dholak back on radio! 'Whoever stole my rain poncho at Toll 4, return it immediately or I deploy the Triple Roadblock!'",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Mail Back His Poncho + a Cute Thank-You Note",
+          "outcome": "Dholak is weirdly touched and delays his roadblock by 20 seconds!",
+          "bonus": {
+            "coins": 240,
+            "cipher_keys": 1
+          },
+          "flag": "dholak_chilled"
+        },
+        {
+          "id": "b",
+          "label": "Keep the Poncho as a Lucky Seat Cover",
+          "outcome": "Bold! Kiran wears it like a superhero cape. +2 Syndicate Chips!",
+          "bonus": {
+            "syndicate_chips": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 280,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 29,
+      "act": 3,
+      "act_title": "Act 3: Flooded Toll Plaza Ambush",
+      "title": "Storm Drain Tunnel Escape",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.35,
+      "speaker": "Zoya",
+      "dialogue": "Shortcut through the foggy coastal mountain tunnel! Watch for blind traffic exits and keep speed high!",
+      "mission_config": {
+        "distance": 2700,
+        "time_limit": 67,
+        "traffic": 13,
+        "police": 2,
+        "speed_mult": 1.3,
+        "biome": "mountain_fog",
+        "weather": "fog"
+      },
+      "rewards": {
+        "coins": 560,
+        "nitro_cores": 2,
+        "scrap": 4
+      }
+    },
+    {
+      "part_id": 30,
+      "act": 3,
+      "act_title": "Act 3: Flooded Toll Plaza Ambush",
+      "title": "Black-Market Storm Peddler",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Zoya",
+      "dialogue": "Our favorite hooded merchant is sheltering under the overpass! Claim a free loyalty trade:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "3 Cipher Keys for Crate Opening",
+          "outcome": "Crate hunting season begins!",
+          "bonus": {
+            "cipher_keys": 3
+          }
+        },
+        {
+          "id": "b",
+          "label": "1 Vehicle Blueprint + 250 Coins",
+          "outcome": "Closer to unlocking the Monsoon Interceptor or Spectre!",
+          "bonus": {
+            "blueprints": 1,
+            "coins": 250
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 290,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 31,
+      "act": 3,
+      "act_title": "Act 3: Flooded Toll Plaza Ambush",
+      "title": "Overpass Counter-Sniper Duel",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.35,
+      "speaker": "Zoya",
+      "dialogue": "Elite rooftop sharpshooters waiting at the tunnel mouth! Stay sharp—reload between waves and pop drums first!",
+      "mission_config": {
+        "targets": 10,
+        "barrels": 4,
+        "time_limit": 56,
+        "enemy_speed": 1.42,
+        "biome": "harbor_dusk",
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 580,
+        "cipher_keys": 2,
+        "scrap": 4
+      }
+    },
+    {
+      "part_id": 32,
+      "act": 3,
+      "act_title": "Act 3: Flooded Toll Plaza Ambush",
+      "title": "Mini-Boss: 'Torrent' the Tank SUV",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.35,
+      "speaker": "Zoya",
+      "dialogue": "Cyclone's heavy bruiser 'Torrent' tries to ram racers off the wet cliff highway! Dodge his blocks and beat him cleanly!",
+      "mission_config": {
+        "distance": 2800,
+        "time_limit": 69,
+        "traffic": 13,
+        "police": 3,
+        "speed_mult": 1.31,
+        "boss_name": "TORRENT",
+        "boss_color": 1096065,
+        "biome": "mountain_fog",
+        "weather": "storm"
+      },
+      "rewards": {
+        "coins": 680,
+        "syndicate_chips": 2,
+        "blueprints": 1
+      }
+    },
+    {
+      "part_id": 33,
+      "act": 3,
+      "act_title": "Act 3: Flooded Toll Plaza Ambush",
+      "title": "Act 3 Finale: The Freight Train Tip",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Kiran",
+      "dialogue": "Torrent spilled the beans! Cyclone Rao ships all his stolen hypercar parts on the Midnight Coastal Freight Train—parallel to Highway 66!",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Lock Onto the Midnight Freight Train!",
+          "outcome": "Crew pumped! Act 4 begins now.",
+          "bonus": {
+            "coins": 380,
+            "nitro_cores": 2,
+            "scrap": 4
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 350,
+        "blueprints": 1
+      }
+    },
+    {
+      "part_id": 34,
+      "act": 4,
+      "act_title": "Act 4: Freight Train Parallel Run",
+      "title": "Calculate Train Intercept Speed",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Zoya",
+      "dialogue": "Freight train cruises at 110 km/h and is 2 km ahead. To catch its engine car cleanly before the river bridge, should we surge at 220 km/h or crawl behind?",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Surge at 220 km/h with Nitro Bursts",
+          "outcome": "Exact intercept window locked! Bonus starting Nitro!",
+          "bonus": {
+            "nitro_cores": 2,
+            "coins": 220
+          },
+          "flag": "train_intercept"
+        },
+        {
+          "id": "b",
+          "label": "Take the Dirt Embankment Shortcut",
+          "outcome": "Muddy but saves 500 meters—+5 Alloy Scrap salvaged!",
+          "bonus": {
+            "scrap": 5,
+            "coins": 160
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 290,
+        "scrap": 2
+      }
+    },
+    {
+      "part_id": 35,
+      "act": 4,
+      "act_title": "Act 4: Freight Train Parallel Run",
+      "title": "Rail-Side Highway Dash",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.35,
+      "speaker": "Kiran",
+      "dialogue": "There's the freight horn! Race parallel to the tracks through pouring rain and beat the crossing gate!",
+      "mission_config": {
+        "distance": 2850,
+        "time_limit": 68,
+        "traffic": 14,
+        "police": 2,
+        "speed_mult": 1.32,
+        "biome": "harbor_night",
+        "weather": "storm"
+      },
+      "rewards": {
+        "coins": 590,
+        "nitro_cores": 2,
+        "scrap": 4
+      },
+      "flag_bonus": {
+        "flag": "train_intercept",
+        "effect": "extra_nitro",
+        "text": "Intercept plan gave you full starting Nitro!"
+      }
+    },
+    {
+      "part_id": 36,
+      "act": 4,
+      "act_title": "Act 4: Freight Train Parallel Run",
+      "title": "Flatbed Guard Clear (Sniper)",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.35,
+      "speaker": "Zoya",
+      "dialogue": "Syndicate mercs are guarding the train's armored car-carrier flatbeds! Pick them off cleanly from the signal bridge!",
+      "mission_config": {
+        "targets": 10,
+        "barrels": 4,
+        "time_limit": 56,
+        "enemy_speed": 1.44,
+        "biome": "harbor_night",
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 600,
+        "cipher_keys": 2,
+        "scrap": 5
+      }
+    },
+    {
+      "part_id": 37,
+      "act": 4,
+      "act_title": "Act 4: Freight Train Parallel Run",
+      "title": "Uncouple Cargo Car #4",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Kiran",
+      "dialogue": "We're beside Car #4! Three pin locks hold the crate carriage: Gold Pin (alarmed), Iron Pin (release latch), Plastic Zip-Tie (Kiran's lunchbox).",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Pull the Iron Pin",
+          "outcome": "CLANK! Cargo car rolls neatly onto our siding! Huge loot drop!",
+          "bonus": {
+            "blueprints": 1,
+            "coins": 260
+          },
+          "flag": "clean_uncouple"
+        },
+        {
+          "id": "b",
+          "label": "Snip Kiran's Zip-Tie First",
+          "outcome": "Kiran cheers as his emergency parathas survive, then pulls the Iron Pin anyway!",
+          "bonus": {
+            "coins": 190,
+            "scrap": 4
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 300,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 38,
+      "act": 4,
+      "act_title": "Act 4: Freight Train Parallel Run",
+      "title": "Rail Yard Gunner Defense",
+      "play_mode": "WEB_3D",
+      "web_mode": "gunner",
+      "est_minutes": 1.35,
+      "speaker": "Kiran",
+      "dialogue": "Rao's chase jeeps swarmed the rail yard! Cover Diesel's tow-rig while we unload the hypercar crates!",
+      "mission_config": {
+        "targets": 11,
+        "barrels": 4,
+        "time_limit": 58,
+        "enemy_speed": 1.46,
+        "biome": "harbor_dusk"
+      },
+      "rewards": {
+        "coins": 620,
+        "scrap": 6,
+        "syndicate_chips": 2
+      }
+    },
+    {
+      "part_id": 39,
+      "act": 4,
+      "act_title": "Act 4: Freight Train Parallel Run",
+      "title": "Inside the Unloaded Crate",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Zoya",
+      "dialogue": "Cracked open Cyclone's rail crate! Inside are forged police transponders AND a Prototype Nitro Cooler. Pick how to use them:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Install the Prototype Nitro Cooler",
+          "outcome": "Permanent boost recharge swagger + 3 Nitro Cores!",
+          "bonus": {
+            "nitro_cores": 3
+          },
+          "flag": "proto_cooler"
+        },
+        {
+          "id": "b",
+          "label": "Sell Transponder Intel to Underground",
+          "outcome": "Massive payout: +500 Coins + 2 Cipher Keys!",
+          "bonus": {
+            "coins": 500,
+            "cipher_keys": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 310,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 40,
+      "act": 4,
+      "act_title": "Act 4: Freight Train Parallel Run",
+      "title": "No-Nitro Mud Track Skill Test",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.35,
+      "speaker": "Zoya",
+      "dialogue": "Rail-yard mud clogged the Nitro valve! Clear the foggy backroad purely on clean steering and near-miss speed!",
+      "mission_config": {
+        "distance": 2750,
+        "time_limit": 70,
+        "traffic": 13,
+        "police": 2,
+        "speed_mult": 1.29,
+        "nitro_disabled": true,
+        "biome": "mountain_fog",
+        "weather": "fog"
+      },
+      "rewards": {
+        "coins": 640,
+        "syndicate_chips": 2,
+        "nitro_cores": 3
+      }
+    },
+    {
+      "part_id": 41,
+      "act": 4,
+      "act_title": "Act 4: Freight Train Parallel Run",
+      "title": "Cyclone Rao's Live Video Taunt",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Cyclone Rao",
+      "dialogue": "You robbed MY freight train in MY monsoon?! Meet my Storm Riders on Coastal Skyway—bring a swimsuit, because I'm washing your crew into the sea!",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Reply: 'We Brought Towels AND Faster Cars.'",
+          "outcome": "Chat explodes with hype! +2 Syndicate Chips!",
+          "bonus": {
+            "syndicate_chips": 2,
+            "coins": 220
+          }
+        },
+        {
+          "id": "b",
+          "label": "Mute His Video & Trace His GPS Tower",
+          "outcome": "Smart—Zoya pinpoints his secret skyway bunker!",
+          "bonus": {
+            "cipher_keys": 2,
+            "coins": 200
+          },
+          "flag": "found_bunker"
+        }
+      ],
+      "rewards": {
+        "coins": 320,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 42,
+      "act": 4,
+      "act_title": "Act 4: Freight Train Parallel Run",
+      "title": "Skyway Ramp Gunner Blitz",
+      "play_mode": "WEB_3D",
+      "web_mode": "gunner",
+      "est_minutes": 1.35,
+      "speaker": "Kiran",
+      "dialogue": "Storm Rider escorts are trying to push us off the elevated ramp! Blast their engines and explode the fuel canisters!",
+      "mission_config": {
+        "targets": 11,
+        "barrels": 4,
+        "time_limit": 58,
+        "enemy_speed": 1.48,
+        "biome": "neon_city"
+      },
+      "rewards": {
+        "coins": 640,
+        "scrap": 6,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "part_id": 43,
+      "act": 4,
+      "act_title": "Act 4: Freight Train Parallel Run",
+      "title": "Mini-Boss: 'Gale' the Storm Rider",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.35,
+      "speaker": "Zoya",
+      "dialogue": "Rao's fastest lieutenant 'Gale' owns the Neon Skyway! Stay glued to her tail and rocket past on the final stretch!",
+      "mission_config": {
+        "distance": 3000,
+        "time_limit": 72,
+        "traffic": 14,
+        "police": 3,
+        "speed_mult": 1.34,
+        "boss_name": "GALE",
+        "boss_color": 9133302,
+        "biome": "neon_city",
+        "weather": "storm"
+      },
+      "rewards": {
+        "coins": 740,
+        "syndicate_chips": 2,
+        "blueprints": 1
+      }
+    },
+    {
+      "part_id": 44,
+      "act": 4,
+      "act_title": "Act 4: Freight Train Parallel Run",
+      "title": "Act 4 Cleared: Into the Eye",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Kiran",
+      "dialogue": "Four Acts down, two left! Check your Garage—upgrade Engine, Armor, or unlock a new 3D Vehicle/Weapon before Act 5!",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Grab Act 4 Crew Bonus & Roll Out!",
+          "outcome": "Locked and loaded for the Eye of the Cyclone!",
+          "bonus": {
+            "coins": 450,
+            "blueprints": 1,
+            "nitro_cores": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 380,
+        "scrap": 5
+      }
+    },
+    {
+      "part_id": 45,
+      "act": 5,
+      "act_title": "Act 5: Eye of the Cyclone",
+      "title": "Hack the Skyway Weather Radar",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Zoya",
+      "dialogue": "Cyclone Rao uses private Doppler drones to predict police gaps. Let's hijack his drone feed!",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Redirect Drones to Flash Fake Speed Traps",
+          "outcome": "Half of Rao's patrol escorts scatter! Less traffic in Part 46.",
+          "bonus": {
+            "cipher_keys": 2,
+            "coins": 220
+          },
+          "flag": "drones_hacked"
+        },
+        {
+          "id": "b",
+          "label": "Download Drone Blueprints",
+          "outcome": "Scored a Blueprint + 4 Scrap!",
+          "bonus": {
+            "blueprints": 1,
+            "scrap": 4
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 330,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 46,
+      "act": 5,
+      "act_title": "Act 5: Eye of the Cyclone",
+      "title": "Storm-Wall Highway Sprint",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.35,
+      "speaker": "Zoya",
+      "dialogue": "Horizontal rain and thunderbolts! Push through dense expressway traffic and beat the closing storm gate!",
+      "mission_config": {
+        "distance": 3050,
+        "time_limit": 72,
+        "traffic": 15,
+        "police": 3,
+        "speed_mult": 1.36,
+        "biome": "coastal_highway",
+        "weather": "storm"
+      },
+      "rewards": {
+        "coins": 660,
+        "nitro_cores": 3,
+        "scrap": 5
+      },
+      "flag_bonus": {
+        "flag": "drones_hacked",
+        "effect": "less_traffic",
+        "text": "Hijacked Doppler drones diverted patrol traffic!"
+      }
+    },
+    {
+      "part_id": 47,
+      "act": 5,
+      "act_title": "Act 5: Eye of the Cyclone",
+      "title": "Radar Tower Counter-Sniper Nest",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.35,
+      "speaker": "Zoya",
+      "dialogue": "Heavy laser snipers ring the coastal radar dish! Prioritize glowing 🎯 targets before their shot completes!",
+      "mission_config": {
+        "targets": 12,
+        "barrels": 4,
+        "time_limit": 60,
+        "enemy_speed": 1.5,
+        "biome": "harbor_night",
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 670,
+        "cipher_keys": 2,
+        "scrap": 5
+      }
+    },
+    {
+      "part_id": 48,
+      "act": 5,
+      "act_title": "Act 5: Eye of the Cyclone",
+      "title": "The Secret Mole Inside Police HQ?",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Zoya",
+      "dialogue": "Hold everything! Vikram's logs show Cyclone Rao isn't the top boss—someone in Neon Metro (Chapter 3!) is bankrolling both Viper AND Rao!",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Copy the Encrypted Ledger to Cloud",
+          "outcome": "Future Chapter 3 mystery clue saved! +2 Syndicate Chips!",
+          "bonus": {
+            "syndicate_chips": 2,
+            "coins": 260
+          },
+          "flag": "ch3_ledger"
+        },
+        {
+          "id": "b",
+          "label": "Send Anonymous Tip to Inspector Dholak",
+          "outcome": "Dholak's jaw drops—he sends us a secret thank-you crate of Scrap & Keys!",
+          "bonus": {
+            "scrap": 6,
+            "cipher_keys": 2
+          },
+          "flag": "ally_dholak"
+        }
+      ],
+      "rewards": {
+        "coins": 340,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 49,
+      "act": 5,
+      "act_title": "Act 5: Eye of the Cyclone",
+      "title": "Armored Storm-Convoy Gunner",
+      "play_mode": "WEB_3D",
+      "web_mode": "gunner",
+      "est_minutes": 1.35,
+      "speaker": "Kiran",
+      "dialogue": "Twelve syndicate escorts blocking the Skyway Bridge approach! Let the Vortex Carbine or Rail-Sniper sing!",
+      "mission_config": {
+        "targets": 12,
+        "barrels": 5,
+        "time_limit": 62,
+        "enemy_speed": 1.52,
+        "biome": "coastal_highway"
+      },
+      "rewards": {
+        "coins": 700,
+        "scrap": 6,
+        "syndicate_chips": 2
+      }
+    },
+    {
+      "part_id": 50,
+      "act": 5,
+      "act_title": "Act 5: Eye of the Cyclone",
+      "title": "Sabotage Rao's Pit Garage",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Kiran",
+      "dialogue": "Sneaked under the wet tarp beside Cyclone Rao's V10 twin-turbo! Quick choice before guards return:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Loosen His Rain-Spoiler Bolts",
+          "outcome": "Cuts Rao's cornering speed by 12% in the Finale!",
+          "bonus": {
+            "nitro_cores": 2,
+            "coins": 200
+          },
+          "flag": "sabotaged_rao"
+        },
+        {
+          "id": "b",
+          "label": "Swipe His Gold-Trimmed Chip Vault",
+          "outcome": "+3 Syndicate Chips + 350 Coins—Rao stays at full hurricane power!",
+          "bonus": {
+            "syndicate_chips": 3,
+            "coins": 350
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 350,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 51,
+      "act": 5,
+      "act_title": "Act 5: Eye of the Cyclone",
+      "title": "Thunderstorm Hairpin Drift Trial",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.35,
+      "speaker": "Zoya",
+      "dialogue": "Mountain coastal hairpins in zero-visibility mist! Smooth drift control earns huge Nitro reserves!",
+      "mission_config": {
+        "distance": 3100,
+        "time_limit": 74,
+        "traffic": 14,
+        "police": 3,
+        "speed_mult": 1.37,
+        "biome": "mountain_fog",
+        "weather": "fog"
+      },
+      "rewards": {
+        "coins": 710,
+        "nitro_cores": 3,
+        "scrap": 5
+      }
+    },
+    {
+      "part_id": 52,
+      "act": 5,
+      "act_title": "Act 5: Eye of the Cyclone",
+      "title": "Dual-Mode Crew Warmup Ping",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Zoya",
+      "dialogue": "Almost at the Monsoon Crown Finale! Sync your HUD or rally a Telegram friend for 2-player Driver + Gunner practice.",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Run Solo Precision Calibration",
+          "outcome": "+300 Coins + 1 Blueprint!",
+          "bonus": {
+            "coins": 300,
+            "blueprints": 1
+          }
+        },
+        {
+          "id": "b",
+          "label": "Send Global Crew Rally Signal",
+          "outcome": "+2 Syndicate Chips + 2 Cipher Keys!",
+          "bonus": {
+            "syndicate_chips": 2,
+            "cipher_keys": 2
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 360,
+        "scrap": 3
+      }
+    },
+    {
+      "part_id": 53,
+      "act": 5,
+      "act_title": "Act 5: Eye of the Cyclone",
+      "title": "Mini-Boss: 'Tempest' (Rao's Right Hand)",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.35,
+      "speaker": "Zoya",
+      "dialogue": "Only Tempest stands between us and Cyclone Rao! Outrun her matte-crimson interceptor through the storm!",
+      "mission_config": {
+        "distance": 3200,
+        "time_limit": 75,
+        "traffic": 15,
+        "police": 3,
+        "speed_mult": 1.38,
+        "boss_name": "TEMPEST",
+        "boss_color": 16007006,
+        "biome": "neon_city",
+        "weather": "storm"
+      },
+      "rewards": {
+        "coins": 820,
+        "syndicate_chips": 2,
+        "blueprints": 1,
+        "nitro_cores": 3
+      }
+    },
+    {
+      "part_id": 54,
+      "act": 5,
+      "act_title": "Act 5: Eye of the Cyclone",
+      "title": "Act 5 Complete: The Hurricane Awaits",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Kiran",
+      "dialogue": "Tempest is in our rearview! One final 11-part storm gauntlet stands between us and the Monsoon Crown!",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Fuel Up & Enter Act 6 Finale!",
+          "outcome": "Full throttle into Cyclone Rao's territory!",
+          "bonus": {
+            "coins": 500,
+            "scrap": 6,
+            "nitro_cores": 3
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 400,
+        "cipher_keys": 2
+      }
+    },
+    {
+      "part_id": 55,
+      "act": 6,
+      "act_title": "Act 6: Monsoon Crown Showdown",
+      "title": "Final Storm Loadout",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Kiran",
+      "dialogue": "Pick one Finale Storm Perk before we cross the Megabridge:",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Titanium Flood-Armor (+8 Scrap)",
+          "outcome": "Built for brutal bridge slams!",
+          "bonus": {
+            "scrap": 8
+          },
+          "flag": "s2_armor"
+        },
+        {
+          "id": "b",
+          "label": "Cryo-Nitro Boosters (+4 Nitro Cores)",
+          "outcome": "Pure blue lightning out the pipes!",
+          "bonus": {
+            "nitro_cores": 4
+          },
+          "flag": "s2_nitro"
+        },
+        {
+          "id": "c",
+          "label": "Thermal Optic Calibration (+2 Keys)",
+          "outcome": "Spots bridge snipers through heavy rain!",
+          "bonus": {
+            "cipher_keys": 2,
+            "coins": 250
+          },
+          "flag": "s2_scope"
+        }
+      ],
+      "rewards": {
+        "coins": 380
+      }
+    },
+    {
+      "part_id": 56,
+      "act": 6,
+      "act_title": "Act 6: Monsoon Crown Showdown",
+      "title": "Megabridge Pylon Sniper Sweep",
+      "play_mode": "WEB_3D",
+      "web_mode": "sniper",
+      "est_minutes": 1.35,
+      "speaker": "Zoya",
+      "dialogue": "Twelve elite snipers perched on the suspension cables! Clear them fast and blast every red drum!",
+      "mission_config": {
+        "targets": 12,
+        "barrels": 5,
+        "time_limit": 62,
+        "enemy_speed": 1.54,
+        "biome": "harbor_night",
+        "peeking": true,
+        "counter_snipers": true
+      },
+      "rewards": {
+        "coins": 740,
+        "cipher_keys": 2,
+        "scrap": 6
+      }
+    },
+    {
+      "part_id": 57,
+      "act": 6,
+      "act_title": "Act 6: Monsoon Crown Showdown",
+      "title": "Bridge Blockade Smash Run",
+      "play_mode": "WEB_3D",
+      "web_mode": "race",
+      "est_minutes": 1.35,
+      "speaker": "Kiran",
+      "dialogue": "Three cruisers and dense storm commuters jamming the deck! Hit Nitro and slice straight through!",
+      "mission_config": {
+        "distance": 3250,
+        "time_limit": 76,
+        "traffic": 15,
+        "police": 3,
+        "speed_mult": 1.39,
+        "biome": "harbor_night",
+        "weather": "storm"
+      },
+      "rewards": {
+        "coins": 760,
+        "nitro_cores": 3,
+        "scrap": 5
+      }
+    },
+    {
+      "part_id": 58,
+      "act": 6,
+      "act_title": "Act 6: Monsoon Crown Showdown",
+      "title": "Emergency Drawbridge Surge Code",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Zoya",
+      "dialogue": "Rao triggered the flood-lock! Enter the reverse sequence of 'ALPHA-2-OMEGA' to drop the bridge:",
+      "hint": "Reverse the three tokens.",
+      "choices": [
+        {
+          "id": "a",
+          "label": "OMEGA-2-ALPHA",
+          "outcome": "BOOM! Bridge slams down cleanly right in front of our bumper!",
+          "bonus": {
+            "coins": 380,
+            "syndicate_chips": 2
+          }
+        },
+        {
+          "id": "b",
+          "label": "2-ALPHA-OMEGA",
+          "outcome": "Bridge stops halfway—you launch off the lip like an action movie!",
+          "bonus": {
+            "coins": 240,
+            "scrap": 5
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 380,
+        "nitro_cores": 2
+      }
+    },
+    {
+      "part_id": 59,
+      "act": 6,
+      "act_title": "Act 6: Monsoon Crown Showdown",
+      "title": "Cyclone's Elite Guard Convoy (Gunner)",
+      "play_mode": "WEB_3D",
+      "web_mode": "gunner",
+      "est_minutes": 1.35,
+      "speaker": "Kiran",
+      "dialogue": "Rao's last four-car storm armada is boxing us in! Clear every escort before the 1v1 Boss Showdown!",
+      "mission_config": {
+        "targets": 13,
+        "barrels": 5,
+        "time_limit": 64,
+        "enemy_speed": 1.56,
+        "biome": "coastal_highway"
+      },
+      "rewards": {
+        "coins": 800,
+        "scrap": 7,
+        "syndicate_chips": 2
+      }
+    },
+    {
+      "part_id": 60,
+      "act": 6,
+      "act_title": "Act 6: Monsoon Crown Showdown",
+      "title": "BOSS PHASE 1: Cyclone Rao's Eye-Wall",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.35,
+      "speaker": "Cyclone Rao",
+      "dialogue": "Let's see how you dance in a Category-5 storm! Try keeping up with my Monsoon V10!",
+      "mission_config": {
+        "distance": 3400,
+        "time_limit": 78,
+        "traffic": 15,
+        "police": 3,
+        "speed_mult": 1.41,
+        "boss_name": "CYCLONE RAO (P1)",
+        "boss_color": 959977,
+        "biome": "coastal_highway",
+        "weather": "storm"
+      },
+      "rewards": {
+        "coins": 900,
+        "nitro_cores": 3,
+        "syndicate_chips": 2
+      },
+      "flag_bonus": {
+        "flag": "sabotaged_rao",
+        "effect": "slower_boss",
+        "text": "Your sabotaged rain-spoiler slowed Rao down by 12%!"
+      }
+    },
+    {
+      "part_id": 61,
+      "act": 6,
+      "act_title": "Act 6: Monsoon Crown Showdown",
+      "title": "Mid-Race Tire Blowout! Pit in 3 Seconds!",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Kiran",
+      "dialogue": "Rear left tire clipped a storm grate! Quick—how do we keep rolling?!",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Engage Run-Flat Foam Injector",
+          "outcome": "Instant seal! Zero speed lost + bonus Nitro Core!",
+          "bonus": {
+            "nitro_cores": 2,
+            "coins": 260
+          }
+        },
+        {
+          "id": "b",
+          "label": "Shift Weight Right & Drift on 3 Wheels",
+          "outcome": "INSANE! Crowd on the bridge loses their mind! +2 Syndicate Chips!",
+          "bonus": {
+            "syndicate_chips": 2,
+            "scrap": 4
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 400
+      }
+    },
+    {
+      "part_id": 62,
+      "act": 6,
+      "act_title": "Act 6: Monsoon Crown Showdown",
+      "title": "BOSS PHASE 2: Category-5 Skyway Sprint",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.35,
+      "speaker": "Cyclone Rao",
+      "dialogue": "IMPOSSIBLE! Nobody beats the Monsoon King on his own flyover! FULL BOOST!",
+      "mission_config": {
+        "distance": 3650,
+        "time_limit": 82,
+        "traffic": 16,
+        "police": 3,
+        "speed_mult": 1.44,
+        "boss_name": "CYCLONE RAO (P2)",
+        "boss_color": 165063,
+        "biome": "neon_city",
+        "weather": "storm"
+      },
+      "rewards": {
+        "coins": 1100,
+        "syndicate_chips": 3,
+        "blueprints": 2
+      },
+      "flag_bonus": {
+        "flag": "sabotaged_rao",
+        "effect": "slower_boss",
+        "text": "Loose rain-spoiler gave you the edge on wet corners!"
+      }
+    },
+    {
+      "part_id": 63,
+      "act": 6,
+      "act_title": "Act 6: Monsoon Crown Showdown",
+      "title": "BOSS PHASE 3: Final Pier Showdown",
+      "play_mode": "WEB_3D",
+      "web_mode": "boss_race",
+      "est_minutes": 1.35,
+      "speaker": "Cyclone Rao",
+      "dialogue": "FINAL STRETCH TO THE LIGHTHOUSE PIER! Winner takes the Monsoon Crown!",
+      "mission_config": {
+        "distance": 3850,
+        "time_limit": 85,
+        "traffic": 16,
+        "police": 3,
+        "speed_mult": 1.46,
+        "boss_name": "CYCLONE RAO (FINAL)",
+        "boss_color": 2450411,
+        "biome": "harbor_night",
+        "weather": "storm"
+      },
+      "rewards": {
+        "coins": 1500,
+        "syndicate_chips": 4,
+        "blueprints": 2,
+        "nitro_cores": 4
+      },
+      "flag_bonus": {
+        "flag": "sabotaged_rao",
+        "effect": "slower_boss",
+        "text": "Pit sabotage kept Rao sliding in the final 400 meters!"
+      }
+    },
+    {
+      "part_id": 64,
+      "act": 6,
+      "act_title": "Act 6: Monsoon Crown Showdown",
+      "title": "Cyclone Rao's Confession",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Cyclone Rao",
+      "dialogue": "Rao steps out drenched, tossing his silver keys onto your hood. 'You beat me fair. Word of warning: Kuro Phantom in Neon Metro Underground knows your face now.'",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Take Rao's Metro Tunnel Pass (+3 Keys)",
+          "outcome": "Fast access to Stage 3 & huge Crate haul!",
+          "bonus": {
+            "cipher_keys": 3,
+            "coins": 600
+          },
+          "flag": "metro_pass"
+        },
+        {
+          "id": "b",
+          "label": "Recruit Rao's Mechanics as Allies (+2 Blueprints)",
+          "outcome": "Kiran gets backup in the garage—massive Blueprint drop!",
+          "bonus": {
+            "blueprints": 2,
+            "syndicate_chips": 2
+          },
+          "flag": "rao_allies"
+        }
+      ],
+      "rewards": {
+        "coins": 700,
+        "syndicate_chips": 2
+      }
+    },
+    {
+      "part_id": 65,
+      "act": 6,
+      "act_title": "Act 6: Monsoon Crown Showdown",
+      "title": "STAGE 2 VICTORY! Kings of the Monsoon",
+      "play_mode": "HYBRID",
+      "web_mode": "terminal",
+      "est_minutes": 1.1,
+      "speaker": "Kiran",
+      "dialogue": "65 PARTS CONQUERED!! The rain cleared, Diesel is throwing a massive dhaba feast, and our crew is legendary across the coast! Ready to dominate the leaderboard and prep for Stage 3?",
+      "hint": "",
+      "choices": [
+        {
+          "id": "a",
+          "label": "Claim Stage 2 Grand Monsoon Vault!",
+          "outcome": "STAGE 2 COMPLETE! +3,500 Coins, +6 Syndicate Chips, +4 Blueprints, +3 Cipher Keys!",
+          "bonus": {
+            "coins": 3500,
+            "syndicate_chips": 6,
+            "blueprints": 4,
+            "cipher_keys": 3
+          }
+        }
+      ],
+      "rewards": {
+        "coins": 600,
+        "scrap": 12,
+        "nitro_cores": 5
+      }
+    }
+  ]
+}

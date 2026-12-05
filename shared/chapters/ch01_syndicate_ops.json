@@ -1,0 +1,72 @@
+{
+  "description": "Repeatable dynamic contracts that build Blacklist Rep and farm Coins/Rare Items across Days 1-7 of Chapter 1.",
+  "contracts": [
+    {
+      "op_id": "op_midnight_dash",
+      "title": "Midnight Traffic Hustle",
+      "web_mode": "race",
+      "biome": "harbor_night",
+      "weather": "rain",
+      "distance": 2100,
+      "time_limit": 58,
+      "traffic": 12,
+      "police": 2,
+      "speed_mult": 1.22,
+      "rewards": {
+        "coins": 420,
+        "nitro_cores": 1,
+        "scrap": 3
+      }
+    },
+    {
+      "op_id": "op_crane_sweep",
+      "title": "Harbor Crane Overlook Sweep",
+      "web_mode": "sniper",
+      "biome": "harbor_dusk",
+      "targets": 9,
+      "barrels": 3,
+      "time_limit": 50,
+      "enemy_speed": 1.35,
+      "peeking": true,
+      "counter_snipers": true,
+      "rewards": {
+        "coins": 450,
+        "cipher_keys": 1,
+        "scrap": 4
+      }
+    },
+    {
+      "op_id": "op_convoy_raid",
+      "title": "Syndicate Escort Gunner Raid",
+      "web_mode": "gunner",
+      "biome": "coastal_highway",
+      "targets": 10,
+      "barrels": 4,
+      "time_limit": 55,
+      "enemy_speed": 1.4,
+      "rewards": {
+        "coins": 490,
+        "scrap": 5,
+        "syndicate_chips": 1
+      }
+    },
+    {
+      "op_id": "op_fog_sprint",
+      "title": "Mountain Fog No-Nitro Trial",
+      "web_mode": "race",
+      "biome": "mountain_fog",
+      "weather": "fog",
+      "distance": 2400,
+      "time_limit": 64,
+      "traffic": 11,
+      "police": 2,
+      "speed_mult": 1.25,
+      "nitro_disabled": true,
+      "rewards": {
+        "coins": 560,
+        "blueprints": 1,
+        "nitro_cores": 2
+      }
+    }
+  ]
+}
