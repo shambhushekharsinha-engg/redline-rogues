@@ -259,6 +259,7 @@
         this.selectWeapon(4);
         this.toast('🎯 Deployed to IGI Airfield — Climb a Watchtower or shoot out CCTV cameras!');
       } else {
+        this.selectWeapon(1);
         this.toast('🏙️ Welcome to Redline Rogues v1! Walk into the Gun Shop on your right or press [E] to hijack your Apex GT-R.');
       }
     },
@@ -864,10 +865,14 @@
       const startYaw = Math.atan2(nx - sx, nz - sz);
       const myPaint = (GameData.PAINTS.find(p => p.id === this.save.paintId) || GameData.PAINTS[0]).hex;
 
-      if (this.player.vehicle) {
+      if (this.player.vehicle && !this.player.vehicle.spec.isChopper) {
         this.player.vehicle.x = sx; this.player.vehicle.z = sz; this.player.vehicle.y = 0;
         this.player.vehicle.yaw = startYaw; this.player.vehicle.speed = 0;
       } else {
+        if (this.player.vehicle) {
+          this.player.vehicle.aiMode = 'parked';
+          this.player.vehicle = null;
+        }
         const car = this.spawnVehicle('hypercar', sx, sz, startYaw, 'player', myPaint);
         this.player.vehicle = car;
         this.playerMesh.group.visible = false;
@@ -1300,24 +1305,29 @@
       const handMult = 1 + (this.save.upgrades.handling - 1) * 0.02;
 
       if (v.spec.isChopper) {
-        // Smooth Apache Strike Chopper Flight Physics
-        const lift = (Input.isJumpOrNitro() ? 22 : 0) - (Input.keys['KeyC'] ? 18 : 0);
-        v.vy = lerp(v.vy, lift, Math.min(1, dt * 4));
-        v.y = clamp(v.y + v.vy * dt, 0, 180);
+        // Responsive Apache Strike Chopper Flight Physics
+        const lift = (Input.isJumpOrNitro() ? 30 : 0) - (Input.keys['KeyC'] ? 24 : 0);
+        v.vy = lerp(v.vy, lift, Math.min(1, dt * 5.5));
+        v.y = clamp(v.y + v.vy * dt, 0, 220);
 
-        v.yaw -= move.x * 1.9 * dt;
-        const thrust = move.y * 58 * engMult;
-        v.speed = lerp(v.speed, thrust, Math.min(1, dt * 2.5));
+        v.yaw -= move.x * 2.3 * dt;
+        const thrust = move.y * 88 * engMult;
+        v.speed = lerp(v.speed, thrust, Math.min(1, dt * 3.8));
         v.x = clamp(v.x + Math.sin(v.yaw) * v.speed * dt, -2940, 2940);
         v.z = clamp(v.z + Math.cos(v.yaw) * v.speed * dt, -2940, 2940);
 
         v.mesh.position.set(v.x, v.y, v.z);
         v.mesh.rotation.y = v.yaw;
-        v.mesh.rotation.x = clamp(v.speed * 0.005, -0.25, 0.28);
-        v.mesh.rotation.z = clamp(-move.x * 0.28, -0.35, 0.35);
-        v.refs.rotors.forEach(r => { r.rotation.y += dt * 22; });
+        v.mesh.rotation.x = clamp(v.speed * 0.0045, -0.28, 0.32);
+        v.mesh.rotation.z = clamp(-move.x * 0.34, -0.42, 0.42);
+        v.refs.rotors.forEach(r => { r.rotation.y += dt * 28; });
         p.x = v.x; p.y = v.y; p.z = v.z;
-        p.camYaw += angleDiff(p.camYaw, v.yaw + Math.PI) * Math.min(1, dt * 3.5);
+        p.camYaw += angleDiff(p.camYaw, v.yaw + Math.PI) * Math.min(1, dt * 4.2);
+
+        const airKmh = Math.round(Math.hypot(v.speed, v.vy) * 3.6);
+        document.getElementById('speedNum').textContent = airKmh;
+        document.getElementById('gearNum').textContent = `ALT ${Math.round(v.y)}m`;
+        document.getElementById('vehHpFill').style.width = clamp((v.hp / v.maxHp) * 100, 0, 100) + '%';
         return;
       }
 

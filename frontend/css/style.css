@@ -25,9 +25,9 @@ html, body {
 }
 #nvgOverlay {
   position: fixed; inset: 0; pointer-events: none; z-index: 2; opacity: 0; transition: opacity 0.2s;
-  background: repeating-linear-gradient(0deg, rgba(16,185,129,0.16) 0px, rgba(16,185,129,0.16) 2px, rgba(6,78,59,0.28) 2px, rgba(6,78,59,0.28) 4px);
+  background: radial-gradient(circle, rgba(16,185,129,0.22) 0%, rgba(2,44,24,0.58) 100%), repeating-linear-gradient(0deg, rgba(0,255,128,0.08) 0px, rgba(0,255,128,0.08) 1px, transparent 1px, transparent 3px);
   box-shadow: inset 0 0 160px rgba(0, 20, 10, 0.9);
-  mix-blend-mode: screen;
+  backdrop-filter: contrast(1.25) brightness(1.1) hue-rotate(85deg) saturate(1.7);
 }
 #nvgOverlay.active { opacity: 1; }
 
@@ -165,7 +165,8 @@ button:active { transform: scale(0.96); }
 }
 .rh-item { text-align: center; }
 .rh-item small { display: block; font-size: 9px; color: #94a3b8; }
-.rh-item b { font-size: 14px; color: #f8fafc; }
+.rh-item b { font-size: 14px; color: #f8fafc; white-space: nowrap; }
+#raceTrackName { display: inline-block; max-width: 140px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .stealth-pill {
   font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 999px;
   background: rgba(15,23,42,0.88); border: 1px solid rgba(34,197,94,0.5);
@@ -202,7 +203,7 @@ button:active { transform: scale(0.96); }
 
 /* Toasts */
 #toastArea {
-  position: fixed; top: 132px; left: 50%; transform: translateX(-50%); z-index: 15;
+  position: fixed; top: 165px; left: 50%; transform: translateX(-50%); z-index: 15;
   display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
 }
 .toast {
