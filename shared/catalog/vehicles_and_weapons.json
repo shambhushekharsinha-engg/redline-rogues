@@ -79,6 +79,325 @@
         "syndicate_chips": 6
       },
       "starter": false
+    },
+    {
+      "car_id": "valhalla_aether",
+      "name": "Valhalla Aether-GT",
+      "class": "MYTHIC AETHER HYPERCAR",
+      "model_type": "aether_hyper",
+      "default_color": "#06b6d4",
+      "tagline": "Runic plasma aero chassis forged from Shattered Rift alloys. Built for Chapters 5-12.",
+      "stats": {
+        "speed_mult": 1.24,
+        "armor_bonus": 45,
+        "nitro_mult": 1.35,
+        "drift_mult": 1.25
+      },
+      "cost": {
+        "coins": 6500,
+        "blueprints": 5,
+        "syndicate_chips": 4
+      }
+    },
+    {
+      "car_id": "dragonfire_leviathan",
+      "name": "Dragonfire Leviathan",
+      "class": "HIGH-FANTASY WAR-RIG",
+      "model_type": "dragon_rig",
+      "default_color": "#f97316",
+      "tagline": "Molten-core armored juggernaut that shatters police roadblocks and Rift guardians.",
+      "stats": {
+        "speed_mult": 1.18,
+        "armor_bonus": 95,
+        "nitro_mult": 1.28,
+        "drift_mult": 1.15
+      },
+      "cost": {
+        "coins": 9000,
+        "blueprints": 8,
+        "scrap": 40,
+        "syndicate_chips": 6
+      }
+    },
+    {
+      "car_id": "valkyrie_frost",
+      "name": "Valkyrie Frost-GT",
+      "class": "T3 ICE DRIFT COUPE",
+      "model_type": "hypercar",
+      "default_color": "#38bdf8",
+      "tagline": "Cryo-studded aero coupe tuned for Glacier Pass and mirror-ice switchbacks.",
+      "stats": {
+        "speed_mult": 1.28,
+        "armor_bonus": 60,
+        "nitro_mult": 1.32,
+        "drift_mult": 1.38
+      },
+      "cost": {
+        "coins": 12000,
+        "blueprints": 10,
+        "scrap": 45,
+        "syndicate_chips": 8
+      }
+    },
+    {
+      "car_id": "magma_behemoth",
+      "name": "Magma Behemoth 6x6",
+      "class": "T3 CALDERA JUGGERNAUT",
+      "model_type": "dragon_rig",
+      "default_color": "#ea580c",
+      "tagline": "Volcanic titanium ram-rig engineered to smash 5-star roadblocks without flinching.",
+      "stats": {
+        "speed_mult": 1.22,
+        "armor_bonus": 150,
+        "nitro_mult": 1.3,
+        "drift_mult": 1.18
+      },
+      "cost": {
+        "coins": 16500,
+        "blueprints": 12,
+        "scrap": 70,
+        "syndicate_chips": 10
+      }
+    },
+    {
+      "car_id": "solar_mirage",
+      "name": "Solar Mirage-X",
+      "class": "T3 DESERT HYPERCAR",
+      "model_type": "aether_hyper",
+      "default_color": "#fbbf24",
+      "tagline": "Mirrored solar-cell monocoque that recharges Nitro in sunlight and desert boost rings.",
+      "stats": {
+        "speed_mult": 1.34,
+        "armor_bonus": 70,
+        "nitro_mult": 1.45,
+        "drift_mult": 1.3
+      },
+      "cost": {
+        "coins": 22000,
+        "blueprints": 15,
+        "nitro_cores": 20,
+        "syndicate_chips": 12
+      }
+    },
+    {
+      "car_id": "void_phantom",
+      "name": "Void Phantom-R",
+      "class": "T4 SUBTERRA STEALTH",
+      "model_type": "aether_hyper",
+      "default_color": "#9333ea",
+      "tagline": "EMP-shielded obsidian hypercar built for pitch-black catacombs and blackout tunnels.",
+      "stats": {
+        "speed_mult": 1.38,
+        "armor_bonus": 95,
+        "nitro_mult": 1.48,
+        "drift_mult": 1.35
+      },
+      "cost": {
+        "coins": 30000,
+        "blueprints": 18,
+        "cipher_keys": 15,
+        "syndicate_chips": 16
+      }
+    },
+    {
+      "car_id": "eclipse_interceptor",
+      "name": "Eclipse Interceptor Mk.9",
+      "class": "T4 STRATOSPHERE RACER",
+      "model_type": "interceptor",
+      "default_color": "#6366f1",
+      "tagline": "Active downforce flaps stabilize the chassis through 140 km/h orbital crosswinds.",
+      "stats": {
+        "speed_mult": 1.42,
+        "armor_bonus": 110,
+        "nitro_mult": 1.5,
+        "drift_mult": 1.4
+      },
+      "cost": {
+        "coins": 40000,
+        "blueprints": 22,
+        "scrap": 90,
+        "syndicate_chips": 20
+      }
+    },
+    {
+      "car_id": "chrono_apex",
+      "name": "Chrono Apex-V12",
+      "class": "T4 TEMPORAL HYPERCAR",
+      "model_type": "aether_hyper",
+      "default_color": "#22d3ee",
+      "tagline": "Plasma-vented time-attack prototype designed for Chapters 35-45 countdown sprints.",
+      "stats": {
+        "speed_mult": 1.48,
+        "armor_bonus": 120,
+        "nitro_mult": 1.58,
+        "drift_mult": 1.44
+      },
+      "cost": {
+        "coins": 54000,
+        "blueprints": 28,
+        "nitro_cores": 30,
+        "syndicate_chips": 25
+      }
+    },
+    {
+      "car_id": "celestial_nova",
+      "name": "Celestial Nova-GT",
+      "class": "T5 ORBITAL MYTHIC",
+      "model_type": "aether_hyper",
+      "default_color": "#f43f5e",
+      "tagline": "Starlight-alloy wedge forged on the Space Elevator Ring to outpace orbital wardens.",
+      "stats": {
+        "speed_mult": 1.54,
+        "armor_bonus": 140,
+        "nitro_mult": 1.64,
+        "drift_mult": 1.48
+      },
+      "cost": {
+        "coins": 72000,
+        "blueprints": 34,
+        "cipher_keys": 25,
+        "syndicate_chips": 32
+      }
+    },
+    {
+      "car_id": "obsidian_titan",
+      "name": "Obsidian Titan War-Rig",
+      "class": "T5 VOID FORTRESS",
+      "model_type": "dragon_rig",
+      "default_color": "#c026d3",
+      "tagline": "Virtually indestructible Void-plated juggernaut built to crush General Oblivion's convoys.",
+      "stats": {
+        "speed_mult": 1.46,
+        "armor_bonus": 240,
+        "nitro_mult": 1.55,
+        "drift_mult": 1.32
+      },
+      "cost": {
+        "coins": 90000,
+        "blueprints": 40,
+        "scrap": 160,
+        "syndicate_chips": 40
+      }
+    },
+    {
+      "car_id": "aether_sovereign",
+      "name": "Aether Sovereign-X (Crown Edition)",
+      "class": "T5 ETERNAL SOVEREIGN",
+      "model_type": "aether_hyper",
+      "default_color": "#fbbf24",
+      "tagline": "The pinnacle machine of the 50 Realms. Forged to dethrone The Eternal Director in Chapter 50.",
+      "stats": {
+        "speed_mult": 1.62,
+        "armor_bonus": 190,
+        "nitro_mult": 1.75,
+        "drift_mult": 1.55
+      },
+      "cost": {
+        "coins": 125000,
+        "blueprints": 50,
+        "nitro_cores": 45,
+        "syndicate_chips": 50
+      }
+    },
+    {
+      "car_id": "seismic_raptor",
+      "name": "Seismic Raptor 8x8",
+      "class": "T3 VOLCANIC BREACHER",
+      "model_type": "dragon_rig",
+      "default_color": "#dc2626",
+      "tagline": "Shock-dampened magma suspension built to shrug off volcanic quakes and debris.",
+      "stats": {
+        "speed_mult": 1.26,
+        "armor_bonus": 165,
+        "nitro_mult": 1.34,
+        "drift_mult": 1.22
+      },
+      "cost": {
+        "coins": 19000,
+        "blueprints": 13,
+        "scrap": 80,
+        "syndicate_chips": 11
+      }
+    },
+    {
+      "car_id": "stratos_valkyrie",
+      "name": "Stratos Valkyrie-0G",
+      "class": "T4 LOW-GRAVITY HYPER",
+      "model_type": "aether_hyper",
+      "default_color": "#38bdf8",
+      "tagline": "Thruster-assisted orbital hypercar engineered for Low-Gravity Stratosphere jumps.",
+      "stats": {
+        "speed_mult": 1.44,
+        "armor_bonus": 115,
+        "nitro_mult": 1.54,
+        "drift_mult": 1.42
+      },
+      "cost": {
+        "coins": 46000,
+        "blueprints": 25,
+        "nitro_cores": 24,
+        "syndicate_chips": 22
+      }
+    },
+    {
+      "car_id": "mirror_spectre",
+      "name": "Mirror Spectre-V10",
+      "class": "T4 PRISM DRIFTER",
+      "model_type": "hypercar",
+      "default_color": "#e2e8f0",
+      "tagline": "Cryo-grip prism chassis designed for Phantom Mirror City's glass boulevards.",
+      "stats": {
+        "speed_mult": 1.5,
+        "armor_bonus": 125,
+        "nitro_mult": 1.6,
+        "drift_mult": 1.52
+      },
+      "cost": {
+        "coins": 62000,
+        "blueprints": 30,
+        "cipher_keys": 22,
+        "syndicate_chips": 28
+      }
+    },
+    {
+      "car_id": "singularity_apex",
+      "name": "Singularity Apex-RS",
+      "class": "T5 EVENT-HORIZON",
+      "model_type": "aether_hyper",
+      "default_color": "#7c3aed",
+      "tagline": "Graviton-stabilized Void hypercar immune to lateral Singularity Bridge gusts.",
+      "stats": {
+        "speed_mult": 1.58,
+        "armor_bonus": 165,
+        "nitro_mult": 1.68,
+        "drift_mult": 1.52
+      },
+      "cost": {
+        "coins": 105000,
+        "blueprints": 44,
+        "nitro_cores": 38,
+        "syndicate_chips": 44
+      }
+    },
+    {
+      "car_id": "eternal_crown_gt",
+      "name": "Eternal Crown GT-50",
+      "class": "T5 50-REALM IMMORTAL",
+      "model_type": "aether_hyper",
+      "default_color": "#fef08a",
+      "tagline": "Forged from all 50 Realms' Aether alloys—the ultimate prize for 2-year veterans.",
+      "stats": {
+        "speed_mult": 1.68,
+        "armor_bonus": 230,
+        "nitro_mult": 1.82,
+        "drift_mult": 1.62
+      },
+      "cost": {
+        "coins": 160000,
+        "blueprints": 65,
+        "nitro_cores": 60,
+        "syndicate_chips": 65
+      }
     }
   ],
   "weapons": [
@@ -138,6 +457,233 @@
         "blueprints": 4
       },
       "starter": false
+    },
+    {
+      "weapon_id": "phoenix_pulse",
+      "name": "Phoenix Pulse-Carbine",
+      "class": "MYTHIC PULSE RIFLE",
+      "tagline": "High-capacity incendiary tactical rifle engineered for 3-wave Heavy Juggernaut breaches.",
+      "stats": {
+        "damage": 2,
+        "mag_size": 16,
+        "reload_ms": 640,
+        "scope_fov": 26,
+        "aim_assist_px": 32
+      },
+      "cost": {
+        "coins": 3200,
+        "scrap": 18,
+        "syndicate_chips": 3
+      }
+    },
+    {
+      "weapon_id": "astral_raillance",
+      "name": "Astral Rail-Lance",
+      "class": "ARCANE ANTI-MATERIEL",
+      "tagline": "Fires piercing cyan Aether beams that vaporize Juggernaut armor & Rift cores.",
+      "stats": {
+        "damage": 4,
+        "mag_size": 8,
+        "reload_ms": 820,
+        "scope_fov": 16,
+        "aim_assist_px": 32
+      },
+      "cost": {
+        "coins": 5400,
+        "blueprints": 4,
+        "cipher_keys": 5,
+        "syndicate_chips": 4
+      }
+    },
+    {
+      "weapon_id": "cryo_dmr",
+      "name": "Cryo DMR-7 Marksman",
+      "class": "T3 GLACIER RIFLE",
+      "tagline": "Precision cold-bore tactical rifle built for zero-visibility snowstorms & watchtowers.",
+      "stats": {
+        "damage": 3,
+        "mag_size": 12,
+        "reload_ms": 680,
+        "scope_fov": 18,
+        "aim_assist_px": 30
+      },
+      "cost": {
+        "coins": 9500,
+        "scrap": 30,
+        "syndicate_chips": 6,
+        "blueprints": 6
+      }
+    },
+    {
+      "weapon_id": "magma_breacher",
+      "name": "Magma Breacher-12",
+      "class": "T3 HEAVY ASSAULT",
+      "tagline": "20-round molten-slug rifle that melts Armored Juggernauts and Gunner escort convoys.",
+      "stats": {
+        "damage": 3,
+        "mag_size": 20,
+        "reload_ms": 600,
+        "scope_fov": 24,
+        "aim_assist_px": 30
+      },
+      "cost": {
+        "coins": 15000,
+        "scrap": 45,
+        "syndicate_chips": 10,
+        "blueprints": 9
+      }
+    },
+    {
+      "weapon_id": "void_repeater",
+      "name": "Void Repeater Mk.X",
+      "class": "T4 ARCANE CARBINE",
+      "tagline": "Rapid-cycling violet plasma rifle with ultra-fast magnetic reload for 3-wave sieges.",
+      "stats": {
+        "damage": 4,
+        "mag_size": 18,
+        "reload_ms": 500,
+        "scope_fov": 22,
+        "aim_assist_px": 30
+      },
+      "cost": {
+        "coins": 26000,
+        "cipher_keys": 12,
+        "syndicate_chips": 14,
+        "blueprints": 14
+      }
+    },
+    {
+      "weapon_id": "helios_railgun",
+      "name": "Helios Orbital Railgun",
+      "class": "T4 ANTI-ARMOR",
+      "tagline": "6 DMG solar-charged railgun that punches clean through Heavy Juggernaut armor plates.",
+      "stats": {
+        "damage": 6,
+        "mag_size": 10,
+        "reload_ms": 740,
+        "scope_fov": 14,
+        "aim_assist_px": 30
+      },
+      "cost": {
+        "coins": 44000,
+        "blueprints": 22,
+        "nitro_cores": 18,
+        "syndicate_chips": 20
+      }
+    },
+    {
+      "weapon_id": "chrono_sovereign",
+      "name": "Chrono Sovereign Lance",
+      "class": "T5 ETERNAL RELIC",
+      "tagline": "Ultimate 8 DMG arcane lance engineered for Chapter 45–50 Eternal Director guard garrisons.",
+      "stats": {
+        "damage": 8,
+        "mag_size": 14,
+        "reload_ms": 520,
+        "scope_fov": 14,
+        "aim_assist_px": 30
+      },
+      "cost": {
+        "coins": 75000,
+        "blueprints": 35,
+        "cipher_keys": 20,
+        "syndicate_chips": 32
+      }
+    },
+    {
+      "weapon_id": "emp_scatter",
+      "name": "EMP Disruptor-8",
+      "class": "T2 ANTI-DRONE",
+      "tagline": "Short-cycle magnetic carbine that shatters CCTV arrays and shielded guards.",
+      "stats": {
+        "damage": 2,
+        "mag_size": 14,
+        "reload_ms": 620,
+        "scope_fov": 25,
+        "aim_assist_px": 32
+      },
+      "cost": {
+        "coins": 6500,
+        "scrap": 24,
+        "cipher_keys": 4,
+        "syndicate_chips": 4
+      }
+    },
+    {
+      "weapon_id": "seismic_cannon",
+      "name": "Seismic Slug-50",
+      "class": "T3 ANTI-CONVOY",
+      "tagline": "Heavy kinetic slug rifle that punches through Volcanic Foundry armor in 2 hits.",
+      "stats": {
+        "damage": 4,
+        "mag_size": 9,
+        "reload_ms": 720,
+        "scope_fov": 18,
+        "aim_assist_px": 30
+      },
+      "cost": {
+        "coins": 19500,
+        "scrap": 55,
+        "syndicate_chips": 12,
+        "blueprints": 11
+      }
+    },
+    {
+      "weapon_id": "aurora_sniper",
+      "name": "Aurora Cryo-Lance",
+      "class": "T4 LONG-RANGE",
+      "tagline": "Thermal-linked 5 DMG sniper built for Cryo Bunker whiteouts and orbital towers.",
+      "stats": {
+        "damage": 5,
+        "mag_size": 10,
+        "reload_ms": 660,
+        "scope_fov": 15,
+        "aim_assist_px": 30
+      },
+      "cost": {
+        "coins": 34000,
+        "blueprints": 18,
+        "cipher_keys": 15,
+        "syndicate_chips": 16
+      }
+    },
+    {
+      "weapon_id": "singularity_rifle",
+      "name": "Singularity Pulse-V",
+      "class": "T5 VOID ASSAULT",
+      "tagline": "24-round hyper-velocity Void rifle engineered for Endless Siege wave 20+.",
+      "stats": {
+        "damage": 6,
+        "mag_size": 24,
+        "reload_ms": 480,
+        "scope_fov": 22,
+        "aim_assist_px": 30
+      },
+      "cost": {
+        "coins": 58000,
+        "blueprints": 28,
+        "nitro_cores": 24,
+        "syndicate_chips": 26
+      }
+    },
+    {
+      "weapon_id": "eternal_judgment",
+      "name": "Eternal Judgment-X",
+      "class": "T5 50-REALM RELIC",
+      "tagline": "10 DMG mythic orbital rail-lance capable of one-shotting Sovereign Juggernauts.",
+      "stats": {
+        "damage": 10,
+        "mag_size": 16,
+        "reload_ms": 480,
+        "scope_fov": 13,
+        "aim_assist_px": 30
+      },
+      "cost": {
+        "coins": 110000,
+        "blueprints": 45,
+        "cipher_keys": 30,
+        "syndicate_chips": 45
+      }
     }
   ],
   "daily_streak_rewards": [
@@ -265,6 +811,1074 @@
       "name": "Iron Chassis Day",
       "desc": "+25% extra Vehicle Hull Armor across all Highway chases!",
       "effect": "extra_armor"
+    }
+  ],
+  "season_pass_52w": [
+    {
+      "week": 1,
+      "rep_required": 500,
+      "title": "Street Rookie",
+      "rewards": {
+        "coins": 475,
+        "scrap": 4
+      }
+    },
+    {
+      "week": 2,
+      "rep_required": 1000,
+      "title": "Street Rookie II",
+      "rewards": {
+        "coins": 610,
+        "nitro_cores": 2,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "week": 3,
+      "rep_required": 1500,
+      "title": "Alley Scout",
+      "rewards": {
+        "coins": 525,
+        "scrap": 4
+      }
+    },
+    {
+      "week": 4,
+      "rep_required": 2000,
+      "title": "Alley Scout II",
+      "rewards": {
+        "coins": 1120,
+        "blueprints": 1,
+        "syndicate_chips": 2
+      }
+    },
+    {
+      "week": 5,
+      "rep_required": 2500,
+      "title": "Pier Runner",
+      "rewards": {
+        "coins": 575,
+        "scrap": 4
+      }
+    },
+    {
+      "week": 6,
+      "rep_required": 3000,
+      "title": "Pier Runner II",
+      "rewards": {
+        "coins": 730,
+        "nitro_cores": 2,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "week": 7,
+      "rep_required": 3500,
+      "title": "Nitro Spark",
+      "rewards": {
+        "coins": 625,
+        "scrap": 5
+      }
+    },
+    {
+      "week": 8,
+      "rep_required": 4000,
+      "title": "Nitro Spark II",
+      "rewards": {
+        "coins": 1340,
+        "blueprints": 1,
+        "syndicate_chips": 2
+      }
+    },
+    {
+      "week": 9,
+      "rep_required": 4500,
+      "title": "Harbor Ghost",
+      "rewards": {
+        "coins": 675,
+        "scrap": 5
+      }
+    },
+    {
+      "week": 10,
+      "rep_required": 5000,
+      "title": "Harbor Ghost II",
+      "rewards": {
+        "coins": 850,
+        "nitro_cores": 2,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "week": 11,
+      "rep_required": 5500,
+      "title": "Monsoon Drifter",
+      "rewards": {
+        "coins": 725,
+        "scrap": 5
+      }
+    },
+    {
+      "week": 12,
+      "rep_required": 6000,
+      "title": "Monsoon Drifter II",
+      "rewards": {
+        "coins": 1560,
+        "blueprints": 1,
+        "syndicate_chips": 2
+      }
+    },
+    {
+      "week": 13,
+      "rep_required": 6500,
+      "title": "Highway Phantom",
+      "rewards": {
+        "coins": 775,
+        "scrap": 6
+      }
+    },
+    {
+      "week": 14,
+      "rep_required": 7000,
+      "title": "Highway Phantom II",
+      "rewards": {
+        "coins": 970,
+        "nitro_cores": 2,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "week": 15,
+      "rep_required": 7500,
+      "title": "Tactical Breacher",
+      "rewards": {
+        "coins": 825,
+        "scrap": 6
+      }
+    },
+    {
+      "week": 16,
+      "rep_required": 8000,
+      "title": "Tactical Breacher II",
+      "rewards": {
+        "coins": 1780,
+        "blueprints": 2,
+        "syndicate_chips": 2
+      }
+    },
+    {
+      "week": 17,
+      "rep_required": 8500,
+      "title": "Neon Striker",
+      "rewards": {
+        "coins": 875,
+        "scrap": 6
+      }
+    },
+    {
+      "week": 18,
+      "rep_required": 9000,
+      "title": "Neon Striker II",
+      "rewards": {
+        "coins": 1090,
+        "nitro_cores": 2,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "week": 19,
+      "rep_required": 9500,
+      "title": "Apex Challenger",
+      "rewards": {
+        "coins": 925,
+        "scrap": 7
+      }
+    },
+    {
+      "week": 20,
+      "rep_required": 10000,
+      "title": "Apex Challenger II",
+      "rewards": {
+        "coins": 2000,
+        "blueprints": 2,
+        "syndicate_chips": 2
+      }
+    },
+    {
+      "week": 21,
+      "rep_required": 10500,
+      "title": "Vault Cracker",
+      "rewards": {
+        "coins": 975,
+        "scrap": 7
+      }
+    },
+    {
+      "week": 22,
+      "rep_required": 11000,
+      "title": "Vault Cracker II",
+      "rewards": {
+        "coins": 1210,
+        "nitro_cores": 2,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "week": 23,
+      "rep_required": 11500,
+      "title": "Rift Walker",
+      "rewards": {
+        "coins": 1025,
+        "scrap": 7
+      }
+    },
+    {
+      "week": 24,
+      "rep_required": 12000,
+      "title": "Rift Walker II",
+      "rewards": {
+        "coins": 2220,
+        "blueprints": 2,
+        "syndicate_chips": 2
+      }
+    },
+    {
+      "week": 25,
+      "rep_required": 12500,
+      "title": "Aether Vanguard",
+      "rewards": {
+        "coins": 1075,
+        "scrap": 8
+      }
+    },
+    {
+      "week": 26,
+      "rep_required": 13000,
+      "title": "Aether Vanguard II",
+      "rewards": {
+        "coins": 1330,
+        "nitro_cores": 3,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "week": 27,
+      "rep_required": 13500,
+      "title": "Obsidian Ace",
+      "rewards": {
+        "coins": 1125,
+        "scrap": 8
+      }
+    },
+    {
+      "week": 28,
+      "rep_required": 14000,
+      "title": "Obsidian Ace II",
+      "rewards": {
+        "coins": 2440,
+        "blueprints": 3,
+        "syndicate_chips": 3
+      }
+    },
+    {
+      "week": 29,
+      "rep_required": 14500,
+      "title": "Tempest Rider",
+      "rewards": {
+        "coins": 1175,
+        "scrap": 8
+      }
+    },
+    {
+      "week": 30,
+      "rep_required": 15000,
+      "title": "Tempest Rider II",
+      "rewards": {
+        "coins": 1450,
+        "nitro_cores": 3,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "week": 31,
+      "rep_required": 15500,
+      "title": "Syndicate Hunter",
+      "rewards": {
+        "coins": 1225,
+        "scrap": 9
+      }
+    },
+    {
+      "week": 32,
+      "rep_required": 16000,
+      "title": "Syndicate Hunter II",
+      "rewards": {
+        "coins": 2660,
+        "blueprints": 3,
+        "syndicate_chips": 3
+      }
+    },
+    {
+      "week": 33,
+      "rep_required": 16500,
+      "title": "Iron Sentinel",
+      "rewards": {
+        "coins": 1275,
+        "scrap": 9
+      }
+    },
+    {
+      "week": 34,
+      "rep_required": 17000,
+      "title": "Iron Sentinel II",
+      "rewards": {
+        "coins": 1570,
+        "nitro_cores": 3,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "week": 35,
+      "rep_required": 17500,
+      "title": "Skybridge Legend",
+      "rewards": {
+        "coins": 1325,
+        "scrap": 9
+      }
+    },
+    {
+      "week": 36,
+      "rep_required": 18000,
+      "title": "Skybridge Legend II",
+      "rewards": {
+        "coins": 2880,
+        "blueprints": 3,
+        "syndicate_chips": 3
+      }
+    },
+    {
+      "week": 37,
+      "rep_required": 18500,
+      "title": "Flame Forged",
+      "rewards": {
+        "coins": 1375,
+        "scrap": 10
+      }
+    },
+    {
+      "week": 38,
+      "rep_required": 19000,
+      "title": "Flame Forged II",
+      "rewards": {
+        "coins": 1690,
+        "nitro_cores": 3,
+        "cipher_keys": 2
+      }
+    },
+    {
+      "week": 39,
+      "rep_required": 19500,
+      "title": "Glacier Specter",
+      "rewards": {
+        "coins": 1425,
+        "scrap": 10
+      }
+    },
+    {
+      "week": 40,
+      "rep_required": 20000,
+      "title": "Glacier Specter II",
+      "rewards": {
+        "coins": 3100,
+        "blueprints": 3,
+        "syndicate_chips": 3
+      }
+    },
+    {
+      "week": 41,
+      "rep_required": 20500,
+      "title": "Catacomb Reaper",
+      "rewards": {
+        "coins": 1475,
+        "scrap": 10
+      }
+    },
+    {
+      "week": 42,
+      "rep_required": 21000,
+      "title": "Catacomb Reaper II",
+      "rewards": {
+        "coins": 1810,
+        "nitro_cores": 3,
+        "cipher_keys": 2
+      }
+    },
+    {
+      "week": 43,
+      "rep_required": 21500,
+      "title": "Orbital Outlaw",
+      "rewards": {
+        "coins": 1525,
+        "scrap": 11
+      }
+    },
+    {
+      "week": 44,
+      "rep_required": 22000,
+      "title": "Orbital Outlaw II",
+      "rewards": {
+        "coins": 3320,
+        "blueprints": 4,
+        "syndicate_chips": 3
+      }
+    },
+    {
+      "week": 45,
+      "rep_required": 22500,
+      "title": "Dragon Tamer",
+      "rewards": {
+        "coins": 1575,
+        "scrap": 11
+      }
+    },
+    {
+      "week": 46,
+      "rep_required": 23000,
+      "title": "Dragon Tamer II",
+      "rewards": {
+        "coins": 1930,
+        "nitro_cores": 3,
+        "cipher_keys": 2
+      }
+    },
+    {
+      "week": 47,
+      "rep_required": 23500,
+      "title": "Void Breaker",
+      "rewards": {
+        "coins": 1625,
+        "scrap": 11
+      }
+    },
+    {
+      "week": 48,
+      "rep_required": 24000,
+      "title": "Void Breaker II",
+      "rewards": {
+        "coins": 3540,
+        "blueprints": 4,
+        "syndicate_chips": 3
+      }
+    },
+    {
+      "week": 49,
+      "rep_required": 24500,
+      "title": "Grand Master",
+      "rewards": {
+        "coins": 1675,
+        "scrap": 12
+      }
+    },
+    {
+      "week": 50,
+      "rep_required": 25000,
+      "title": "Grand Master II",
+      "rewards": {
+        "coins": 2050,
+        "nitro_cores": 4,
+        "cipher_keys": 2
+      }
+    },
+    {
+      "week": 51,
+      "rep_required": 25500,
+      "title": "Aether Sovereign",
+      "rewards": {
+        "coins": 1725,
+        "scrap": 12
+      }
+    },
+    {
+      "week": 52,
+      "rep_required": 26000,
+      "title": "👑 Year-1 Aether Sovereign",
+      "rewards": {
+        "coins": 10000,
+        "blueprints": 10,
+        "syndicate_chips": 10,
+        "nitro_cores": 15,
+        "cipher_keys": 10
+      }
+    },
+    {
+      "week": 53,
+      "rep_required": 27500,
+      "title": "Desert Mirage",
+      "rewards": {
+        "coins": 1775,
+        "scrap": 12
+      }
+    },
+    {
+      "week": 54,
+      "rep_required": 29000,
+      "title": "Desert Mirage II",
+      "rewards": {
+        "coins": 2170,
+        "nitro_cores": 4,
+        "cipher_keys": 2
+      }
+    },
+    {
+      "week": 55,
+      "rep_required": 30500,
+      "title": "Caldera Titan",
+      "rewards": {
+        "coins": 1825,
+        "scrap": 13
+      }
+    },
+    {
+      "week": 56,
+      "rep_required": 32000,
+      "title": "Caldera Titan II",
+      "rewards": {
+        "coins": 3980,
+        "blueprints": 5,
+        "syndicate_chips": 4
+      }
+    },
+    {
+      "week": 57,
+      "rep_required": 33500,
+      "title": "Canopy Stalker",
+      "rewards": {
+        "coins": 1875,
+        "scrap": 13
+      }
+    },
+    {
+      "week": 58,
+      "rep_required": 35000,
+      "title": "Canopy Stalker II",
+      "rewards": {
+        "coins": 2290,
+        "nitro_cores": 4,
+        "cipher_keys": 2
+      }
+    },
+    {
+      "week": 59,
+      "rep_required": 36500,
+      "title": "Cryo Archon",
+      "rewards": {
+        "coins": 1925,
+        "scrap": 13
+      }
+    },
+    {
+      "week": 60,
+      "rep_required": 38000,
+      "title": "Cryo Archon II",
+      "rewards": {
+        "coins": 4200,
+        "blueprints": 5,
+        "syndicate_chips": 4
+      }
+    },
+    {
+      "week": 61,
+      "rep_required": 39500,
+      "title": "Maglev Outlaw",
+      "rewards": {
+        "coins": 1975,
+        "scrap": 14
+      }
+    },
+    {
+      "week": 62,
+      "rep_required": 41000,
+      "title": "Maglev Outlaw II",
+      "rewards": {
+        "coins": 2410,
+        "nitro_cores": 4,
+        "cipher_keys": 2
+      }
+    },
+    {
+      "week": 63,
+      "rep_required": 42500,
+      "title": "Abyss Diver",
+      "rewards": {
+        "coins": 2025,
+        "scrap": 14
+      }
+    },
+    {
+      "week": 64,
+      "rep_required": 44000,
+      "title": "Abyss Diver II",
+      "rewards": {
+        "coins": 4420,
+        "blueprints": 5,
+        "syndicate_chips": 4
+      }
+    },
+    {
+      "week": 65,
+      "rep_required": 45500,
+      "title": "Stratosphere Ace",
+      "rewards": {
+        "coins": 2075,
+        "scrap": 14
+      }
+    },
+    {
+      "week": 66,
+      "rep_required": 47000,
+      "title": "Stratosphere Ace II",
+      "rewards": {
+        "coins": 2530,
+        "nitro_cores": 4,
+        "cipher_keys": 2
+      }
+    },
+    {
+      "week": 67,
+      "rep_required": 48500,
+      "title": "Solar Flare",
+      "rewards": {
+        "coins": 2125,
+        "scrap": 15
+      }
+    },
+    {
+      "week": 68,
+      "rep_required": 50000,
+      "title": "Solar Flare II",
+      "rewards": {
+        "coins": 4640,
+        "blueprints": 5,
+        "syndicate_chips": 4
+      }
+    },
+    {
+      "week": 69,
+      "rep_required": 51500,
+      "title": "Gravity Rider",
+      "rewards": {
+        "coins": 2175,
+        "scrap": 15
+      }
+    },
+    {
+      "week": 70,
+      "rep_required": 53000,
+      "title": "Gravity Rider II",
+      "rewards": {
+        "coins": 2650,
+        "nitro_cores": 4,
+        "cipher_keys": 3
+      }
+    },
+    {
+      "week": 71,
+      "rep_required": 54500,
+      "title": "Astral Warden",
+      "rewards": {
+        "coins": 2225,
+        "scrap": 15
+      }
+    },
+    {
+      "week": 72,
+      "rep_required": 56000,
+      "title": "Astral Warden II",
+      "rewards": {
+        "coins": 4860,
+        "blueprints": 6,
+        "syndicate_chips": 4
+      }
+    },
+    {
+      "week": 73,
+      "rep_required": 57500,
+      "title": "Chrono Weaver",
+      "rewards": {
+        "coins": 2275,
+        "scrap": 16
+      }
+    },
+    {
+      "week": 74,
+      "rep_required": 59000,
+      "title": "Chrono Weaver II",
+      "rewards": {
+        "coins": 2770,
+        "nitro_cores": 5,
+        "cipher_keys": 3
+      }
+    },
+    {
+      "week": 75,
+      "rep_required": 60500,
+      "title": "Entropy Slayer",
+      "rewards": {
+        "coins": 2325,
+        "scrap": 16
+      }
+    },
+    {
+      "week": 76,
+      "rep_required": 62000,
+      "title": "Entropy Slayer II",
+      "rewards": {
+        "coins": 5080,
+        "blueprints": 6,
+        "syndicate_chips": 4
+      }
+    },
+    {
+      "week": 77,
+      "rep_required": 63500,
+      "title": "Mirror Phantom",
+      "rewards": {
+        "coins": 2375,
+        "scrap": 16
+      }
+    },
+    {
+      "week": 78,
+      "rep_required": 65000,
+      "title": "Mirror Phantom II",
+      "rewards": {
+        "coins": 2890,
+        "nitro_cores": 5,
+        "cipher_keys": 3
+      }
+    },
+    {
+      "week": 79,
+      "rep_required": 66500,
+      "title": "Singularity King",
+      "rewards": {
+        "coins": 2425,
+        "scrap": 17
+      }
+    },
+    {
+      "week": 80,
+      "rep_required": 68000,
+      "title": "Singularity King II",
+      "rewards": {
+        "coins": 5300,
+        "blueprints": 6,
+        "syndicate_chips": 5
+      }
+    },
+    {
+      "week": 81,
+      "rep_required": 69500,
+      "title": "Oblivion Breaker",
+      "rewards": {
+        "coins": 2475,
+        "scrap": 17
+      }
+    },
+    {
+      "week": 82,
+      "rep_required": 71000,
+      "title": "Oblivion Breaker II",
+      "rewards": {
+        "coins": 3010,
+        "nitro_cores": 5,
+        "cipher_keys": 3
+      }
+    },
+    {
+      "week": 83,
+      "rep_required": 72500,
+      "title": "Shadow Monarch",
+      "rewards": {
+        "coins": 2525,
+        "scrap": 17
+      }
+    },
+    {
+      "week": 84,
+      "rep_required": 74000,
+      "title": "Shadow Monarch II",
+      "rewards": {
+        "coins": 5520,
+        "blueprints": 7,
+        "syndicate_chips": 5
+      }
+    },
+    {
+      "week": 85,
+      "rep_required": 75500,
+      "title": "Spire Ascendant",
+      "rewards": {
+        "coins": 2575,
+        "scrap": 18
+      }
+    },
+    {
+      "week": 86,
+      "rep_required": 77000,
+      "title": "Spire Ascendant II",
+      "rewards": {
+        "coins": 3130,
+        "nitro_cores": 5,
+        "cipher_keys": 3
+      }
+    },
+    {
+      "week": 87,
+      "rep_required": 78500,
+      "title": "Mythic Legend",
+      "rewards": {
+        "coins": 2625,
+        "scrap": 18
+      }
+    },
+    {
+      "week": 88,
+      "rep_required": 80000,
+      "title": "Mythic Legend II",
+      "rewards": {
+        "coins": 5740,
+        "blueprints": 7,
+        "syndicate_chips": 5
+      }
+    },
+    {
+      "week": 89,
+      "rep_required": 81500,
+      "title": "Celestial Emperor",
+      "rewards": {
+        "coins": 2675,
+        "scrap": 18
+      }
+    },
+    {
+      "week": 90,
+      "rep_required": 83000,
+      "title": "Celestial Emperor II",
+      "rewards": {
+        "coins": 3250,
+        "nitro_cores": 5,
+        "cipher_keys": 3
+      }
+    },
+    {
+      "week": 91,
+      "rep_required": 84500,
+      "title": "Void Conqueror",
+      "rewards": {
+        "coins": 2725,
+        "scrap": 19
+      }
+    },
+    {
+      "week": 92,
+      "rep_required": 86000,
+      "title": "Void Conqueror II",
+      "rewards": {
+        "coins": 5960,
+        "blueprints": 7,
+        "syndicate_chips": 5
+      }
+    },
+    {
+      "week": 93,
+      "rep_required": 87500,
+      "title": "Timeless Vanguard",
+      "rewards": {
+        "coins": 2775,
+        "scrap": 19
+      }
+    },
+    {
+      "week": 94,
+      "rep_required": 89000,
+      "title": "Timeless Vanguard II",
+      "rewards": {
+        "coins": 3370,
+        "nitro_cores": 5,
+        "cipher_keys": 3
+      }
+    },
+    {
+      "week": 95,
+      "rep_required": 90500,
+      "title": "Golden Apex",
+      "rewards": {
+        "coins": 2825,
+        "scrap": 19
+      }
+    },
+    {
+      "week": 96,
+      "rep_required": 92000,
+      "title": "Golden Apex II",
+      "rewards": {
+        "coins": 6180,
+        "blueprints": 7,
+        "syndicate_chips": 5
+      }
+    },
+    {
+      "week": 97,
+      "rep_required": 93500,
+      "title": "Realm Champion",
+      "rewards": {
+        "coins": 2875,
+        "scrap": 20
+      }
+    },
+    {
+      "week": 98,
+      "rep_required": 95000,
+      "title": "Realm Champion II",
+      "rewards": {
+        "coins": 3490,
+        "nitro_cores": 6,
+        "cipher_keys": 3
+      }
+    },
+    {
+      "week": 99,
+      "rep_required": 96500,
+      "title": "Eternal Sovereign",
+      "rewards": {
+        "coins": 2925,
+        "scrap": 20
+      }
+    },
+    {
+      "week": 100,
+      "rep_required": 98000,
+      "title": "Eternal Sovereign II",
+      "rewards": {
+        "coins": 6400,
+        "blueprints": 8,
+        "syndicate_chips": 5
+      }
+    },
+    {
+      "week": 101,
+      "rep_required": 99500,
+      "title": "Prime Legend",
+      "rewards": {
+        "coins": 2975,
+        "scrap": 20
+      }
+    },
+    {
+      "week": 102,
+      "rep_required": 101000,
+      "title": "Prime Legend II",
+      "rewards": {
+        "coins": 3610,
+        "nitro_cores": 6,
+        "cipher_keys": 3
+      }
+    },
+    {
+      "week": 103,
+      "rep_required": 102500,
+      "title": "50-Realm Immortal",
+      "rewards": {
+        "coins": 3025,
+        "scrap": 21
+      }
+    },
+    {
+      "week": 104,
+      "rep_required": 104000,
+      "title": "👑 Eternal Sovereign of the 50 Realms (Year-2 Grand Legend)",
+      "rewards": {
+        "coins": 25000,
+        "blueprints": 25,
+        "syndicate_chips": 25,
+        "nitro_cores": 30,
+        "cipher_keys": 20
+      }
+    }
+  ],
+  "daily_operations": [
+    {
+      "op_key": "daily_3_parts",
+      "title": "Campaign Grinder",
+      "desc": "Clear any 3 Story/3D Campaign Parts today",
+      "metric": "parts_today",
+      "target": 3,
+      "rewards": {
+        "coins": 800,
+        "scrap": 6,
+        "nitro_cores": 2
+      }
+    },
+    {
+      "op_key": "daily_10_parts",
+      "title": "Marathon Runner",
+      "desc": "Clear 10 Campaign Parts today (4-hr Veteran goal!)",
+      "metric": "parts_today",
+      "target": 10,
+      "rewards": {
+        "coins": 2400,
+        "blueprints": 2,
+        "syndicate_chips": 2
+      }
+    },
+    {
+      "op_key": "daily_hard_clear",
+      "title": "Blacklist Challenger",
+      "desc": "Clear any mission on Blacklist Hard or Sovereign difficulty",
+      "metric": "hard_clears_today",
+      "target": 1,
+      "rewards": {
+        "coins": 1400,
+        "cipher_keys": 2,
+        "blueprints": 1
+      }
+    },
+    {
+      "op_key": "daily_endless_run",
+      "title": "Endless Survivor",
+      "desc": "Complete 1 Endless Highway or Endless Siege run",
+      "metric": "endless_today",
+      "target": 1,
+      "rewards": {
+        "coins": 1200,
+        "nitro_cores": 3,
+        "scrap": 8
+      }
+    },
+    {
+      "op_key": "daily_heist",
+      "title": "Grand Heist Specialist",
+      "desc": "Complete 1 Open-City Grand Adventure Heist",
+      "metric": "heists_today",
+      "target": 1,
+      "rewards": {
+        "coins": 1800,
+        "syndicate_chips": 2,
+        "blueprints": 1
+      }
+    },
+    {
+      "op_key": "daily_upgrade",
+      "title": "Master Mechanic",
+      "desc": "Upgrade any Garage stat once today",
+      "metric": "upgrades_today",
+      "target": 1,
+      "rewards": {
+        "coins": 750,
+        "scrap": 5,
+        "cipher_keys": 1
+      }
     }
   ]
 }

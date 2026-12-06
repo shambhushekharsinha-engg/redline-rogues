@@ -302,3 +302,52 @@ input, select {
   width: 100%; border-radius: 10px; border: 2px solid #f59e0b; margin: 8px 0;
   display: block; background: #0b101c;
 }
+
+.mini-radar.gta-round {
+  border-radius: 50%;
+  border: 2px solid #f59e0b;
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.45);
+}
+.ctrl-btn.emerald { background: rgba(5, 150, 105, 0.85); }
+.ctrl-btn.amber { background: rgba(217, 119, 6, 0.85); }
+
+.nvg-overlay {
+  position: absolute; inset: 0; pointer-events: none; z-index: 27;
+  background:
+    repeating-linear-gradient(0deg, rgba(16,185,129,0.08) 0px, rgba(16,185,129,0.08) 2px, transparent 2px, transparent 5px),
+    radial-gradient(circle at center, rgba(16,185,129,0.14) 30%, rgba(2,44,34,0.68) 100%);
+  mix-blend-mode: screen;
+}
+#scope-vignette {
+  background:
+    linear-gradient(90deg, transparent 49.8%, rgba(255,255,255,0.45) 50%, transparent 50.2%),
+    linear-gradient(0deg, transparent 49.8%, rgba(255,255,255,0.45) 50%, transparent 50.2%),
+    radial-gradient(circle at center, transparent 27%, rgba(0,0,0,0.94) 52%);
+}
+
+/* v9.0 Telegram Mini App 2.0 Safe-Area & Fullscreen Polish */
+:root {
+  --tg-top-pad: 0px;
+  --tg-bottom-pad: 0px;
+}
+#topbar {
+  padding-top: calc(8px + env(safe-area-inset-top) + var(--tg-top-pad));
+}
+#hub-shell {
+  top: calc(78px + env(safe-area-inset-top) + var(--tg-top-pad));
+  bottom: calc(64px + env(safe-area-inset-bottom) + var(--tg-bottom-pad));
+}
+#bottom-nav {
+  height: calc(60px + env(safe-area-inset-bottom) + var(--tg-bottom-pad));
+  padding-bottom: calc(env(safe-area-inset-bottom) + var(--tg-bottom-pad));
+}
+.hud-top {
+  top: calc(10px + env(safe-area-inset-top) + var(--tg-top-pad));
+}
+.diff-pill {
+  font-size: 11px; font-weight: 800; padding: 4px 9px; border-radius: 999px;
+  border: 1px solid var(--border); background: #1e293b; color: var(--muted); cursor: pointer;
+}
+.diff-pill.active.standard { background: #059669; color: #fff; border-color: transparent; }
+.diff-pill.active.blacklist { background: #d97706; color: #fff; border-color: transparent; }
+.diff-pill.active.sovereign { background: #9333ea; color: #fff; border-color: transparent; }

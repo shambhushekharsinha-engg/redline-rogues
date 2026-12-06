@@ -1,12 +1,34 @@
 services:
   api:
-    build: .
-    ports:
-      - "8000:8000"
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: redline-rogues-api
     env_file:
       - backend/.env
-    volumes:
-      - ./data:/app/backend/data
     environment:
-      - DATABASE_URL=sqlite:///./data/redline_rogues.db
+      - DATABASE_URL=sqlite:////app/data/redline_rogues.db
+      - PORT=8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - rr_data:/app/data
     restart: unless-stopped
+
+  bot:
+    build:
+      context: .
+      dockerfile: bot/Dockerfile
+    container_name: redline-rogues-bot
+    env_file:
+      - backend/.env
+    environment:
+      - DATABASE_URL=sqlite:////app/data/redline_rogues.db
+    volumes:
+      - rr_data:/app/data
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  rr_data:

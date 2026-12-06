@@ -1,3 +1,4 @@
+import hmac
 import os
 import random
 import re
@@ -13,6 +14,7 @@ from pydantic import BaseModel
 
 from anti_bot import audit_run_telemetry, generate_visual_captcha, issue_run_token, verify_run_token
 from auth import (
+    create_magic_link_token,
     create_token,
     generate_transfer_code,
     hash_password,
@@ -21,18 +23,29 @@ from auth import (
     verify_token,
 )
 from campaign_loader import CampaignStore
-from coop_ws import SquadRoomManager
+from coop_ws import GlobalWorldHub, SquadRoomManager
 from database import Database
 
 load_dotenv()
 
-app = FastAPI(title="Redline Rogues v4.0 API", version="4.0.0")
+app = FastAPI(title="Redline Rogues v9.0 — 50-Chapter Dual Web + Telegram Saga API", version="9.0.0")
 
-cors_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",")]
+def _build_cors_origins():
+    raw = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+    if raw and raw != ["*"]:
+        return raw
+    front = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
+    if front and "your-domain" not in front:
+        return [front]
+    # Same-origin only in production; open only for local development.
+    return [] if os.getenv("RR_ENV", "").lower() == "production" else ["*"]
+
+
+cors_origins = _build_cors_origins()
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
-    allow_credentials=True,
+    allow_credentials=cors_origins != ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -40,6 +53,7 @@ app.add_middleware(
 db = Database()
 campaign = CampaignStore()
 squads = SquadRoomManager()
+world_hub = GlobalWorldHub()
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 SHARED_DIR = Path(__file__).resolve().parent.parent / "shared"
@@ -74,6 +88,7 @@ class TransferRedeemReq(BaseModel):
 
 
 class StartRunReq(BaseModel):
+    chapter_id: int = 1
     stage_id: int = 1
     part_id: int
 
@@ -85,7 +100,30 @@ class CompletePartReq(BaseModel):
     choice_id: Optional[str] = None
     score: int = 0
     completed_via: str = "web"
+    difficulty: str = "standard"
     run_token: Optional[str] = None
+    telemetry: Optional[Dict[str, Any]] = None
+
+
+class BrowserHandoffReq(BaseModel):
+    chapter_id: int = 1
+    stage_id: int = 1
+    part_id: int = 1
+
+
+class DailyOpClaimReq(BaseModel):
+    op_key: str
+
+
+class EndlessStartReq(BaseModel):
+    mode_kind: str = "endless_race"
+
+
+class EndlessCompleteReq(BaseModel):
+    mode_kind: str = "endless_race"
+    metric_value: int = 0
+    score: int = 0
+    run_token: str = ""
     telemetry: Optional[Dict[str, Any]] = None
 
 
@@ -122,9 +160,40 @@ class ProfileUpdateReq(BaseModel):
     car_color: Optional[str] = None
 
 
+class HeistStartReq(BaseModel):
+    heist_id: str
+
+
+class HeistCompleteReq(BaseModel):
+    heist_id: str
+    elapsed_sec: int = 60
+    run_token: Optional[str] = None
+    telemetry: Optional[Dict[str, Any]] = None
+
+
+class SeasonClaimReq(BaseModel):
+    week: int
+
+
+class LiveWorldEventReq(BaseModel):
+    event_kind: str
+    district_id: str = ''
+    event_token: str = ''
+
+
+class WorldDiscoverReq(BaseModel):
+    discovery_id: str
+    kind: str = 'stash'
+
+
+class OpStartReq(BaseModel):
+    op_id: str
+
+
 class CompleteOpReq(BaseModel):
     op_id: str
     score: int = 0
+    run_token: str = ''
     telemetry: Optional[Dict[str, Any]] = None
 
 
@@ -142,7 +211,16 @@ def health():
     return {
         "status": "ok",
         "game": "REDLINE ROGUES",
-        "version": "4.0.0",
+        "version": "9.0.0",
+        "mastery_objectives": len(campaign.parts_index) * 3,
+        "vehicles": len(campaign.vehicles_by_id),
+        "weapons": len(campaign.weapons_by_id),
+        "season_weeks": len(campaign.season_pass_by_week),
+        "total_chapters": len(campaign.chapter_ids),
+        "total_stages": len(campaign.stages),
+        "adventure_heists": len(campaign.adventure_heists["heists"]),
+        "open_city_districts": len(campaign.open_city["districts"]),
+        "open_city_stashes": len(campaign.open_city["stashes"]),
         "live_stages": len(campaign.stage_ids),
         "live_parts": len(campaign.parts_index),
     }
@@ -230,6 +308,7 @@ def consume_magic_link(req: MagicLinkConsumeReq):
     access_token = create_token({"sub": user_id, "provider": "telegram_browser_handoff"})
     return {
         "access_token": access_token,
+        "target_chapter": int(payload.get("chapter", 1)),
         "target_stage": int(payload.get("stage", 1)),
         "target_part": int(payload.get("part", 1)),
         "profile": bundle,
@@ -267,10 +346,23 @@ def start_run(req: StartRunReq, user_id: str = Depends(get_current_user_id)):
         raise HTTPException(status_code=404, detail="User not found")
     if bundle["user"].get("captcha_required"):
         raise HTTPException(status_code=428, detail="CAPTCHA_REQUIRED")
-    part = campaign.get_part(req.part_id, 1, req.stage_id)
+    ch_meta = campaign.chapters_by_id.get(req.chapter_id)
+    if not ch_meta:
+        raise HTTPException(status_code=404, detail="Unknown chapter (1..50)")
+    if req.chapter_id > 1:
+        g_pow = db.get_garage_power(bundle)
+        u_rep = int(bundle["user"].get("rep_points", 0))
+        req_pow = int(ch_meta.get("min_garage_power", 5))
+        req_rep = int(ch_meta.get("min_rep", 0))
+        if g_pow < req_pow and u_rep < req_rep:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Chapter {req.chapter_id} locked: Reach Garage Power {req_pow} (you have {g_pow}) or {req_rep} Rep (you have {u_rep}).",
+            )
+    part = campaign.get_part(req.part_id, req.chapter_id, req.stage_id)
     if not part:
         raise HTTPException(status_code=404, detail="Unknown stage/part")
-    return issue_run_token(user_id, req.stage_id, req.part_id, part["web_mode"])
+    return issue_run_token(user_id, (req.chapter_id - 1) * 10 + req.stage_id, req.part_id, part["web_mode"])
 
 
 @app.get("/api/antibot/challenge")
@@ -359,12 +451,15 @@ def complete_part(req: CompletePartReq, user_id: str = Depends(get_current_user_
         raise HTTPException(status_code=404, detail="Unknown stage/part")
 
     # Enforce signed single-use run token + anti-autoscript telemetry audit on 3D missions
-    if part["play_mode"] == "WEB_3D" and req.run_token:
-        ok_tok, msg_tok, tok_data = verify_run_token(req.run_token, user_id, req.stage_id, req.part_id)
+    if part["play_mode"] == "WEB_3D":
+        if not req.run_token:
+            db.record_antibot_event(user_id, "missing_run_token", 20, f"part {req.part_id}")
+            raise HTTPException(status_code=403, detail="Run token required for 3D missions")
+        ok_tok, msg_tok, tok_data = verify_run_token(req.run_token, user_id, (req.chapter_id - 1) * 10 + req.stage_id, req.part_id)
         if not ok_tok:
             db.record_antibot_event(user_id, "bad_run_token", 25, msg_tok)
             raise HTTPException(status_code=403, detail=msg_tok)
-        if not db.consume_run_nonce(tok_data["nonce"], user_id, req.stage_id, req.part_id):
+        if not db.consume_run_nonce(tok_data["nonce"], user_id, (req.chapter_id - 1) * 10 + req.stage_id, req.part_id):
             db.record_antibot_event(user_id, "replay_nonce", 35, tok_data["nonce"])
             raise HTTPException(status_code=409, detail="Run token already used (replay blocked).")
         audit = audit_run_telemetry(part["web_mode"], part.get("mission_config", {}), tok_data["elapsed_server_sec"], req.telemetry)
@@ -376,8 +471,10 @@ def complete_part(req: CompletePartReq, user_id: str = Depends(get_current_user_
 
     try:
         rewards, flag_key, outcome = campaign.resolve_part_rewards(req.part_id, req.choice_id, req.chapter_id, req.stage_id)
+        diff_spec = campaign.get_difficulty_spec(req.difficulty)
         mut = campaign.get_today_mutator()
-        rep_mult = 1.5 if mut["effect"] == "bonus_rep" else 1.0
+        rep_mult = (1.5 if mut["effect"] == "bonus_rep" else 1.0) * float(diff_spec.get("rep_mult", 1.0))
+        rew_mult = float(diff_spec.get("reward_mult", 1.0))
         result = db.record_part_completion(
             user_id=user_id,
             chapter_id=req.chapter_id,
@@ -389,6 +486,8 @@ def complete_part(req: CompletePartReq, user_id: str = Depends(get_current_user_
             score=req.score,
             completed_via=req.completed_via,
             rep_multiplier=rep_mult,
+            difficulty=diff_spec["id"],
+            reward_multiplier=rew_mult,
         )
         result["outcome"] = outcome
         result["flag_set"] = flag_key
@@ -397,18 +496,54 @@ def complete_part(req: CompletePartReq, user_id: str = Depends(get_current_user_
         raise HTTPException(status_code=400, detail=str(e))
 
 
-@app.post("/api/campaign/op/complete")
-def complete_syndicate_op(req: CompleteOpReq, user_id: str = Depends(get_current_user_id)):
+OP_COOLDOWN_SEC = 60
+
+
+@app.post("/api/campaign/op/start")
+def start_syndicate_op(req: OpStartReq, user_id: str = Depends(get_current_user_id)):
     bundle = db.get_user_bundle(user_id)
     if bundle and bundle["user"].get("captcha_required"):
         raise HTTPException(status_code=428, detail="CAPTCHA_REQUIRED")
-    match = next((c for c in campaign.ch01_ops["contracts"] if c["op_id"] == req.op_id), None)
-    if not match:
+    entry = campaign.ops_by_id.get(req.op_id)
+    if not entry:
         raise HTTPException(status_code=404, detail="Unknown Syndicate Op")
+    op_idx, match = entry
+    since = db.seconds_since_last_op(user_id, req.op_id)
+    if since is not None and since < OP_COOLDOWN_SEC:
+        rem = int(OP_COOLDOWN_SEC - since) + 1
+        raise HTTPException(status_code=429, detail=f"Syndicate Op cooling down ({rem}s left)")
+    return issue_run_token(user_id, 8000, 8000 + op_idx, match["web_mode"])
+
+
+@app.post("/api/campaign/op/complete")
+def complete_syndicate_op(req: CompleteOpReq, user_id: str = Depends(get_current_user_id)):
+    entry = campaign.ops_by_id.get(req.op_id)
+    if not entry:
+        raise HTTPException(status_code=404, detail="Unknown Syndicate Op")
+    op_idx, match = entry
+    if not req.run_token:
+        db.record_antibot_event(user_id, "missing_op_token", 20, req.op_id)
+        raise HTTPException(status_code=403, detail="Run token required for Syndicate Ops")
+    bundle = db.get_user_bundle(user_id)
+    if bundle and bundle["user"].get("captcha_required"):
+        raise HTTPException(status_code=428, detail="CAPTCHA_REQUIRED")
+    ok_tok, msg_tok, tok_data = verify_run_token(req.run_token, user_id, 8000, 8000 + op_idx)
+    if not ok_tok:
+        db.record_antibot_event(user_id, "bad_op_token", 25, msg_tok)
+        raise HTTPException(status_code=403, detail=msg_tok)
+    since = db.seconds_since_last_op(user_id, req.op_id)
+    if since is not None and since < OP_COOLDOWN_SEC:
+        raise HTTPException(status_code=429, detail="Syndicate Op cooling down")
+    if not db.consume_run_nonce(tok_data["nonce"], user_id, 8000, 8000 + op_idx):
+        db.record_antibot_event(user_id, "replay_op_nonce", 35, tok_data["nonce"])
+        raise HTTPException(status_code=409, detail="Syndicate Op run token already used")
+    audit = audit_run_telemetry(match["web_mode"], match, tok_data["elapsed_server_sec"], req.telemetry)
+    if not audit["ok"]:
+        db.record_antibot_event(user_id, "op_autoscript_detected", audit["risk_delta"], ";".join(audit["reasons"]))
+        raise HTTPException(status_code=428, detail="CAPTCHA_REQUIRED")
     mut = campaign.get_today_mutator()
     rep = 225 if mut["effect"] == "bonus_rep" else 150
-    applied = db.apply_rewards(user_id, match["rewards"], reason="syndicate_op", ref_id=req.op_id, rep_delta=rep)
-    return {"awarded": applied, "rep_gained": rep, "bundle": db.get_user_bundle(user_id)}
+    return db.record_syndicate_op_completion(user_id, req.op_id, match["rewards"], score=req.score, rep_delta=rep)
 
 
 # ---------------- Garage, Vehicles, Weapons, Crates, Jugaad ----------------
@@ -485,6 +620,188 @@ def claim_referral(req: ReferralClaimReq, user_id: str = Depends(get_current_use
         raise HTTPException(status_code=400, detail=str(e))
 
 
+
+# ---------------- GTA-Style Open-City World Endpoints ----------------
+@app.get("/api/world/city")
+def get_open_city():
+    return campaign.open_city
+
+
+@app.post("/api/world/discover")
+def post_world_discover(req: WorldDiscoverReq, user_id: str = Depends(get_current_user_id)):
+    bundle = db.get_user_bundle(user_id)
+    if bundle and bundle["user"].get("captcha_required"):
+        raise HTTPException(status_code=428, detail="CAPTCHA_REQUIRED")
+    item = campaign.stashes_by_id.get(req.discovery_id) or campaign.ramps_by_id.get(req.discovery_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Unknown open-city stash or stunt ramp")
+    return db.record_freeroam_discovery(user_id, req.discovery_id, req.kind, item["rewards"])
+
+
+
+@app.get("/api/world/heists")
+def get_adventure_heists():
+    return campaign.adventure_heists
+
+
+@app.post("/api/world/heist/start")
+def start_adventure_heist(req: HeistStartReq, user_id: str = Depends(get_current_user_id)):
+    bundle = db.get_user_bundle(user_id)
+    if bundle and bundle["user"].get("captcha_required"):
+        raise HTTPException(status_code=428, detail="CAPTCHA_REQUIRED")
+    h = campaign.heists_by_id.get(req.heist_id)
+    if not h:
+        raise HTTPException(status_code=404, detail="Unknown Adventure Heist")
+    return issue_run_token(user_id, h["stage_req"], 900 + h["stage_req"], "adventure_heist")
+
+
+@app.post("/api/world/heist/complete")
+def complete_adventure_heist(req: HeistCompleteReq, user_id: str = Depends(get_current_user_id)):
+    bundle = db.get_user_bundle(user_id)
+    if bundle and bundle["user"].get("captcha_required"):
+        raise HTTPException(status_code=428, detail="CAPTCHA_REQUIRED")
+    h = campaign.heists_by_id.get(req.heist_id)
+    if not h:
+        raise HTTPException(status_code=404, detail="Unknown Adventure Heist")
+    if not req.run_token:
+        db.record_antibot_event(user_id, "missing_heist_token", 20, req.heist_id)
+        raise HTTPException(status_code=403, detail="Run token required for heists")
+    ok_tok, msg_tok, tok_data = verify_run_token(req.run_token, user_id, h["stage_req"], 900 + h["stage_req"])
+    if not ok_tok:
+        db.record_antibot_event(user_id, "bad_heist_token", 25, msg_tok)
+        raise HTTPException(status_code=403, detail=msg_tok)
+    if not db.consume_run_nonce(tok_data["nonce"], user_id, h["stage_req"], 900 + h["stage_req"]):
+        db.record_antibot_event(user_id, "replay_heist_nonce", 35, tok_data["nonce"])
+        raise HTTPException(status_code=409, detail="Heist run token already used.")
+    # Physical minimum time for a 4-phase GTA heist (driving + combat + hacking + escape)
+    min_heist_sec = 22.0
+    if tok_data["elapsed_server_sec"] < min_heist_sec:
+        db.record_antibot_event(user_id, "heist_speedhack", 45, f"{tok_data['elapsed_server_sec']:.1f}s")
+        raise HTTPException(status_code=428, detail="CAPTCHA_REQUIRED")
+    mut = campaign.get_today_mutator()
+    rep_mult = 1.5 if mut["effect"] == "bonus_rep" else 1.0
+    db.capture_district(user_id, h['target_district_id'])
+    return db.record_heist_completion(user_id, req.heist_id, max(1, req.elapsed_sec), h['rewards'], rep_multiplier=rep_mult)
+
+
+
+# ---------------- v7.0: 1-Year 12-Chapter Saga, 52-Week Season Pass & Live World Hub ----------------
+@app.get("/api/campaign/saga")
+def get_year1_saga():
+    return campaign.year1_saga
+
+
+@app.get("/api/campaign/chapter/{chapter_id}")
+def get_chapter_stages(chapter_id: int, user_id: str = Depends(get_current_user_id)):
+    if chapter_id not in campaign.chapters_by_id:
+        raise HTTPException(status_code=404, detail="Unknown chapter (1..50)")
+    bundle = db.get_user_bundle(user_id)
+    stages = campaign.get_chapter_stages(chapter_id)
+    completed = {}
+    for st in stages:
+        sid = st["stage_id"]
+        completed[str(sid)] = [
+            p["part_id"] for p in bundle["completed_parts"]
+            if p["chapter_id"] == chapter_id and p["stage_id"] == sid
+        ]
+    return {
+        "chapter": campaign.chapters_by_id[chapter_id],
+        "player_garage_power": db.get_garage_power(bundle),
+        "player_rep": int(bundle["user"].get("rep_points", 0)),
+        "unlocked": chapter_id == 1 or db.get_garage_power(bundle) >= int(campaign.chapters_by_id[chapter_id].get("min_garage_power", 5)) or int(bundle["user"].get("rep_points", 0)) >= int(campaign.chapters_by_id[chapter_id].get("min_rep", 0)),
+        "stages": stages,
+        "completed": completed,
+        "today_mutator": campaign.get_today_mutator(),
+    }
+
+
+@app.post("/api/season/claim")
+def claim_season_week(req: SeasonClaimReq, user_id: str = Depends(get_current_user_id)):
+    spec = campaign.season_pass_by_week.get(req.week)
+    if not spec:
+        raise HTTPException(status_code=404, detail="Unknown Season Pass week (1..104)")
+    try:
+        return db.claim_season_pass_week(user_id, spec)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.post("/api/world/turf/tribute")
+def post_turf_tribute(user_id: str = Depends(get_current_user_id)):
+    try:
+        return db.claim_turf_tribute(user_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+LIVE_EVENT_RULES = {  # kind: (ticket part id, min seconds, max seconds, cooldown seconds)
+    "rift_surge": (7001, 12, 140, 90),
+    "vault_convoy": (7002, 15, 115, 90),
+    "street_drag": (7003, 6, 50, 60),
+}
+
+
+@app.post("/api/world/live-event/start")
+def start_live_world_event(req: LiveWorldEventReq, user_id: str = Depends(get_current_user_id)):
+    rule = LIVE_EVENT_RULES.get(req.event_kind)
+    if not rule:
+        raise HTTPException(status_code=400, detail="Unknown live world event kind")
+    since = db.seconds_since_last_live_event(user_id, req.event_kind)
+    if since is not None and since < rule[3]:
+        raise HTTPException(status_code=429, detail="Live event cooling down")
+    tok = issue_run_token(user_id, 7000, rule[0], "live_" + req.event_kind)
+    return {"event_token": tok["run_token"], "event_kind": req.event_kind}
+
+
+@app.post("/api/world/live-event/complete")
+async def complete_live_world_event(req: LiveWorldEventReq, user_id: str = Depends(get_current_user_id)):
+    bundle = db.get_user_bundle(user_id)
+    if bundle and bundle["user"].get("captcha_required"):
+        raise HTTPException(status_code=428, detail="CAPTCHA_REQUIRED")
+    rule = LIVE_EVENT_RULES.get(req.event_kind)
+    if not rule:
+        raise HTTPException(status_code=400, detail="Unknown live world event kind")
+    if not req.event_token:
+        db.record_antibot_event(user_id, "missing_event_token", 20, req.event_kind)
+        raise HTTPException(status_code=403, detail="Event ticket required")
+    ok_tok, msg_tok, tok_data = verify_run_token(req.event_token, user_id, 7000, rule[0])
+    if not ok_tok:
+        db.record_antibot_event(user_id, "bad_event_token", 25, msg_tok)
+        raise HTTPException(status_code=403, detail=msg_tok)
+    if not (rule[1] <= tok_data["elapsed_server_sec"] <= rule[2]):
+        db.record_antibot_event(user_id, "event_timing", 30, f"{tok_data['elapsed_server_sec']:.1f}s")
+        raise HTTPException(status_code=428, detail="CAPTCHA_REQUIRED")
+    since = db.seconds_since_last_live_event(user_id, req.event_kind)
+    if since is not None and since < rule[3]:
+        raise HTTPException(status_code=429, detail="Live event cooling down")
+    if not db.consume_run_nonce(tok_data["nonce"], user_id, 7000, rule[0]):
+        db.record_antibot_event(user_id, "replay_event_nonce", 35, tok_data["nonce"])
+        raise HTTPException(status_code=409, detail="Event ticket already used")
+    try:
+        res = db.record_live_world_event(user_id, req.event_kind, req.district_id)
+        rname = res["bundle"]["user"]["runner_name"]
+        label = {"rift_surge": "sealed an Arcane Aether Rift", "vault_convoy": "hijacked a Syndicate Vault Convoy", "street_drag": "won a Live Street Drag"}[req.event_kind]
+        await world_hub.broadcast_event(f"⚡ [LIVE] {rname} {label}!", kind=req.event_kind)
+        return res
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.websocket("/ws/world")
+async def world_live_websocket(ws: WebSocket):
+    if len(world_hub.clients) >= 500:
+        await ws.close(code=1013)
+        return
+    await world_hub.connect(ws)
+    try:
+        while True:
+            data = await ws.receive_json()
+            if data.get("type") == "ping":
+                await ws.send_json({"type": "pong", "online_count": len(world_hub.clients)})
+    except WebSocketDisconnect:
+        world_hub.disconnect(ws)
+
+
 @app.get("/api/leaderboard")
 def leaderboard():
     return db.get_leaderboard(25)
@@ -505,8 +822,9 @@ def monetag_s2s_callback(
     event_type: str = Query(default="impression"),
     zone_id: str = Query(default="0"),
 ):
-    expected_secret = os.getenv("MONETAG_POSTBACK_SECRET", "change-this-monetag-secret")
-    if secret != expected_secret:
+    expected_secret = os.getenv("MONETAG_POSTBACK_SECRET", "")
+    if (not expected_secret or expected_secret == "change-this-monetag-secret"
+            or not hmac.compare_digest(secret.encode(), expected_secret.encode())):
         raise HTTPException(status_code=403, detail="Invalid postback secret")
     if not re.fullmatch(r"[A-Za-z0-9._-]{4,64}", ymid):
         raise HTTPException(status_code=400, detail="Invalid ymid characters")
@@ -518,13 +836,21 @@ def monetag_s2s_callback(
 
 
 @app.websocket("/ws/squad/{room_code}")
-async def squad_websocket(ws: WebSocket, room_code: str, runner_name: str = "Rogue", role: str = "driver"):
+async def squad_websocket(ws: WebSocket, room_code: str, runner_name: str = "Rogue", role: str = "driver", token: str = ""):
+    payload = verify_token(token) if token else None
+    if not payload or not payload.get("sub"):
+        await ws.close(code=1008)
+        return
+    runner_name = re.sub(r"[^\w .-]", "", runner_name)[:20] or "Rogue"
+    role = role if role in ("driver", "gunner") else "driver"
     member = await squads.join(room_code, ws, runner_name, role)
     if not member:
         return
     try:
         while True:
             data = await ws.receive_json()
+            if not isinstance(data, dict) or len(str(data)) > 4096:
+                continue
             if data.get("type") == "ping":
                 await ws.send_json({"type": "pong"})
                 continue
@@ -533,6 +859,71 @@ async def squad_websocket(ws: WebSocket, room_code: str, runner_name: str = "Rog
             await squads.broadcast(room_code, data, exclude_ws=ws)
     except WebSocketDisconnect:
         await squads.leave(room_code, ws)
+
+
+
+# ---------------- v9.0: Telegram -> Full Browser Handoff, Daily Ops & Endless Survival ----------------
+@app.post("/api/auth/browser-handoff")
+def browser_handoff(req: BrowserHandoffReq, user_id: str = Depends(get_current_user_id)):
+    magic = create_magic_link_token(user_id, target_part=req.part_id, target_stage=req.stage_id, target_chapter=req.chapter_id)
+    base = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
+    qs = f"/?token={magic}&chapter={req.chapter_id}&stage={req.stage_id}&part={req.part_id}"
+    return {"magic_token": magic, "relative_url": qs, "full_url": (base + qs) if base else qs}
+
+
+@app.get("/api/daily-ops")
+def get_daily_ops(user_id: str = Depends(get_current_user_id)):
+    return db.get_daily_ops_status(user_id, campaign.catalog.get("daily_operations", []))
+
+
+@app.post("/api/daily-ops/claim")
+def post_daily_op_claim(req: DailyOpClaimReq, user_id: str = Depends(get_current_user_id)):
+    spec = campaign.daily_ops_by_key.get(req.op_key)
+    if not spec:
+        raise HTTPException(status_code=404, detail="Unknown Daily Operation")
+    try:
+        return db.claim_daily_op(user_id, spec, campaign.catalog.get("daily_operations", []))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.post("/api/endless/start")
+def start_endless(req: EndlessStartReq, user_id: str = Depends(get_current_user_id)):
+    bundle = db.get_user_bundle(user_id)
+    if bundle and bundle["user"].get("captcha_required"):
+        raise HTTPException(status_code=428, detail="CAPTCHA_REQUIRED")
+    if req.mode_kind not in ("endless_race", "endless_siege"):
+        raise HTTPException(status_code=400, detail="Unknown endless mode")
+    pid = 9001 if req.mode_kind == "endless_race" else 9002
+    return issue_run_token(user_id, 9000, pid, req.mode_kind)
+
+
+@app.post("/api/endless/complete")
+def complete_endless(req: EndlessCompleteReq, user_id: str = Depends(get_current_user_id)):
+    bundle = db.get_user_bundle(user_id)
+    if bundle and bundle["user"].get("captcha_required"):
+        raise HTTPException(status_code=428, detail="CAPTCHA_REQUIRED")
+    if req.mode_kind not in ("endless_race", "endless_siege"):
+        raise HTTPException(status_code=400, detail="Unknown endless mode")
+    pid = 9001 if req.mode_kind == "endless_race" else 9002
+    if not req.run_token:
+        raise HTTPException(status_code=403, detail="Run token required for Endless modes")
+    ok_tok, msg_tok, tok_data = verify_run_token(req.run_token, user_id, 9000, pid)
+    if not ok_tok:
+        raise HTTPException(status_code=403, detail=msg_tok)
+    if not db.consume_run_nonce(tok_data["nonce"], user_id, 9000, pid):
+        raise HTTPException(status_code=409, detail="Endless run token already used")
+    # Basic physical plausibility bound (cannot reach 5km in 2 seconds or 10 waves in 3 seconds)
+    elapsed = float(tok_data["elapsed_server_sec"])
+    if (req.mode_kind == "endless_race" and req.metric_value > max(800, elapsed * 165)) or (req.mode_kind == "endless_siege" and req.metric_value > max(2, elapsed / 3.0)):
+        db.record_antibot_event(user_id, "endless_speedhack", 40, f"{req.mode_kind}:{req.metric_value}@{elapsed:.1f}s")
+        raise HTTPException(status_code=428, detail="CAPTCHA_REQUIRED")
+    return db.record_endless_run(user_id, req.mode_kind, req.metric_value, req.score)
+
+
+@app.get("/api/endless/leaderboard")
+def endless_leaderboard():
+    return db.get_endless_leaderboard(15)
 
 
 if FRONTEND_DIR.exists():
@@ -544,3 +935,11 @@ if FRONTEND_DIR.exists():
     @app.get("/")
     def serve_index():
         return FileResponse(str(FRONTEND_DIR / "index.html"))
+
+    @app.get("/manifest.json")
+    def serve_manifest():
+        return FileResponse(str(FRONTEND_DIR / "manifest.json"))
+
+    @app.get("/sw.js")
+    def serve_sw():
+        return FileResponse(str(FRONTEND_DIR / "sw.js"), media_type="application/javascript")

@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>REDLINE ROGUES v4.0 — 3D Street Racing & Tactical Heist</title>
+  <title>REDLINE ROGUES v9.0 — 50-Chapter 3D Street Racing, Tactical Heists & Open City</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#0b0f17" />
   <link rel="stylesheet" href="/css/style.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
@@ -17,7 +20,11 @@
         <div class="runner-meta" id="runner-label">Loading Runner...</div>
       </div>
       <div class="row" style="gap:5px">
+        <button class="sync-pill" id="gfx-pill">✨ ULTRA</button>
+        <button class="sync-pill" id="music-pill">🎵</button>
         <button class="sync-pill" id="mute-pill">🔊</button>
+        <button class="sync-pill hidden" id="browser-pill" title="Open Full 3D Web in Browser">🌐 WEB</button>
+        <button class="sync-pill" id="settings-pill" title="Settings">⚙️</button>
         <button class="sync-pill" id="sync-pill">☁️ SYNC</button>
       </div>
     </div>
@@ -29,9 +36,9 @@
   </main>
 
   <nav id="bottom-nav">
-    <button class="nav-btn active" data-tab="story"><span class="ico">📖</span><span>305 Parts</span></button>
+    <button class="nav-btn active" data-tab="story"><span class="ico">📖</span><span>50 Ch. Saga</span></button>
+    <button class="nav-btn" data-tab="freeroam"><span class="ico">🏙️</span><span>Open City</span></button>
     <button class="nav-btn" data-tab="garage"><span class="ico">🔧</span><span>Garage</span></button>
-    <button class="nav-btn" data-tab="ops"><span class="ico">🗺️</span><span>Ops & Map</span></button>
     <button class="nav-btn" data-tab="world"><span class="ico">🌍</span><span>Crew</span></button>
     <button class="nav-btn" data-tab="sync"><span class="ico">☁️</span><span>Account</span></button>
   </nav>
@@ -44,6 +51,7 @@
     <div class="hit-flash" id="hit-flash"></div>
     <div id="speed-lines" class="speed-lines hidden"></div>
     <div id="scope-vignette" class="hidden"></div>
+    <div id="nvg-overlay" class="nvg-overlay hidden"></div>
     <div id="marker-layer"></div>
     <div id="reticle" class="hidden"></div>
     <div id="reticle-label" class="hidden"></div>
@@ -59,12 +67,14 @@
     </div>
 
     <div class="radio-banner" id="radio-banner"></div>
-    <canvas id="mini-radar" class="mini-radar hidden" width="90" height="140"></canvas>
+    <canvas id="mini-radar" class="mini-radar hidden" width="110" height="110"></canvas>
 
+    <!-- Hardcore NFS Racing Controls -->
     <div class="race-controls hidden" id="race-controls">
       <div class="ctrl-group">
         <button class="ctrl-btn" id="btn-left">◀</button>
         <button class="ctrl-btn" id="btn-right">▶</button>
+        <button class="ctrl-btn secondary" id="btn-brake" style="font-size:11px">🛑<br>BRAKE</button>
       </div>
       <div class="ctrl-group">
         <button class="ctrl-btn drift-btn" id="btn-drift">DRIFT</button>
@@ -72,12 +82,34 @@
       </div>
     </div>
 
+    <!-- Hardcore Project IGI Tactical Shooting Controls -->
     <div class="shoot-controls hidden" id="shoot-controls">
       <div class="ctrl-group">
-        <button class="ctrl-btn sky" id="btn-scope" style="font-size:12px">🎯<br>SCOPE</button>
-        <button class="ctrl-btn secondary" id="btn-reload" style="font-size:12px">🔄<br>RLD</button>
+        <button class="ctrl-btn sky" id="btn-scope" style="font-size:11px">🎯<br>SCOPE</button>
+        <button class="ctrl-btn amber" id="btn-breath" style="font-size:11px">🫁<br>STEADY</button>
+        <button class="ctrl-btn emerald" id="btn-cover" style="font-size:11px">🛡️<br>COVER</button>
+        <button class="ctrl-btn emerald" id="btn-nvg" style="font-size:11px">🟢<br>NVG</button>
+        <button class="ctrl-btn secondary" id="btn-reload" style="font-size:11px">🔄<br>RLD</button>
       </div>
       <button class="fire-btn" id="btn-fire">🔥<br>FIRE</button>
+    </div>
+
+    <!-- GTA Open-City Free-Roam Controls -->
+    <div class="race-controls hidden" id="freeroam-controls">
+      <div class="ctrl-group">
+        <button class="ctrl-btn" id="fr-left">◀</button>
+        <button class="ctrl-btn" id="fr-right">▶</button>
+        <button class="ctrl-btn secondary" id="fr-warp" style="font-size:11px">📍<br>GPS</button>
+        <button class="ctrl-btn sky" id="fr-event" style="font-size:11px">🌀<br>EVENT</button>
+        <button class="ctrl-btn secondary" id="fr-sky" style="font-size:11px">🌗<br>CYCLE</button>
+      </div>
+      <div class="ctrl-group">
+        <button class="ctrl-btn secondary" id="fr-rev" style="font-size:11px">⬇<br>REV</button>
+        <button class="ctrl-btn emerald" id="fr-gas" style="font-size:11px">⬆<br>GAS</button>
+        <button class="ctrl-btn amber" id="fr-exit" style="font-size:11px">🚶<br>CAR</button>
+        <button class="ctrl-btn" id="fr-shoot" style="font-size:11px">🔫<br>FIRE</button>
+        <button class="ctrl-btn nitro-btn" id="fr-nitro" style="font-size:11px">⚡<br>NOS</button>
+      </div>
     </div>
 
     <div class="modal-backdrop hidden" id="pause-overlay" style="pointer-events:auto">
@@ -93,7 +125,9 @@
 
   <script src="/js/audio.js"></script>
   <script src="/js/adapter.js"></script>
+  <script src="/js/graphics_lib.js"></script>
   <script src="/js/engine_3d.js"></script>
   <script src="/js/app.js"></script>
+  <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js').catch(() => {}); }</script>
 </body>
 </html>

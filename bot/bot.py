@@ -1,5 +1,5 @@
 """
-REDLINE ROGUES v4.0 — Telegram Bot with Dynamic UI Card Images & Full RBAC.
+REDLINE ROGUES v6.0 ULTRA — Telegram Bot with Dynamic UI Card Images & Full RBAC.
 
 Permission Tiers:
   • SUDO  (Owner Full Rights — configured via SUDO_IDS in .env or DB role='sudo'):
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Set
 
 from dotenv import load_dotenv
-from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, Update
+from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, MenuButtonWebApp, Update, WebAppInfo
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -101,15 +101,41 @@ def format_rewards_line(r: dict) -> str:
     return "  ".join(f"+{v} {icons.get(k, k)}" for k, v in r.items() if v)
 
 
+def is_https_frontend() -> bool:
+    return FRONTEND_URL.lower().startswith("https://")
+
+
+def dual_launch_rows(url: str, mini_label: str = "📱 Play Inside Telegram (Mini App)", browser_label: str = "🌐 Open Complete 3D Web (Browser)"):
+    """Gives every player the choice: native fullscreen Telegram Mini App OR full Chrome/Safari Browser!"""
+    rows = []
+    if is_https_frontend():
+        rows.append([InlineKeyboardButton(mini_label, web_app=WebAppInfo(url=url))])
+    rows.append([InlineKeyboardButton(browser_label, url=url)])
+    return rows
+
+
+def _active_chapter_stage_part(bundle: dict):
+    g_pow = db.get_garage_power(bundle)
+    u_rep = int(bundle["user"].get("rep_points", 0))
+    for cid in campaign.chapter_ids:
+        ch = campaign.chapters_by_id[cid]
+        if cid > 1 and g_pow < int(ch.get("min_garage_power", 5)) and u_rep < int(ch.get("min_rep", 0)):
+            break
+        n_st = campaign.get_stage_count(cid)
+        for sid in range(1, n_st + 1):
+            st = campaign.get_stage(cid, sid)
+            if not st:
+                continue
+            done = [p["part_id"] for p in bundle["completed_parts"] if p["chapter_id"] == cid and p["stage_id"] == sid]
+            if len(done) < st["total_parts"]:
+                return cid, sid, campaign.get_next_part_id(done, cid, sid), len(done), st["total_parts"]
+    last_st = campaign.get_stage(1, 5)
+    return 1, 5, last_st["total_parts"], last_st["total_parts"], last_st["total_parts"]
+
+
 def _active_stage_and_part(bundle: dict):
-    for sid in campaign.stage_ids:
-        st = campaign.get_stage(1, sid)
-        done = [p["part_id"] for p in bundle["completed_parts"] if p["chapter_id"] == 1 and p["stage_id"] == sid]
-        if len(done) < st["total_parts"]:
-            return sid, campaign.get_next_part_id(done, 1, sid), len(done), st["total_parts"]
-    last_sid = campaign.stage_ids[-1]
-    last_st = campaign.get_stage(1, last_sid)
-    return last_sid, last_st["total_parts"], last_st["total_parts"], last_st["total_parts"]
+    _, sid, pid, done_cnt, tot = _active_chapter_stage_part(bundle)
+    return sid, pid, done_cnt, tot
 
 
 async def send_ui_card(target, photo_buf, caption: str, reply_markup=None, is_callback: bool = False):
@@ -137,27 +163,34 @@ async def send_ui_card(target, photo_buf, caption: str, reply_markup=None, is_ca
 def build_home_payload(bundle: dict, tg_id: int):
     u = bundle["user"]
     role = get_role(tg_id)
-    stage_id, next_pid, done_cnt, total_cnt = _active_stage_and_part(bundle)
-    part = campaign.get_part(next_pid, 1, stage_id)
+    chapter_id, stage_id, next_pid, done_cnt, total_cnt = _active_chapter_stage_part(bundle)
+    ch_meta = campaign.chapters_by_id[chapter_id]
+    part = campaign.get_part(next_pid, chapter_id, stage_id)
     mut = campaign.get_today_mutator()
 
-    img = ui_cards.render_home_card(bundle, stage_id, part, done_cnt, total_cnt, mut, role=role)
-    magic = create_magic_link_token(u["user_id"], target_part=next_pid, target_stage=stage_id)
-    web_url = f"{FRONTEND_URL}/?token={magic}&stage={stage_id}&part={next_pid}"
+    img = ui_cards.render_home_card(bundle, stage_id, part, done_cnt, total_cnt, mut, role=role, chapter_id=chapter_id)
+    magic = create_magic_link_token(u["user_id"], target_part=next_pid, target_stage=stage_id, target_chapter=chapter_id)
+    web_url = f"{FRONTEND_URL}/?token={magic}&chapter={chapter_id}&stage={stage_id}&part={next_pid}"
 
     caption = (
-        f"🔥 **REDLINE ROGUES v4.0** — Command Center\n"
-        f"📍 Next: **Stage {stage_id} Part {next_pid} — {part['title']}**\n"
-        f"🎒 {format_pouch(u)}"
+        f"🔥 **REDLINE ROGUES v9.0 — 50-Chapter Grand Saga**\n"
+        f"🗺️ **Ch.{chapter_id}: {ch_meta['title']}** ({ch_meta['realm']})\n"
+        f"📍 Next: **S{stage_id} P{next_pid} — {part['title']}**\n"
+        f"⚡ Power: **{db.get_garage_power(bundle)}/250** • 🎒 {format_pouch(u)}"
     )
 
     rows = []
     if part["play_mode"] == "HYBRID":
-        rows.append([InlineKeyboardButton(f"▶ Play S{stage_id} P{next_pid} in Bot", callback_data=f"play:{stage_id}:{next_pid}")])
-        rows.append([InlineKeyboardButton("🌐 Launch Full 3D Web Game", url=web_url)])
+        rows.append([InlineKeyboardButton(f"▶ Play Ch.{chapter_id} S{stage_id} P{next_pid} in Bot", callback_data=f"playc:{chapter_id}:{stage_id}:{next_pid}")])
+        rows.extend(dual_launch_rows(web_url, "📱 Open 3D Mini App (In-Telegram)", "🌐 Open Complete 3D Web (Browser)"))
     else:
-        rows.append([InlineKeyboardButton(f"🏎️ Launch 3D S{stage_id} P{next_pid} in Browser", url=web_url)])
+        rows.extend(dual_launch_rows(web_url, f"📱 Play 3D Ch.{chapter_id} S{stage_id} P{next_pid} (Mini App)", f"🌐 Open Full 3D Web (Browser)"))
         rows.append([InlineKeyboardButton("🔄 Refresh Progress", callback_data="home")])
+    rows.append([
+        InlineKeyboardButton("🗺️ 50 Chapters", callback_data="chapters:1"),
+        InlineKeyboardButton("📋 Daily Ops", callback_data="dailyops"),
+        InlineKeyboardButton("🏆 104W Pass", callback_data="season"),
+    ])
 
     rows.append([
         InlineKeyboardButton("🎁 Daily", callback_data="daily"),
@@ -203,20 +236,22 @@ async def cmd_play(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if blk:
         await update.message.reply_text(blk, parse_mode="Markdown")
         return
-    stage_id, next_pid, _, _ = _active_stage_and_part(bundle)
-    part = campaign.get_part(next_pid, 1, stage_id)
-    img = ui_cards.render_mission_card(stage_id, part)
+    chapter_id, stage_id, next_pid, _, _ = _active_chapter_stage_part(bundle)
+    part = campaign.get_part(next_pid, chapter_id, stage_id)
+    img = ui_cards.render_mission_card(stage_id, part, chapter_id=chapter_id)
+    magic = create_magic_link_token(bundle["user"]["user_id"], target_part=next_pid, target_stage=stage_id, target_chapter=chapter_id)
+    url = f"{FRONTEND_URL}/?token={magic}&chapter={chapter_id}&stage={stage_id}&part={next_pid}"
     if part["play_mode"] == "HYBRID":
-        rows = [[InlineKeyboardButton(c["label"], callback_data=f"choose:{stage_id}:{next_pid}:{c['id']}")] for c in part.get("choices", [])]
+        rows = [[InlineKeyboardButton(c["label"], callback_data=f"choosec:{chapter_id}:{stage_id}:{next_pid}:{c['id']}")] for c in part.get("choices", [])]
+        rows.extend(dual_launch_rows(url, "📱 Open 3D Mini App", "🌐 Open Full Browser"))
         rows.append([InlineKeyboardButton("🏠 Command Center", callback_data="home")])
-        cap = f"📡 **Stage {stage_id} Part {next_pid}: {part['title']}**\n💬 **{part['speaker']}:** «{part['dialogue']}»"
+        cap = f"📡 **Ch.{chapter_id} S{stage_id} P{next_pid}: {part['title']}**\n💬 **{part['speaker']}:** «{part['dialogue']}»"
         await send_ui_card(update.message, img, cap, InlineKeyboardMarkup(rows))
     else:
-        magic = create_magic_link_token(bundle["user"]["user_id"], target_part=next_pid, target_stage=stage_id)
-        url = f"{FRONTEND_URL}/?token={magic}&stage={stage_id}&part={next_pid}"
-        kb = InlineKeyboardMarkup([[InlineKeyboardButton(f"🏎️ Launch 3D S{stage_id} P{next_pid}", url=url)], [InlineKeyboardButton("🏠 Home", callback_data="home")]])
-        cap = f"🔥 **3D Action Mission — S{stage_id} P{next_pid}**\n🎁 {format_rewards_line(part['rewards'])}"
-        await send_ui_card(update.message, img, cap, kb)
+        rows = dual_launch_rows(url, f"📱 Play 3D Ch.{chapter_id} S{stage_id} P{next_pid} (Mini App)", "🌐 Open Complete 3D Web (Browser)")
+        rows.append([InlineKeyboardButton("🏠 Home", callback_data="home")])
+        cap = f"🔥 **3D Action Mission — Ch.{chapter_id} S{stage_id} P{next_pid}**\n🎁 {format_rewards_line(part['rewards'])}"
+        await send_ui_card(update.message, img, cap, InlineKeyboardMarkup(rows))
 
 
 async def cmd_profile(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -315,6 +350,139 @@ async def cmd_crates(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await send_ui_card(update.message, img, f"📦 **Harbor Contraband Crate** • You hold **{bundle['user']['cipher_keys']} 🔑 Cipher Keys**.", kb)
 
 
+
+async def cmd_heists(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    bundle = get_or_create_tg_user(update.effective_user)
+    u = bundle["user"]
+    cleared = {h["heist_id"] for h in bundle.get("heist_clears", [])}
+    lines = ["🏙️ **GTA Open-City Multi-Phase Adventure Heists** (10–18 mins each):"]
+    rows = []
+    for h in campaign.adventure_heists["heists"]:
+        done_tag = "✅" if h["heist_id"] in cleared else "🔥"
+        lines.append(f"• {done_tag} **{h['name']}** ({h['difficulty']}, ~{h['est_minutes']}m) — {format_rewards_line(h['rewards'])}")
+        magic = create_magic_link_token(u["user_id"], target_part=1, target_stage=h["stage_req"])
+        url = f"{FRONTEND_URL}/?token={magic}&heist={h['heist_id']}"
+        rows.append([InlineKeyboardButton(f"📱 {h['name'][:22]}", web_app=WebAppInfo(url=url)), InlineKeyboardButton("🌐 Web", url=url)] if is_https_frontend() else [InlineKeyboardButton(f"🌐 {h['name'][:30]}", url=url)])
+    rows.append([InlineKeyboardButton("🏠 Command Center", callback_data="home")])
+    await update.message.reply_text("\n".join(lines), reply_markup=InlineKeyboardMarkup(rows), parse_mode="Markdown")
+
+
+
+async def cmd_browser(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    bundle = get_or_create_tg_user(update.effective_user)
+    u = bundle["user"]
+    cid, sid, pid, _, _ = _active_chapter_stage_part(bundle)
+    magic = create_magic_link_token(u["user_id"], target_part=pid, target_stage=sid, target_chapter=cid)
+    url = f"{FRONTEND_URL}/?token={magic}&chapter={cid}&stage={sid}&part={pid}"
+    rows = dual_launch_rows(url, "📱 Launch Fullscreen Inside Telegram (Mini App)", "🌐 Open Complete 3D Game in Web Browser")
+    rows.append([InlineKeyboardButton("🏠 Command Center", callback_data="home")])
+    await update.message.reply_text(
+        f"🌐 **Choose Your 3D Experience — Redline Rogues v9.0**\n\n"
+        f"• **Telegram Mini App:** Instant fullscreen play without leaving Telegram.\n"
+        f"• **Full Web Browser (Chrome / Safari / PC):** Wide-screen 60 FPS WebGL with keyboard & mouse support.\n\n"
+        f"☁️ Your account (`{u['runner_name']}`), 50 Chapters, 20 Cars & Wallet stay **100% synced live** across both!",
+        reply_markup=InlineKeyboardMarkup(rows), parse_mode="Markdown",
+    )
+
+
+def _chapters_payload(bundle: dict, arc_id: int = 1):
+    arc_id = max(1, min(5, arc_id))
+    g_pow = db.get_garage_power(bundle)
+    u_rep = int(bundle["user"].get("rep_points", 0))
+    arc_chs = [c for c in campaign.year1_saga["chapters"] if int(c.get("arc_id", 1)) == arc_id]
+    arc_name = arc_chs[0]["arc_name"] if arc_chs else f"Arc {arc_id}"
+    lines = [f"🗺️ **50-Chapter Grand Saga — {arc_name}**", f"⚡ Your Garage Power: **{g_pow}/250** • Rep: **🏆 {u_rep}**\n"]
+    rows = []
+    for c in arc_chs:
+        cid = c["chapter_id"]
+        ok = cid == 1 or g_pow >= int(c.get("min_garage_power", 5)) or u_rep >= int(c.get("min_rep", 0))
+        icon = "🔓" if ok else "🔒"
+        haz = str(c.get("signature_mechanic", "")).replace("_", " ").title()
+        lines.append(f"{icon} **Ch.{cid}: {c['title']}** ({c['stages']} Stages) — Boss: _{c['boss']}_ • {haz}")
+    # Arc navigation row
+    rows.append([InlineKeyboardButton(f"{'• ' if a == arc_id else ''}Arc {a}", callback_data=f"chapters:{a}") for a in range(1, 6)])
+    first_c = arc_chs[0]["chapter_id"] if arc_chs else 1
+    magic = create_magic_link_token(bundle["user"]["user_id"], target_part=1, target_stage=1, target_chapter=first_c)
+    url = f"{FRONTEND_URL}/?token={magic}&chapter={first_c}&stage=1&part=1"
+    rows.extend(dual_launch_rows(url, f"📱 Launch Arc {arc_id} in Mini App", f"🌐 Open Arc {arc_id} in Full Browser"))
+    rows.append([InlineKeyboardButton("🏠 Home", callback_data="home")])
+    return "\n".join(lines), InlineKeyboardMarkup(rows)
+
+
+async def cmd_chapters(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    bundle = get_or_create_tg_user(update.effective_user)
+    arc = int(context.args[0]) if (context.args and context.args[0].isdigit()) else 1
+    txt, kb = _chapters_payload(bundle, arc)
+    await update.message.reply_text(txt, reply_markup=kb, parse_mode="Markdown")
+
+
+def _dailyops_payload(bundle: dict):
+    st = db.get_daily_ops_status(bundle["user"]["user_id"], campaign.catalog.get("daily_operations", []))
+    lines = [f"📋 **Daily Operations Board ({st['date']})** — Complete for +200 Rep & Rare Loot:\n"]
+    rows = []
+    for op in st["operations"]:
+        ico = "✅" if op["claimed"] else ("🎁" if op["ready"] else "⏳")
+        lines.append(f"{ico} **{op['title']}** ({op['progress']}/{op['target']}) — _{op['desc']}_\n   Loot: {format_rewards_line(op['rewards'])}")
+        if op["ready"]:
+            rows.append([InlineKeyboardButton(f"🎁 Claim: {op['title']}", callback_data=f"doclaim:{op['op_key']}")])
+    rows.append([InlineKeyboardButton("🔄 Refresh", callback_data="dailyops"), InlineKeyboardButton("🏠 Home", callback_data="home")])
+    return "\n".join(lines), InlineKeyboardMarkup(rows)
+
+
+async def cmd_dailyops(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    bundle = get_or_create_tg_user(update.effective_user)
+    txt, kb = _dailyops_payload(bundle)
+    await update.message.reply_text(txt, reply_markup=kb, parse_mode="Markdown")
+
+
+def _season_payload(bundle: dict):
+    rep = int(bundle["user"].get("rep_points", 0))
+    claimed = set(bundle.get("season_claims", []))
+    weeks = campaign.catalog.get("season_pass_52w", [])
+    unlocked = [w for w in weeks if rep >= w["rep_required"]]
+    claimable = [w for w in unlocked if w["week"] not in claimed]
+    lines = [
+        f"🏆 **104-Week (2-Year) Free Mastery Pass**",
+        f"Your Rep: **🏆 {rep}** • Unlocked: **{len(unlocked)}/{len(weeks)} Weeks** • Claimed: **{len(claimed)}**\n",
+    ]
+    rows = []
+    for w in claimable[:5]:
+        lines.append(f"🎁 **Week {w['week']}: {w['title']}** — {format_rewards_line(w['rewards'])}")
+        rows.append([InlineKeyboardButton(f"🎁 Claim Week {w['week']}", callback_data=f"spclaim:{w['week']}")])
+    if not claimable:
+        nxt = next((w for w in weeks if rep < w["rep_required"]), None)
+        if nxt:
+            lines.append(f"Next milestone: **Week {nxt['week']} ({nxt['title']})** at **🏆 {nxt['rep_required']} Rep**.")
+    rows.append([InlineKeyboardButton("🏠 Home", callback_data="home")])
+    return "\n".join(lines), InlineKeyboardMarkup(rows)
+
+
+async def cmd_season(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    bundle = get_or_create_tg_user(update.effective_user)
+    txt, kb = _season_payload(bundle)
+    await update.message.reply_text(txt, reply_markup=kb, parse_mode="Markdown")
+
+
+async def cmd_endless(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    bundle = get_or_create_tg_user(update.effective_user)
+    u = bundle["user"]
+    eb = bundle.get("endless_best") or {}
+    magic = create_magic_link_token(u["user_id"], target_part=1, target_stage=1, target_chapter=1)
+    url_r = f"{FRONTEND_URL}/?token={magic}&endless=endless_race"
+    url_s = f"{FRONTEND_URL}/?token={magic}&endless=endless_siege"
+    rows = (
+        dual_launch_rows(url_r, "📱 Endless Highway (Mini App)", "🌐 Endless Highway (Full Browser)")
+        + dual_launch_rows(url_s, "📱 Endless Siege (Mini App)", "🌐 Endless Siege (Full Browser)")
+        + [[InlineKeyboardButton("🏠 Home", callback_data="home")]]
+    )
+    await update.message.reply_text(
+        f"♾️ **Endless Mastery Modes — Unlimited 1–2 Year Grind**\n\n"
+        f"🛣️ **Endless Redline Highway** — Your Best: **{eb.get('endless_race', 0)}m**\n"
+        f"🎯 **Endless Tactical Siege** — Your Best: **{eb.get('endless_siege', 0)} Waves**\n\n"
+        f"Play inside Telegram Mini App or launch in your full Web Browser!",
+        reply_markup=InlineKeyboardMarkup(rows), parse_mode="Markdown",
+    )
+
 async def cmd_ops(update: Update, context: ContextTypes.DEFAULT_TYPE):
     bundle = get_or_create_tg_user(update.effective_user)
     u = bundle["user"]
@@ -323,7 +491,7 @@ async def cmd_ops(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lines = ["🗺️ **Repeatable Syndicate Ops** (Farm Coins, Scrap & Blueprints in 3D Browser):"]
     for op in campaign.ch01_ops["contracts"]:
         lines.append(f"• **{op['title']}** ({op['web_mode'].upper()}) — {format_rewards_line(op['rewards'])}")
-    kb = InlineKeyboardMarkup([[InlineKeyboardButton("🏎️ Launch Ops in 3D Browser", url=url)], [InlineKeyboardButton("🏠 Home", callback_data="home")]])
+    kb = InlineKeyboardMarkup(dual_launch_rows(url, "📱 Launch Ops (Telegram Mini App)", "🌐 Open Ops in Full Browser") + [[InlineKeyboardButton("🏠 Home", callback_data="home")]])
     await update.message.reply_text("\n".join(lines), reply_markup=kb, parse_mode="Markdown")
 
 
@@ -355,7 +523,7 @@ async def cmd_squad(update: Update, context: ContextTypes.DEFAULT_TYPE):
     code = "RR-" + "".join(random.choice(alphabet) for _ in range(4))
     magic = create_magic_link_token(bundle["user"]["user_id"], target_part=19, target_stage=1)
     url = f"{FRONTEND_URL}/?token={magic}&squad={code}"
-    kb = InlineKeyboardMarkup([[InlineKeyboardButton("🚗 Enter Squad Room in 3D Browser", url=url)], [InlineKeyboardButton("🏠 Home", callback_data="home")]])
+    kb = InlineKeyboardMarkup(dual_launch_rows(url, "📱 Enter Squad (Telegram Mini App)", "🌐 Enter Squad in Full Browser") + [[InlineKeyboardButton("🏠 Home", callback_data="home")]])
     await update.message.reply_text(
         f"🤝 **Dual Mode Co-Op Room Created!**\nSquad Code: `{code}`\nShare this code with a friend—one plays **Driver**, one plays **Gunner** live!",
         reply_markup=kb, parse_mode="Markdown",
@@ -383,8 +551,6 @@ async def cmd_invite(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def cmd_backup(update: Update, context: ContextTypes.DEFAULT_TYPE):
     bundle = get_or_create_tg_user(update.effective_user)
-    code, _ = generate_transfer_code()
-    db.save_transfer_code(bundle["user"]["user_id"], code, datetime.now(timezone.utc).isoformat()[:10] + "T23:59:59+00:00")
     code, exp = generate_transfer_code()
     db.save_transfer_code(bundle["user"]["user_id"], code, exp)
     await update.message.reply_text(
@@ -421,8 +587,8 @@ async def cmd_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "• `/play` — Play Next Story Part (Bot or 3D Browser)\n"
         "• `/profile` — Visual Runner License Card\n"
         "• `/garage` — Visual Garage & Stat Upgrades\n"
-        "• `/cars` — Unlock & Equip 4 Original 3D Vehicles\n"
-        "• `/armory` — Unlock & Equip 3 Tactical Firearms\n"
+        "• `/browser` — Open Full 3D Web (Telegram Mini App OR Web Browser)\n• `/chapters` — Browse 50 Chapters across 5 Story Arcs\n• `/dailyops` — 6 Rotating Daily Operations\n• `/season` — 104-Week Mastery Pass\n• `/endless` — Endless Highway & Tactical Siege\n• `/cars` — Unlock & Equip 20 Original 3D Vehicles\n"
+        "• `/armory` — Unlock & Equip 15 Tactical Firearms\n"
         "• `/daily` — 7-Day Free Check-In Streak\n"
         "• `/crates` — Open Contraband Crates (Disclosed Odds)\n"
         "• `/ops` — Repeatable 3D Syndicate Ops\n"
@@ -900,6 +1066,94 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await send_ui_card(query, img, cap, kb, is_callback=True)
         return
 
+
+    if data.startswith("chapters:"):
+        arc_id = int(data.split(":")[1])
+        txt, kb = _chapters_payload(bundle, arc_id)
+        await query.message.reply_text(txt, reply_markup=kb, parse_mode="Markdown")
+        return
+
+    if data == "dailyops":
+        txt, kb = _dailyops_payload(bundle)
+        await query.message.reply_text(txt, reply_markup=kb, parse_mode="Markdown")
+        return
+
+    if data.startswith("doclaim:"):
+        op_key = data.split(":", 1)[1]
+        spec = campaign.daily_ops_by_key.get(op_key)
+        try:
+            res = db.claim_daily_op(user_id, spec, campaign.catalog.get("daily_operations", []))
+            await query.message.reply_text(f"🎉 Daily Op Claimed: {format_rewards_line(res['awarded'])} (+200 Rep)!")
+        except ValueError as e:
+            await query.message.reply_text(f"❌ {e}")
+        return
+
+    if data == "season":
+        txt, kb = _season_payload(bundle)
+        await query.message.reply_text(txt, reply_markup=kb, parse_mode="Markdown")
+        return
+
+    if data.startswith("spclaim:"):
+        wk = int(data.split(":")[1])
+        spec = campaign.season_pass_by_week.get(wk)
+        try:
+            res = db.claim_season_pass_week(user_id, spec)
+            await query.message.reply_text(f"🏆 Week {wk} ({res['title']}) Claimed: {format_rewards_line(res['awarded'])}!")
+        except ValueError as e:
+            await query.message.reply_text(f"❌ {e}")
+        return
+
+    if data.startswith("playc:"):
+        _, ch_s, st_s, pid_s = data.split(":")
+        ch_id, st_id, pid = int(ch_s), int(st_s), int(pid_s)
+        part = campaign.get_part(pid, ch_id, st_id)
+        if not part:
+            return
+        img = ui_cards.render_mission_card(st_id, part, chapter_id=ch_id)
+        magic = create_magic_link_token(user_id, target_part=pid, target_stage=st_id, target_chapter=ch_id)
+        url = f"{FRONTEND_URL}/?token={magic}&chapter={ch_id}&stage={st_id}&part={pid}"
+        if part["play_mode"] != "HYBRID":
+            rows = dual_launch_rows(url, f"📱 Play 3D Ch.{ch_id} S{st_id} P{pid} (Mini App)", "🌐 Open Full 3D Web (Browser)") + [[InlineKeyboardButton("🏠 Home", callback_data="home")]]
+            await send_ui_card(query, img, f"🔥 **3D Mission — Ch.{ch_id} S{st_id} P{pid}**\n🎁 {format_rewards_line(part['rewards'])}", InlineKeyboardMarkup(rows), is_callback=True)
+            return
+        rows = [[InlineKeyboardButton(c["label"], callback_data=f"choosec:{ch_id}:{st_id}:{pid}:{c['id']}")] for c in part.get("choices", [])]
+        rows.extend(dual_launch_rows(url, "📱 Open Mini App", "🌐 Open Full Browser"))
+        rows.append([InlineKeyboardButton("🏠 Home", callback_data="home")])
+        hint = f"\n💡 _{part['hint']}_" if part.get("hint") else ""
+        cap = f"📡 **Ch.{ch_id} S{st_id} P{pid}: {part['title']}**\n💬 **{part['speaker']}:** «{part['dialogue']}»{hint}"
+        await send_ui_card(query, img, cap, InlineKeyboardMarkup(rows), is_callback=True)
+        return
+
+    if data.startswith("choosec:"):
+        if bundle["user"].get("captcha_required") and not is_sudo(tg_id):
+            await _send_visual_captcha(query, user_id, is_callback=True)
+            return
+        _, ch_s, st_s, pid_s, cid = data.split(":")
+        ch_id, st_id, pid = int(ch_s), int(st_s), int(pid_s)
+        rewards, flag_key, outcome = campaign.resolve_part_rewards(pid, cid, ch_id, st_id)
+        mut = campaign.get_today_mutator()
+        res = db.record_part_completion(
+            user_id=user_id, chapter_id=ch_id, stage_id=st_id, part_id=pid,
+            rewards=rewards, choice_id=cid, flag_key=flag_key, completed_via="bot",
+            rep_multiplier=1.5 if mut["effect"] == "bonus_rep" else 1.0,
+        )
+        new_bundle = res["bundle"]
+        next_ch, next_st, next_pid, done_cnt, total_cnt = _active_chapter_stage_part(new_bundle)
+        next_part = campaign.get_part(next_pid, next_ch, next_st)
+        img = ui_cards.render_home_card(new_bundle, next_st, next_part, done_cnt, total_cnt, mut, role=get_role(tg_id), chapter_id=next_ch)
+        rows = []
+        if next_part:
+            magic = create_magic_link_token(user_id, target_part=next_pid, target_stage=next_st, target_chapter=next_ch)
+            url = f"{FRONTEND_URL}/?token={magic}&chapter={next_ch}&stage={next_st}&part={next_pid}"
+            if next_part["play_mode"] == "HYBRID":
+                rows.append([InlineKeyboardButton(f"▶ Continue → Ch.{next_ch} S{next_st} P{next_pid}", callback_data=f"playc:{next_ch}:{next_st}:{next_pid}")])
+            else:
+                rows.extend(dual_launch_rows(url, f"📱 Play 3D Ch.{next_ch} S{next_st} P{next_pid} (Mini App)", "🌐 Open Full 3D Web (Browser)"))
+        rows.append([InlineKeyboardButton("🏠 Command Center", callback_data="home")])
+        cap = f"✅ **Ch.{ch_id} S{st_id} P{pid} Cleared!** (+{res['rep_gained']} Rep)\n🎭 {outcome}\n🎁 Loot: {format_rewards_line(res['awarded'])}"
+        await send_ui_card(query, img, cap, InlineKeyboardMarkup(rows), is_callback=True)
+        return
+
     if data.startswith("play:"):
         _, st_s, pid_s = data.split(":")
         st_id, pid = int(st_s), int(pid_s)
@@ -1071,7 +1325,7 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         url = f"{FRONTEND_URL}/?token={magic}&squad={code}"
         await query.message.reply_text(
             f"🤝 **Dual Mode Co-Op Room!** Squad Code: `{code}`",
-            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🚗 Enter Squad Room", url=url)], [InlineKeyboardButton("🏠 Home", callback_data="home")]]),
+            reply_markup=InlineKeyboardMarkup(dual_launch_rows(url, "📱 Enter Squad (Mini App)", "🌐 Enter Squad (Full Browser)") + [[InlineKeyboardButton("🏠 Home", callback_data="home")]]),
             parse_mode="Markdown",
         )
         return
@@ -1159,11 +1413,16 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def post_init(application: Application):
     await application.bot.set_my_commands([
         BotCommand("start", "Open Redline Rogues Command Center"),
-        BotCommand("play", "Play next Story Part (Bot or 3D Web)"),
+        BotCommand("play", "Play next 50-Chapter Story Part"),
+        BotCommand("browser", "Open Complete 3D Game (Mini App or Browser)"),
+        BotCommand("chapters", "Browse all 50 Chapters across 5 Arcs"),
+        BotCommand("dailyops", "View & claim 6 Daily Operations"),
+        BotCommand("season", "104-Week (2-Year) Free Mastery Pass"),
+        BotCommand("endless", "Endless Highway & Endless Tactical Siege"),
         BotCommand("profile", "View visual Runner License card"),
         BotCommand("garage", "Open 3D Garage & stat upgrades"),
-        BotCommand("cars", "Browse, unlock & equip 4 3D cars"),
-        BotCommand("armory", "Browse, unlock & equip 3 weapons"),
+        BotCommand("cars", "Browse, unlock & equip 20 3D cars"),
+        BotCommand("armory", "Browse, unlock & equip 15 weapons"),
         BotCommand("daily", "Claim 7-Day free Check-In Streak"),
         BotCommand("crates", "Open Contraband Crates (shown odds)"),
         BotCommand("ops", "View repeatable 3D Syndicate Ops"),
@@ -1176,6 +1435,13 @@ async def post_init(application: Application):
         BotCommand("help", "List all available commands"),
         BotCommand("paysupport", "Fair-play economy & support"),
     ])
+    if is_https_frontend():
+        try:
+            await application.bot.set_chat_menu_button(
+                menu_button=MenuButtonWebApp(text="🏎️ Play 3D", web_app=WebAppInfo(url=FRONTEND_URL))
+            )
+        except Exception:
+            pass
 
 
 def main():
@@ -1188,7 +1454,7 @@ def main():
     for name, fn in [
         ("start", cmd_start), ("play", cmd_play), ("profile", cmd_profile), ("garage", cmd_garage),
         ("cars", cmd_cars), ("armory", cmd_armory), ("daily", cmd_daily), ("crates", cmd_crates),
-        ("ops", cmd_ops), ("mutator", cmd_mutator), ("leaderboard", cmd_leaderboard), ("city", cmd_city),
+        ("browser", cmd_browser), ("chapters", cmd_chapters), ("dailyops", cmd_dailyops), ("season", cmd_season), ("endless", cmd_endless), ("heists", cmd_heists), ("ops", cmd_ops), ("mutator", cmd_mutator), ("leaderboard", cmd_leaderboard), ("city", cmd_city),
         ("squad", cmd_squad), ("invite", cmd_invite), ("backup", cmd_backup), ("myid", cmd_myid),
         ("verify", cmd_verify), ("help", cmd_help), ("paysupport", cmd_paysupport),
         # Admin Partial-Rights Commands (7)
@@ -1205,7 +1471,7 @@ def main():
         app.add_handler(CommandHandler(name, fn))
 
     app.add_handler(CallbackQueryHandler(on_callback))
-    print("Redline Rogues v3.0 Telegram Bot (Visual UI Cards + Sudo/Admin/User RBAC) running...")
+    print("Redline Rogues v9.0 Telegram Bot (Mini App + Browser Dual-Launch + 50 Chapters) (Visual UI Cards + Sudo/Admin/User RBAC) running...")
     app.run_polling()
 
 

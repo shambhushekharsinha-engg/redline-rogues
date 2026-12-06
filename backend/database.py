@@ -262,6 +262,15 @@ class Database:
                 "flags": {r["flag_key"]: r["flag_value"] for r in flags},
                 "identities": [dict(r) for r in ids],
                 "recent_ledger": [dict(r) for r in recent_ledger],
+                "discoveries": [r["discovery_id"] for r in conn.execute("SELECT discovery_id FROM freeroam_discoveries WHERE user_id = ?", (user_id,)).fetchall()],
+                "heist_clears": [dict(r) for r in conn.execute("SELECT heist_id, best_time_sec, clears_count FROM adventure_heist_clears WHERE user_id = ?", (user_id,)).fetchall()],
+                "season_claims": [r["week"] for r in conn.execute("SELECT week FROM season_pass_claims WHERE user_id = ?", (user_id,)).fetchall()],
+                "captured_districts": [r["district_id"] for r in conn.execute("SELECT district_id FROM district_captures WHERE user_id = ?", (user_id,)).fetchall()],
+                "difficulty_clears": [dict(r) for r in conn.execute("SELECT chapter_id, stage_id, part_id, difficulty, best_score FROM difficulty_clears WHERE user_id = ?", (user_id,)).fetchall()],
+                "endless_best": {
+                    "endless_race": conn.execute("SELECT COALESCE(MAX(metric_value), 0) AS m FROM endless_runs WHERE user_id = ? AND mode_kind = 'endless_race'", (user_id,)).fetchone()["m"],
+                    "endless_siege": conn.execute("SELECT COALESCE(MAX(metric_value), 0) AS m FROM endless_runs WHERE user_id = ? AND mode_kind = 'endless_siege'", (user_id,)).fetchone()["m"],
+                },
                 "referrals": {
                     "code": u_dict["referral_code"],
                     "total_invited": refs_total,
@@ -518,6 +527,8 @@ class Database:
         score: int = 0,
         completed_via: str = "web",
         rep_multiplier: float = 1.0,
+        difficulty: str = "standard",
+        reward_multiplier: float = 1.0,
     ) -> Dict[str, Any]:
         now = utc_now_iso()
         with self.connect() as conn:
@@ -550,8 +561,28 @@ class Database:
                     (now, user_id),
                 )
 
-        payout = rewards if first_clear else {"coins": max(35, int(rewards.get("coins", 100) * 0.25))}
-        base_rep = 120 if (first_clear and stage_id == 2) else (100 if first_clear else 15)
+        diff_clean = difficulty if difficulty in ("standard", "blacklist", "sovereign") else "standard"
+        with self.connect() as conn:
+            diff_ex = conn.execute(
+                "SELECT 1 FROM difficulty_clears WHERE user_id = ? AND chapter_id = ? AND stage_id = ? AND part_id = ? AND difficulty = ?",
+                (user_id, chapter_id, stage_id, part_id, diff_clean),
+            ).fetchone()
+            first_diff_clear = diff_ex is None
+            if first_diff_clear:
+                conn.execute(
+                    "INSERT INTO difficulty_clears (user_id, chapter_id, stage_id, part_id, difficulty, best_score, completed_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (user_id, chapter_id, stage_id, part_id, diff_clean, score, now),
+                )
+            else:
+                conn.execute(
+                    "UPDATE difficulty_clears SET best_score = MAX(best_score, ?), completed_at = ? WHERE user_id = ? AND chapter_id = ? AND stage_id = ? AND part_id = ? AND difficulty = ?",
+                    (score, now, user_id, chapter_id, stage_id, part_id, diff_clean),
+                )
+        if first_clear or first_diff_clear:
+            payout = {k: max(1, int(round(v * reward_multiplier))) for k, v in rewards.items() if v}
+        else:
+            payout = {"coins": max(35, int(rewards.get("coins", 100) * 0.25 * reward_multiplier))}
+        base_rep = 120 if ((first_clear or first_diff_clear) and stage_id == 2) else (100 if (first_clear or first_diff_clear) else 15)
         rep_gain = int(round(base_rep * rep_multiplier))
         applied = self.apply_rewards(
             user_id,
@@ -580,10 +611,10 @@ class Database:
             if not g or not u:
                 raise ValueError("User not found")
             cur_lv = int(g[col])
-            if cur_lv >= 10:
-                raise ValueError("Stat already at max level 10")
-            coin_cost = 200 * cur_lv * cur_lv
-            rare_cost = cur_lv if cur_lv >= 2 else 1
+            if cur_lv >= 50:
+                raise ValueError("Stat already at max level 50")
+            coin_cost = (200 * cur_lv * cur_lv) if cur_lv <= 10 else (20000 + (cur_lv - 10) * 4200)
+            rare_cost = (cur_lv if cur_lv >= 2 else 1) if cur_lv <= 10 else (10 + (cur_lv - 10) // 2)
             if int(u["coins"]) < coin_cost:
                 raise ValueError(f"Need {coin_cost} Coins")
             if int(u[rare_cur]) < rare_cost:
@@ -591,6 +622,8 @@ class Database:
             now = utc_now_iso()
             new_coins = int(u["coins"]) - coin_cost
             new_rare = int(u[rare_cur]) - rare_cost
+            if rare_cur not in CURRENCIES or not str(col).isidentifier():
+                raise ValueError("Invalid upgrade column")
             conn.execute(f"UPDATE users SET coins = ?, {rare_cur} = ? WHERE user_id = ?", (new_coins, new_rare, user_id))
             conn.execute(f"UPDATE garage_upgrades SET {col} = ?, updated_at = ? WHERE user_id = ?", (cur_lv + 1, now, user_id))
             conn.execute(
@@ -864,4 +897,265 @@ class Database:
                 (limit,),
             ).fetchall()
             return [dict(r) for r in rows]
+
+    # ---------------- Open-City Free-Roam Discoveries (Stashes & Stunts) ----------------
+    def record_freeroam_discovery(self, user_id: str, discovery_id: str, kind: str, rewards: Dict[str, int]) -> Dict[str, Any]:
+        now = utc_now_iso()
+        with self.connect() as conn:
+            existing = conn.execute(
+                "SELECT 1 FROM freeroam_discoveries WHERE user_id = ? AND discovery_id = ?",
+                (user_id, discovery_id),
+            ).fetchone()
+            if existing:
+                return {"first_time": False, "awarded": {}, "bundle": self.get_user_bundle(user_id)}
+            conn.execute(
+                "INSERT INTO freeroam_discoveries (user_id, discovery_id, kind, discovered_at) VALUES (?, ?, ?, ?)",
+                (user_id, discovery_id, kind, now),
+            )
+        applied = self.apply_rewards(user_id, rewards, reason=f"freeroam_{kind}", ref_id=discovery_id, rep_delta=125)
+        return {"first_time": True, "awarded": applied, "bundle": self.get_user_bundle(user_id)}
+
+    def record_heist_completion(
+        self, user_id: str, heist_id: str, elapsed_sec: int, rewards: Dict[str, int], rep_multiplier: float = 1.0
+    ) -> Dict[str, Any]:
+        now = utc_now_iso()
+        with self.connect() as conn:
+            existing = conn.execute(
+                "SELECT best_time_sec, clears_count FROM adventure_heist_clears WHERE user_id = ? AND heist_id = ?",
+                (user_id, heist_id),
+            ).fetchone()
+            first_clear = existing is None
+            if first_clear:
+                conn.execute(
+                    "INSERT INTO adventure_heist_clears (user_id, heist_id, best_time_sec, clears_count, last_cleared_at) VALUES (?, ?, ?, 1, ?)",
+                    (user_id, heist_id, int(elapsed_sec), now),
+                )
+            else:
+                best = min(int(existing["best_time_sec"]), int(elapsed_sec)) if existing["best_time_sec"] > 0 else int(elapsed_sec)
+                conn.execute(
+                    "UPDATE adventure_heist_clears SET best_time_sec = ?, clears_count = clears_count + 1, last_cleared_at = ? WHERE user_id = ? AND heist_id = ?",
+                    (best, now, user_id, heist_id),
+                )
+        # First clear gives 100% grand heist vault; replays give 40% Coins + 1 Scrap
+        payout = rewards if first_clear else {"coins": max(300, int(rewards.get("coins", 1000) * 0.4)), "scrap": 2}
+        rep_gain = int(round((500 if first_clear else 150) * rep_multiplier))
+        applied = self.apply_rewards(user_id, payout, reason="adventure_heist_first" if first_clear else "adventure_heist_replay", ref_id=heist_id, rep_delta=rep_gain)
+        return {"first_clear": first_clear, "awarded": applied, "rep_gained": rep_gain, "bundle": self.get_user_bundle(user_id)}
+
+    # ---------------- v7.0: 52-Week Season Pass, Territory Control & Live World Events ----------------
+    def claim_season_pass_week(self, user_id: str, week_spec: Dict[str, Any]) -> Dict[str, Any]:
+        wk = int(week_spec["week"])
+        req_rep = int(week_spec["rep_required"])
+        with self.connect() as conn:
+            u = conn.execute("SELECT rep_points FROM users WHERE user_id = ?", (user_id,)).fetchone()
+            if not u:
+                raise ValueError("User not found")
+            if int(u["rep_points"]) < req_rep:
+                raise ValueError(f"Need {req_rep} Rep to unlock Week {wk} ({week_spec['title']}).")
+            if conn.execute("SELECT 1 FROM season_pass_claims WHERE user_id = ? AND week = ?", (user_id, wk)).fetchone():
+                raise ValueError(f"Week {wk} Season Pass reward already claimed.")
+            conn.execute("INSERT INTO season_pass_claims (user_id, week, claimed_at) VALUES (?, ?, ?)", (user_id, wk, utc_now_iso()))
+        applied = self.apply_rewards(user_id, week_spec["rewards"], reason="season_pass_52w", ref_id=f"week_{wk}")
+        return {"week": wk, "title": week_spec["title"], "awarded": applied, "bundle": self.get_user_bundle(user_id)}
+
+    def capture_district(self, user_id: str, district_id: str) -> bool:
+        with self.connect() as conn:
+            exists = conn.execute("SELECT 1 FROM district_captures WHERE user_id = ? AND district_id = ?", (user_id, district_id)).fetchone()
+            if exists:
+                return False
+            conn.execute("INSERT INTO district_captures (user_id, district_id, captured_at) VALUES (?, ?, ?)", (user_id, district_id, utc_now_iso()))
+            return True
+
+    def claim_turf_tribute(self, user_id: str, today_override: Optional[str] = None) -> Dict[str, Any]:
+        today = today_override or utc_today_str()
+        with self.connect() as conn:
+            rows = conn.execute("SELECT district_id, last_tribute_date FROM district_captures WHERE user_id = ?", (user_id,)).fetchall()
+            if not rows:
+                raise ValueError("Capture at least 1 City District (by closing an Aether Rift or clearing a Heist) to collect daily Turf Tribute!")
+            claimable = [r["district_id"] for r in rows if r["last_tribute_date"] != today]
+            if not claimable:
+                raise ValueError("Today's Territory Tribute has already been collected! Come back tomorrow.")
+            for did in claimable:
+                conn.execute("UPDATE district_captures SET last_tribute_date = ? WHERE user_id = ? AND district_id = ?", (today, user_id, did))
+        cnt = len(claimable)
+        rewards = {"coins": cnt * 220, "scrap": cnt * 2, "nitro_cores": max(1, cnt // 2)}
+        applied = self.apply_rewards(user_id, rewards, reason="turf_tribute", ref_id=f"{today}_{cnt}d", rep_delta=cnt * 50)
+        return {"districts_paid": cnt, "awarded": applied, "bundle": self.get_user_bundle(user_id)}
+
+    def seconds_since_last_live_event(self, user_id: str, event_kind: str):
+        with self.connect() as conn:
+            row = conn.execute(
+                "SELECT completed_at FROM world_live_events WHERE user_id = ? AND event_kind = ? ORDER BY completed_at DESC LIMIT 1",
+                (user_id, event_kind),
+            ).fetchone()
+        if not row:
+            return None
+        try:
+            ts = datetime.fromisoformat(str(row["completed_at"]).replace("Z", "+00:00"))
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=timezone.utc)
+            return (datetime.now(timezone.utc) - ts).total_seconds()
+        except ValueError:
+            return None
+
+    def record_live_world_event(self, user_id: str, event_kind: str, district_id: str = "") -> Dict[str, Any]:
+        payouts = {
+            "rift_surge": {"coins": 600, "nitro_cores": 2, "blueprints": 1},
+            "vault_convoy": {"coins": 800, "syndicate_chips": 2, "scrap": 5},
+            "street_drag": {"coins": 500, "cipher_keys": 1, "nitro_cores": 1},
+        }
+        rew = payouts.get(event_kind)
+        if not rew:
+            raise ValueError("Unknown live world event kind")
+        with self.connect() as conn:
+            conn.execute(
+                "INSERT INTO world_live_events (user_id, event_kind, district_id, completed_at) VALUES (?, ?, ?, ?)",
+                (user_id, event_kind, district_id, utc_now_iso()),
+            )
+        newly_captured = False
+        if district_id and event_kind == "rift_surge":
+            newly_captured = self.capture_district(user_id, district_id)
+        applied = self.apply_rewards(user_id, rew, reason=f"live_event_{event_kind}", ref_id=district_id or event_kind, rep_delta=220)
+        return {"event_kind": event_kind, "newly_captured": newly_captured, "awarded": applied, "bundle": self.get_user_bundle(user_id)}
+
+    def get_garage_power(self, bundle: Dict[str, Any]) -> int:
+        g = bundle.get("garage") or {}
+        return sum(int(g.get(k, 1)) for k in ("engine_lv", "nitro_lv", "armor_lv", "tires_lv", "scope_lv"))
+
+    def seconds_since_last_op(self, user_id: str, op_id: str):
+        with self.connect() as conn:
+            row = conn.execute(
+                "SELECT completed_at FROM syndicate_op_runs WHERE user_id = ? AND op_id = ? ORDER BY completed_at DESC LIMIT 1",
+                (user_id, op_id),
+            ).fetchone()
+        if not row:
+            return None
+        try:
+            ts = datetime.fromisoformat(str(row["completed_at"]).replace("Z", "+00:00"))
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=timezone.utc)
+            return (datetime.now(timezone.utc) - ts).total_seconds()
+        except ValueError:
+            return None
+
+    def record_syndicate_op_completion(
+        self, user_id: str, op_id: str, rewards: Dict[str, int], score: int = 0, rep_delta: int = 150
+    ) -> Dict[str, Any]:
+        with self.connect() as conn:
+            conn.execute(
+                "INSERT INTO syndicate_op_runs (user_id, op_id, score, completed_at) VALUES (?, ?, ?, ?)",
+                (user_id, op_id, int(score), utc_now_iso()),
+            )
+        applied = self.apply_rewards(user_id, rewards, reason="syndicate_op", ref_id=op_id, rep_delta=rep_delta)
+        return {"awarded": applied, "rep_gained": rep_delta, "bundle": self.get_user_bundle(user_id)}
+
+    # ---------------- v9.0: Daily Operations Board & Endless Survival Leaderboards ----------------
+    def get_daily_ops_status(self, user_id: str, ops_spec: List[Dict[str, Any]], today_override: Optional[str] = None) -> Dict[str, Any]:
+        today = today_override or utc_today_str()
+        prefix = today + "%"
+        with self.connect() as conn:
+            parts_today = conn.execute(
+                "SELECT COUNT(*) AS c FROM stage_progress WHERE user_id = ? AND completed_at LIKE ?", (user_id, prefix)
+            ).fetchone()["c"]
+            hard_today = conn.execute(
+                "SELECT COUNT(*) AS c FROM difficulty_clears WHERE user_id = ? AND difficulty IN ('blacklist', 'sovereign') AND completed_at LIKE ?", (user_id, prefix)
+            ).fetchone()["c"]
+            endless_today = conn.execute(
+                "SELECT COUNT(*) AS c FROM endless_runs WHERE user_id = ? AND completed_at LIKE ?", (user_id, prefix)
+            ).fetchone()["c"]
+            heists_today = conn.execute(
+                "SELECT COUNT(*) AS c FROM adventure_heist_clears WHERE user_id = ? AND last_cleared_at LIKE ?", (user_id, prefix)
+            ).fetchone()["c"]
+            upgrades_today = conn.execute(
+                "SELECT COUNT(*) AS c FROM wallet_ledger WHERE user_id = ? AND reason = 'garage_upgrade' AND currency = 'coins' AND created_at LIKE ?", (user_id, prefix)
+            ).fetchone()["c"]
+            claimed = {r["op_key"] for r in conn.execute("SELECT op_key FROM daily_op_claims WHERE user_id = ? AND op_date = ?", (user_id, today)).fetchall()}
+
+        metrics = {
+            "parts_today": int(parts_today),
+            "hard_clears_today": int(hard_today),
+            "endless_today": int(endless_today),
+            "heists_today": int(heists_today),
+            "upgrades_today": int(upgrades_today),
+        }
+        items = []
+        for op in ops_spec:
+            cur = metrics.get(op["metric"], 0)
+            items.append({
+                **op,
+                "progress": cur,
+                "ready": cur >= int(op["target"]) and op["op_key"] not in claimed,
+                "claimed": op["op_key"] in claimed,
+            })
+        return {"date": today, "operations": items}
+
+    def claim_daily_op(self, user_id: str, op_spec: Dict[str, Any], ops_all: List[Dict[str, Any]], today_override: Optional[str] = None) -> Dict[str, Any]:
+        today = today_override or utc_today_str()
+        status = self.get_daily_ops_status(user_id, ops_all, today_override=today)
+        match = next((x for x in status["operations"] if x["op_key"] == op_spec["op_key"]), None)
+        if not match:
+            raise ValueError("Unknown Daily Operation")
+        if match["claimed"]:
+            raise ValueError("Daily Operation already claimed today!")
+        if not match["ready"]:
+            raise ValueError(f"Progress {match['progress']}/{match['target']} — complete objective first!")
+        with self.connect() as conn:
+            conn.execute(
+                "INSERT INTO daily_op_claims (user_id, op_date, op_key, claimed_at) VALUES (?, ?, ?, ?)",
+                (user_id, today, op_spec["op_key"], utc_now_iso()),
+            )
+        applied = self.apply_rewards(user_id, op_spec["rewards"], reason="daily_op", ref_id=f"{today}_{op_spec['op_key']}", rep_delta=200)
+        return {"op_key": op_spec["op_key"], "awarded": applied, "rep_gained": 200, "bundle": self.get_user_bundle(user_id)}
+
+    def record_endless_run(self, user_id: str, mode_kind: str, metric_value: int, score: int) -> Dict[str, Any]:
+        if mode_kind not in ("endless_race", "endless_siege"):
+            raise ValueError("Invalid endless mode")
+        m_val = max(0, int(metric_value))
+        sc = max(0, int(score))
+        with self.connect() as conn:
+            prev_best = conn.execute(
+                "SELECT COALESCE(MAX(metric_value), 0) AS m FROM endless_runs WHERE user_id = ? AND mode_kind = ?",
+                (user_id, mode_kind),
+            ).fetchone()["m"]
+            conn.execute(
+                "INSERT INTO endless_runs (user_id, mode_kind, metric_value, score, completed_at) VALUES (?, ?, ?, ?, ?)",
+                (user_id, mode_kind, m_val, sc, utc_now_iso()),
+            )
+        # Scale fair rewards based on distance (km) or waves survived (capped per run to prevent exploit)
+        if mode_kind == "endless_race":
+            tiers = min(15, m_val // 1000)
+            rew = {"coins": 250 + tiers * 180, "scrap": 2 + tiers, "nitro_cores": max(1, tiers // 2)}
+            if tiers >= 6:
+                rew["blueprints"] = 1
+        else:
+            tiers = min(20, m_val)
+            rew = {"coins": 250 + tiers * 160, "scrap": 2 + tiers, "cipher_keys": max(1, tiers // 3)}
+            if tiers >= 5:
+                rew["syndicate_chips"] = max(1, tiers // 4)
+            if tiers >= 8:
+                rew["blueprints"] = 1
+        rep_gain = 100 + tiers * 45
+        applied = self.apply_rewards(user_id, rew, reason=mode_kind, ref_id=f"{m_val}", rep_delta=rep_gain)
+        return {
+            "mode_kind": mode_kind, "metric_value": m_val, "new_record": m_val > prev_best,
+            "awarded": applied, "rep_gained": rep_gain, "bundle": self.get_user_bundle(user_id),
+        }
+
+    def get_endless_leaderboard(self, limit: int = 15) -> Dict[str, List[Dict[str, Any]]]:
+        with self.connect() as conn:
+            race_top = conn.execute(
+                '''SELECT u.runner_name, u.home_city, MAX(e.metric_value) AS best_meters, MAX(e.score) AS best_score
+                   FROM endless_runs e JOIN users u ON u.user_id = e.user_id
+                   WHERE e.mode_kind = 'endless_race' AND u.is_banned = 0 AND u.is_shadowbanned = 0
+                   GROUP BY e.user_id ORDER BY best_meters DESC LIMIT ?''',
+                (limit,),
+            ).fetchall()
+            siege_top = conn.execute(
+                '''SELECT u.runner_name, u.home_city, MAX(e.metric_value) AS best_waves, MAX(e.score) AS best_score
+                   FROM endless_runs e JOIN users u ON u.user_id = e.user_id
+                   WHERE e.mode_kind = 'endless_siege' AND u.is_banned = 0 AND u.is_shadowbanned = 0
+                   GROUP BY e.user_id ORDER BY best_waves DESC LIMIT ?''',
+                (limit,),
+            ).fetchall()
+            return {"endless_race": [dict(r) for r in race_top], "endless_siege": [dict(r) for r in siege_top]}
 

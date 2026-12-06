@@ -1,16 +1,11 @@
 {
-  "name": "REDLINE ROGUES",
-  "short_name": "Redline",
-  "description": "3D Street Racing & Tactical Heist Game",
+  "name": "Redline Rogues: 50-Realm Grand Saga",
+  "short_name": "Redline Rogues",
+  "description": "3D Street Racing, Tactical Breaches, and Open-City Heists across 50 Chapters.",
   "start_url": "/",
-  "display": "standalone",
-  "background_color": "#0b0f19",
-  "theme_color": "#0b0f19",
-  "icons": [
-    {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
-    }
-  ]
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0b0f17",
+  "theme_color": "#e11d48",
+  "categories": ["games", "action", "racing"]
 }

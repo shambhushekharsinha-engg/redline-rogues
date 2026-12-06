@@ -1,0 +1,273 @@
+{
+  "city_name": "Harbor Bay Metro",
+  "size": 600,
+  "description": "Drivable & walkable 3D Open-City world with 8 districts, stunt ramps, police wanted chases, Chacha's Spray & Pay, and 12 hidden Contraband Stashes.",
+  "weather_presets": [
+    {
+      "id": "sunset",
+      "label": "Most Wanted Sunset",
+      "sky": "#3b1d14",
+      "fog": "#7c3a1d",
+      "sun": "#fbbf24"
+    },
+    {
+      "id": "neon_night",
+      "label": "Midnight Neon",
+      "sky": "#060b18",
+      "fog": "#0f172a",
+      "sun": "#38bdf8"
+    },
+    {
+      "id": "monsoon",
+      "label": "Monsoon Storm",
+      "sky": "#09121e",
+      "fog": "#1e293b",
+      "sun": "#93c5fd"
+    }
+  ],
+  "districts": [
+    {
+      "id": "d_safehouse",
+      "name": "Kiran's Harbor Safe House",
+      "x": 0,
+      "z": 0,
+      "color": "#f59e0b",
+      "type": "garage",
+      "desc": "Home base. Drive inside the amber bay to repair 100% hull."
+    },
+    {
+      "id": "d_pier14",
+      "name": "Pier 14 Shipping Docks",
+      "x": -180,
+      "z": -160,
+      "color": "#38bdf8",
+      "type": "docks",
+      "desc": "Container crane maze overlooking Harbor Bay water."
+    },
+    {
+      "id": "d_neon_plaza",
+      "name": "Neon Downtown Plaza",
+      "x": 160,
+      "z": -140,
+      "color": "#a855f7",
+      "type": "downtown",
+      "desc": "High-rise glass towers, glowing billboards & illegal street drags."
+    },
+    {
+      "id": "d_refinery",
+      "name": "Industrial Fuel Refinery",
+      "x": -190,
+      "z": 150,
+      "color": "#ea580c",
+      "type": "refinery",
+      "desc": "Storage silos, explosive fuel drums & Syndicate guard patrols."
+    },
+    {
+      "id": "d_flyover",
+      "name": "Coastal Stunt Flyover",
+      "x": 180,
+      "z": 160,
+      "color": "#10b981",
+      "type": "stunt",
+      "desc": "High-speed concrete jump ramps over the boulevard."
+    },
+    {
+      "id": "d_sprayshop",
+      "name": "Chacha's 24/7 Spray & Pay",
+      "x": 90,
+      "z": 55,
+      "color": "#22c55e",
+      "type": "spray",
+      "desc": "Drive through the glowing green bay to respray & wipe Police Wanted Stars!"
+    },
+    {
+      "id": "d_blackmarket",
+      "name": "Old City Black Market Alley",
+      "x": -95,
+      "z": 65,
+      "color": "#ec4899",
+      "type": "market",
+      "desc": "Shady underground alley packed with hidden contraband drops."
+    },
+    {
+      "id": "d_citadel",
+      "name": "Syndicate Helipad Citadel",
+      "x": 0,
+      "z": -230,
+      "color": "#ef4444",
+      "type": "restricted",
+      "desc": "RESTRICTED ZONE! Entering triggers instant 3-Star Police Heat & heavy guards!"
+    }
+  ],
+  "stunt_ramps": [
+    {
+      "id": "ramp_flyover_1",
+      "name": "Flyover Mega-Jump",
+      "x": 175,
+      "z": 145,
+      "rot_y": 0.0,
+      "rewards": {
+        "coins": 350,
+        "nitro_cores": 1
+      }
+    },
+    {
+      "id": "ramp_docks_1",
+      "name": "Pier 14 Container Leap",
+      "x": -155,
+      "z": -135,
+      "rot_y": 1.57,
+      "rewards": {
+        "coins": 350,
+        "scrap": 4
+      }
+    },
+    {
+      "id": "ramp_downtown_1",
+      "name": "Neon Plaza Fountain Vault",
+      "x": 120,
+      "z": -120,
+      "rot_y": 3.14,
+      "rewards": {
+        "coins": 400,
+        "syndicate_chips": 1
+      }
+    }
+  ],
+  "stashes": [
+    {
+      "id": "stash_01",
+      "name": "Safe House Rooftop Tin",
+      "district": "Kiran's Harbor Safe House",
+      "x": 28,
+      "z": -24,
+      "rewards": {
+        "coins": 250,
+        "scrap": 3
+      }
+    },
+    {
+      "id": "stash_02",
+      "name": "Pier 14 Crane Lockbox",
+      "district": "Pier 14 Shipping Docks",
+      "x": -195,
+      "z": -175,
+      "rewards": {
+        "coins": 350,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "id": "stash_03",
+      "name": "Harbor Pier Cargo Crate",
+      "district": "Pier 14 Shipping Docks",
+      "x": -145,
+      "z": -190,
+      "rewards": {
+        "coins": 300,
+        "nitro_cores": 2
+      }
+    },
+    {
+      "id": "stash_04",
+      "name": "Neon Plaza VIP Valet Drop",
+      "district": "Neon Downtown Plaza",
+      "x": 178,
+      "z": -162,
+      "rewards": {
+        "coins": 400,
+        "syndicate_chips": 1
+      }
+    },
+    {
+      "id": "stash_05",
+      "name": "Arcade Back-Alley Stash",
+      "district": "Neon Downtown Plaza",
+      "x": 135,
+      "z": -95,
+      "rewards": {
+        "coins": 320,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "id": "stash_06",
+      "name": "Refinery Silo Fuel Cache",
+      "district": "Industrial Fuel Refinery",
+      "x": -205,
+      "z": 168,
+      "rewards": {
+        "coins": 380,
+        "nitro_cores": 2
+      }
+    },
+    {
+      "id": "stash_07",
+      "name": "Refinery Guard Locker",
+      "district": "Industrial Fuel Refinery",
+      "x": -160,
+      "z": 120,
+      "rewards": {
+        "coins": 340,
+        "scrap": 5
+      }
+    },
+    {
+      "id": "stash_08",
+      "name": "Flyover Underpass Safe",
+      "district": "Coastal Stunt Flyover",
+      "x": 195,
+      "z": 175,
+      "rewards": {
+        "coins": 420,
+        "blueprints": 1
+      }
+    },
+    {
+      "id": "stash_09",
+      "name": "Chacha's Secret Paint Can",
+      "district": "Chacha's 24/7 Spray & Pay",
+      "x": 108,
+      "z": 72,
+      "rewards": {
+        "coins": 280,
+        "scrap": 4
+      }
+    },
+    {
+      "id": "stash_10",
+      "name": "Black Market Smuggler Bag",
+      "district": "Old City Black Market Alley",
+      "x": -108,
+      "z": 82,
+      "rewards": {
+        "coins": 450,
+        "syndicate_chips": 2
+      }
+    },
+    {
+      "id": "stash_11",
+      "name": "Citadel Outer Helipad Case",
+      "district": "Syndicate Helipad Citadel",
+      "x": -26,
+      "z": -225,
+      "rewards": {
+        "coins": 650,
+        "blueprints": 1,
+        "cipher_keys": 1
+      }
+    },
+    {
+      "id": "stash_12",
+      "name": "The Director's Vault Briefcase",
+      "district": "Syndicate Helipad Citadel",
+      "x": 24,
+      "z": -242,
+      "rewards": {
+        "coins": 800,
+        "blueprints": 1,
+        "syndicate_chips": 2
+      }
+    }
+  ]
+}

@@ -41,7 +41,7 @@ class TestRedlineRoguesV2(unittest.TestCase):
     def test_stage1_and_stage2_125_parts_and_zero_dollars(self):
         self.assertEqual(self.campaign.ch01_st01["total_parts"], 60)
         self.assertEqual(self.campaign.ch01_st02["total_parts"], 65)
-        self.assertEqual(len(self.campaign.parts_index), 305)
+        self.assertEqual(sum(1 for (c, _, _) in self.campaign.parts_index if c == 1), 305)
         for fname in ["ch01_stage01_parts.json", "ch01_stage02_parts.json", "ch01_syndicate_ops.json"]:
             raw = (ROOT / "shared" / "chapters" / fname).read_text(encoding="utf-8")
             self.assertNotIn("$", raw, f"{fname} must not contain dollar currency")
@@ -248,7 +248,7 @@ class TestRedlineRoguesV2(unittest.TestCase):
 
     def test_v4_all_5_stages_305_parts_and_zero_dollars(self):
         self.assertEqual(self.campaign.stage_ids, [1, 2, 3, 4, 5])
-        self.assertEqual(len(self.campaign.parts_index), 305)
+        self.assertEqual(sum(1 for (c, _, _) in self.campaign.parts_index if c == 1), 305)
         for sid in range(1, 6):
             raw = (ROOT / "shared" / "chapters" / f"ch01_stage0{sid}_parts.json").read_text(encoding="utf-8")
             self.assertNotIn("$", raw, f"Stage {sid} leaked dollar sign!")
@@ -309,6 +309,250 @@ class TestRedlineRoguesV2(unittest.TestCase):
         png = ui_cards.render_home_card(b, 1, p1, 12, 60, self.campaign.get_today_mutator(), "sudo")
         im = Image.open(io.BytesIO(png.getvalue()))
         self.assertEqual(im.size, (1200, 660))
+
+
+
+    def test_v5_open_city_map_and_stash_deduplication(self):
+        city = self.campaign.open_city
+        self.assertEqual(len(city["districts"]), 8)
+        self.assertEqual(len(city["stashes"]), 12)
+        self.assertEqual(len(city["stunt_ramps"]), 3)
+        raw = (ROOT / "shared" / "world" / "open_city_map.json").read_text(encoding="utf-8")
+        self.assertNotIn("$", raw)
+
+        b = self.db.create_user("Explorer", "telegram", "555001")
+        uid = b["user"]["user_id"]
+        st = city["stashes"][0]
+        r1 = self.db.record_freeroam_discovery(uid, st["id"], "stash", st["rewards"])
+        self.assertTrue(r1["first_time"])
+        self.assertIn(st["id"], r1["bundle"]["discoveries"])
+        # Looting same stash twice must not double-credit
+        r2 = self.db.record_freeroam_discovery(uid, st["id"], "stash", st["rewards"])
+        self.assertFalse(r2["first_time"])
+        self.assertEqual(r2["awarded"], {})
+
+    def test_v5_frontend_js_brace_and_syntax_sanity(self):
+        js_dir = ROOT / "frontend" / "js"
+        pairs = {")": "(", "]": "[", "}": "{"}
+        for fn in ["audio.js", "adapter.js", "graphics_lib.js", "engine_3d.js", "app.js"]:
+            src = (js_dir / fn).read_text(encoding="utf-8")
+            self.assertGreater(len(src), 1500)
+            stack, modes = [], ["code"]
+            i, n = 0, len(src)
+            in_str = None
+            in_line = in_block = False
+            while i < n:
+                ch, nxt = src[i], (src[i + 1] if i + 1 < n else "")
+                if ch == "\n":
+                    in_line = False; i += 1; continue
+                if in_line:
+                    i += 1; continue
+                if in_block:
+                    if ch == "*" and nxt == "/":
+                        in_block = False; i += 2; continue
+                    i += 1; continue
+                if in_str:
+                    if ch == "\\":
+                        i += 2; continue
+                    if ch == in_str:
+                        in_str = None
+                    i += 1; continue
+                if modes[-1] == "tpl":
+                    if ch == "\\":
+                        i += 2; continue
+                    if ch == "`":
+                        modes.pop(); i += 1; continue
+                    if ch == "$" and nxt == "{":
+                        modes.append("code"); stack.append("${"); i += 2; continue
+                    i += 1; continue
+                if ch == "/" and nxt == "/":
+                    in_line = True; i += 2; continue
+                if ch == "/" and nxt == "*":
+                    in_block = True; i += 2; continue
+                if ch in ("'", '"'):
+                    in_str = ch; i += 1; continue
+                if ch == "`":
+                    modes.append("tpl"); i += 1; continue
+                if ch in "([{":
+                    stack.append(ch)
+                elif ch in ")]}":
+                    if ch == "}" and stack and stack[-1] == "${":
+                        stack.pop(); modes.pop(); i += 1; continue
+                    self.assertTrue(stack and stack[-1] == pairs[ch], f"Unmatched {ch} in {fn}")
+                    stack.pop()
+                i += 1
+            self.assertEqual(stack, [], f"Unclosed brackets in {fn}")
+            self.assertEqual(modes, ["code"], f"Unclosed template literal in {fn}")
+
+
+
+    def test_v6_five_adventure_heists_catalog_and_completion_anti_farm(self):
+        heists = self.campaign.adventure_heists["heists"]
+        self.assertEqual(len(heists), 10)
+        raw = (ROOT / "shared" / "world" / "adventure_heists.json").read_text(encoding="utf-8")
+        self.assertNotIn("$", raw)
+        # Verify progressive difficulty & terminal counts across all 5 heists
+        self.assertGreater(heists[-1]["guards_count"], heists[0]["guards_count"])
+        self.assertGreater(len(heists[-1]["terminals"]), len(heists[0]["terminals"]))
+
+        b = self.db.create_user("HeistMaster", "telegram", "666001")
+        uid = b["user"]["user_id"]
+        h1 = heists[0]
+        r1 = self.db.record_heist_completion(uid, h1["heist_id"], 385, h1["rewards"], rep_multiplier=1.0)
+        self.assertTrue(r1["first_clear"])
+        self.assertEqual(r1["awarded"]["blueprints"], 1)
+        self.assertEqual(len(r1["bundle"]["heist_clears"]), 1)
+
+        # Replay awards reduced Coins + Scrap only (no infinite Blueprint farming!)
+        r2 = self.db.record_heist_completion(uid, h1["heist_id"], 310, h1["rewards"], rep_multiplier=1.0)
+        self.assertFalse(r2["first_clear"])
+        self.assertNotIn("blueprints", r2["awarded"])
+        self.assertEqual(r2["bundle"]["heist_clears"][0]["best_time_sec"], 310)
+        self.assertEqual(r2["bundle"]["heist_clears"][0]["clears_count"], 2)
+
+    def test_v6_heist_run_token_signing_and_replay_block(self):
+        import anti_bot
+        b = self.db.create_user("HeistBotCheck", "email", "hc@example.com")
+        uid = b["user"]["user_id"]
+        rt = anti_bot.issue_run_token(uid, 1, 901, "adventure_heist")
+        ok, _, data = anti_bot.verify_run_token(rt["run_token"], uid, 1, 901)
+        self.assertTrue(ok)
+        self.assertTrue(self.db.consume_run_nonce(data["nonce"], uid, 1, 901))
+        self.assertFalse(self.db.consume_run_nonce(data["nonce"], uid, 1, 901))
+
+
+
+    def test_v9_50_chapters_397_stages_10105_parts_factions_and_zero_dollars(self):
+        self.assertEqual(len(self.campaign.chapter_ids), 50)
+        self.assertEqual(len(self.campaign.stages), 397)
+        self.assertEqual(len(self.campaign.parts_index), 10105)
+        self.assertEqual(len(self.campaign.vehicles_by_id), 20)
+        self.assertEqual(len(self.campaign.weapons_by_id), 15)
+        self.assertEqual(len(self.campaign.season_pass_by_week), 104)
+        self.assertEqual(len(self.campaign.daily_ops_by_key), 6)
+        raw_saga = (ROOT / "shared" / "chapters" / "year1_saga.json").read_text(encoding="utf-8")
+        self.assertNotIn("$", raw_saga)
+        # Verify all 50 chapters have unique factions & boss quotes
+        factions = {c["faction"] for c in self.campaign.year1_saga["chapters"]}
+        quotes = {c["boss_quote"] for c in self.campaign.year1_saga["chapters"]}
+        self.assertEqual(len(factions), 50)
+        self.assertEqual(len(quotes), 50)
+        # Verify Chapter 50 Stage 8 Part 25 Grand Finale Boss exists and scales Power/Rep
+        ch50_boss = self.campaign.get_part(25, chapter_id=50, stage_id=8)
+        self.assertIsNotNone(ch50_boss)
+        self.assertIn("Eternal Director", ch50_boss["title"])
+        self.assertGreater(self.campaign.chapters_by_id[50]["min_garage_power"], self.campaign.chapters_by_id[10]["min_garage_power"])
+        self.assertGreater(self.campaign.chapters_by_id[50]["min_rep"], self.campaign.chapters_by_id[25]["min_rep"])
+
+    def test_v9_difficulty_tiers_daily_ops_endless_lv50_and_telegram_miniapp(self):
+        b = self.db.create_user("V9Veteran", "telegram", "909090")
+        uid = b["user"]["user_id"]
+        # Difficulty tier mastery clears (Standard -> Blacklist Hard -> Sovereign Mythic)
+        r_std = self.db.record_part_completion(uid, 1, 1, 1, {"coins": 200}, difficulty="standard", reward_multiplier=1.0)
+        r_blk = self.db.record_part_completion(uid, 1, 1, 1, {"coins": 200}, difficulty="blacklist", reward_multiplier=1.5, rep_multiplier=1.5)
+        self.assertEqual(r_std["awarded"]["coins"], 200)
+        self.assertEqual(r_blk["awarded"]["coins"], 300)
+        self.assertEqual(len(r_blk["bundle"]["difficulty_clears"]), 2)
+        # Daily Operations progress & claim
+        ops_all = self.campaign.catalog["daily_operations"]
+        st = self.db.get_daily_ops_status(uid, ops_all)
+        hard_op = next(x for x in st["operations"] if x["op_key"] == "daily_hard_clear")
+        self.assertTrue(hard_op["ready"])
+        claimed = self.db.claim_daily_op(uid, hard_op, ops_all)
+        self.assertEqual(claimed["rep_gained"], 200)
+        with self.assertRaises(ValueError):
+            self.db.claim_daily_op(uid, hard_op, ops_all)
+        # Endless Highway & Siege runs + leaderboard
+        er = self.db.record_endless_run(uid, "endless_race", 4200, 5100)
+        self.assertTrue(er["new_record"])
+        self.assertEqual(er["bundle"]["endless_best"]["endless_race"], 4200)
+        elb = self.db.get_endless_leaderboard()
+        self.assertEqual(len(elb["endless_race"]), 1)
+        # Garage Lv.50 upgrade curve works past Lv.25 cleanly
+        self.db.apply_rewards(uid, {"coins": 5000000, "nitro_cores": 2000}, "lv50_seed")
+        for _ in range(30):
+            r_up = self.db.upgrade_garage_stat(uid, "engine")
+        self.assertEqual(r_up["new_level"], 31)
+        # Verify Telegram Mini App SDK & Dual-Launch Bot support
+        idx_html = (ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("telegram.org/js/telegram-web-app.js", idx_html)
+        bot_src = (ROOT / "bot" / "bot.py").read_text(encoding="utf-8")
+        for token in ("WebAppInfo", "MenuButtonWebApp", "dual_launch_rows", "cmd_browser", "cmd_chapters", "cmd_endless"):
+            self.assertIn(token, bot_src)
+        sw_src = (ROOT / "frontend" / "sw.js").read_text(encoding="utf-8")
+        self.assertIn("redline-rogues-v9-shell", sw_src)
+        app_src = (ROOT / "frontend" / "js" / "app.js").read_text(encoding="utf-8")
+        self.assertNotIn("stageId < 5 ?", app_src)
+        self.assertIn("getStage(state.stageId, state.chapterId)", app_src)
+
+    def test_v8_syndicate_op_cooldown_garage_lv25_and_playstore_kit(self):
+        b = self.db.create_user("OpTester", "telegram", "800001")
+        uid = b["user"]["user_id"]
+        self.assertEqual(self.db.get_garage_power(b), 5)
+        self.assertIsNone(self.db.seconds_since_last_op(uid, "op_midnight_dash"))
+        res = self.db.record_syndicate_op_completion(uid, "op_midnight_dash", {"coins": 420, "scrap": 3}, score=900, rep_delta=150)
+        self.assertEqual(res["awarded"]["coins"], 420)
+        since = self.db.seconds_since_last_op(uid, "op_midnight_dash")
+        self.assertIsNotNone(since)
+        self.assertLess(since, 5.0)
+        # Verify Garage upgrades now scale past Lv.10 (up to Lv.25)
+        self.db.apply_rewards(uid, {"coins": 2000000, "nitro_cores": 500}, "lv25_seed")
+        for _ in range(11):
+            r_up = self.db.upgrade_garage_stat(uid, "engine")
+        self.assertEqual(r_up["new_level"], 12)
+        # Verify Play Store PWA & Capacitor files + hardened .gitignore exist
+        for rel in ["frontend/manifest.json", "frontend/sw.js", "capacitor.config.json", "deploy/PLAY_STORE_GUIDE.md"]:
+            self.assertTrue((ROOT / rel).exists(), f"Missing {rel}")
+        gi = (ROOT / ".gitignore").read_text(encoding="utf-8")
+        for pat in ("*.pem", "*.key", "secrets/", "private/", "*.env"):
+            self.assertIn(pat, gi)
+
+    def test_v7_season_pass_52_weeks_rep_gate_and_claim(self):
+        b = self.db.create_user("SeasonGrinder", "telegram", "700001")
+        uid = b["user"]["user_id"]
+        wk1 = self.campaign.season_pass_by_week[1]
+        # Insufficient Rep must fail
+        with self.assertRaises(ValueError):
+            self.db.claim_season_pass_week(uid, wk1)
+        # Grant 600 Rep and claim Week 1 cleanly
+        self.db.apply_rewards(uid, {"coins": 100}, "rep_seed", rep_delta=600)
+        res = self.db.claim_season_pass_week(uid, wk1)
+        self.assertEqual(res["week"], 1)
+        self.assertIn(1, res["bundle"]["season_claims"])
+        # Double claim must fail
+        with self.assertRaises(ValueError):
+            self.db.claim_season_pass_week(uid, wk1)
+
+    def test_v7_live_world_event_rift_turf_capture_and_daily_tribute(self):
+        b = self.db.create_user("RiftHunter", "telegram", "700002")
+        uid = b["user"]["user_id"]
+        # Cannot claim tribute before capturing any district
+        with self.assertRaises(ValueError):
+            self.db.claim_turf_tribute(uid, today_override="2026-12-06")
+        # Seal an Aether Rift in Pier 14 -> awards Blueprint + captures turf!
+        ev = self.db.record_live_world_event(uid, "rift_surge", "d_pier14")
+        self.assertTrue(ev["newly_captured"])
+        self.assertEqual(ev["awarded"]["blueprints"], 1)
+        self.assertIn("d_pier14", ev["bundle"]["captured_districts"])
+        # Collect daily Turf Tribute once, second attempt same day must fail
+        trib = self.db.claim_turf_tribute(uid, today_override="2026-12-06")
+        self.assertEqual(trib["districts_paid"], 1)
+        with self.assertRaises(ValueError):
+            self.db.claim_turf_tribute(uid, today_override="2026-12-06")
+
+    def test_v7_github_and_aws_deployment_files_present(self):
+        for rel in [
+            ".gitignore",
+            "Dockerfile",
+            "bot/Dockerfile",
+            "docker-compose.yml",
+            "docker-compose.prod.yml",
+            "Caddyfile",
+            "backend/.env.example",
+            ".github/workflows/ci.yml",
+            "deploy/AWS_GITHUB_DEPLOY.md",
+        ]:
+            self.assertTrue((ROOT / rel).exists(), f"Missing production deploy file: {rel}")
 
 
 if __name__ == "__main__":

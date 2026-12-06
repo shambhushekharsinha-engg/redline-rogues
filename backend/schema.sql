@@ -162,3 +162,79 @@ CREATE TABLE IF NOT EXISTS antibot_events (
     details TEXT,
     created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS freeroam_discoveries (
+    user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    discovery_id TEXT NOT NULL,
+    kind TEXT NOT NULL,               -- 'stash' | 'ramp' | 'district'
+    discovered_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, discovery_id)
+);
+
+CREATE TABLE IF NOT EXISTS adventure_heist_clears (
+    user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    heist_id TEXT NOT NULL,
+    best_time_sec INT NOT NULL DEFAULT 0,
+    clears_count INT NOT NULL DEFAULT 1,
+    last_cleared_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, heist_id)
+);
+
+CREATE TABLE IF NOT EXISTS season_pass_claims (
+    user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    week INT NOT NULL,
+    claimed_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, week)
+);
+
+CREATE TABLE IF NOT EXISTS district_captures (
+    user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    district_id TEXT NOT NULL,
+    captured_at TEXT NOT NULL,
+    last_tribute_date TEXT,
+    PRIMARY KEY (user_id, district_id)
+);
+
+CREATE TABLE IF NOT EXISTS world_live_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    event_kind TEXT NOT NULL,       -- 'rift_surge' | 'vault_convoy' | 'street_drag'
+    district_id TEXT,
+    completed_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS syndicate_op_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    op_id TEXT NOT NULL,
+    score INT NOT NULL DEFAULT 0,
+    completed_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS difficulty_clears (
+    user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    chapter_id INT NOT NULL,
+    stage_id INT NOT NULL,
+    part_id INT NOT NULL,
+    difficulty TEXT NOT NULL DEFAULT 'standard', -- 'standard' | 'blacklist' | 'sovereign'
+    best_score INT NOT NULL DEFAULT 0,
+    completed_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, chapter_id, stage_id, part_id, difficulty)
+);
+
+CREATE TABLE IF NOT EXISTS daily_op_claims (
+    user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    op_date TEXT NOT NULL,
+    op_key TEXT NOT NULL,
+    claimed_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, op_date, op_key)
+);
+
+CREATE TABLE IF NOT EXISTS endless_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    mode_kind TEXT NOT NULL,          -- 'endless_race' | 'endless_siege'
+    metric_value INT NOT NULL DEFAULT 0, -- meters for race, waves for siege
+    score INT NOT NULL DEFAULT 0,
+    completed_at TEXT NOT NULL
+);

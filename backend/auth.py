@@ -10,8 +10,39 @@ from typing import Any, Dict, Optional
 from urllib.parse import parse_qsl
 
 
+_BAD_SECRETS = {"", "dev-redline-rogues-secret-change-me", "change-this-to-a-64-char-random-hex-secret"}
+_SECRET_CACHE: Optional[bytes] = None
+
+
 def _secret() -> bytes:
-    return os.getenv("APP_SECRET", "dev-redline-rogues-secret-change-me").encode("utf-8")
+    """Signing key for tokens. Order: APP_SECRET, then JWT_SECRET (legacy name),
+    then a random key generated once and stored in DATA_DIR/.app_secret.
+    A known/default value is never used, so tokens cannot be forged."""
+    global _SECRET_CACHE
+    if _SECRET_CACHE:
+        return _SECRET_CACHE
+    env = os.getenv("APP_SECRET") or os.getenv("JWT_SECRET") or ""
+    if env not in _BAD_SECRETS and len(env) >= 24:
+        _SECRET_CACHE = env.encode("utf-8")
+        return _SECRET_CACHE
+    from pathlib import Path
+    data_dir = Path(os.getenv("DATA_DIR") or (Path(__file__).resolve().parent.parent / "data"))
+    key_file = data_dir / ".app_secret"
+    try:
+        data_dir.mkdir(parents=True, exist_ok=True)
+        if key_file.exists() and len(key_file.read_text().strip()) >= 32:
+            val = key_file.read_text().strip()
+        else:
+            val = secrets.token_hex(32)
+            key_file.write_text(val)
+            try:
+                key_file.chmod(0o600)
+            except OSError:
+                pass
+    except OSError:
+        val = secrets.token_hex(32)  # read-only disk: per-process key (sessions reset on restart)
+    _SECRET_CACHE = val.encode("utf-8")
+    return _SECRET_CACHE
 
 
 def _b64url_encode(raw: bytes) -> str:
@@ -68,9 +99,9 @@ def verify_token(token: str) -> Optional[Dict[str, Any]]:
         return None
 
 
-def create_magic_link_token(user_id: str, target_part: int = 1, target_stage: int = 1) -> str:
-    """Short-lived 5-minute token for 1-tap Telegram Bot -> Full Browser handoff."""
-    return create_token({"sub": user_id, "kind": "magic_link", "stage": target_stage, "part": target_part}, ttl_seconds=300)
+def create_magic_link_token(user_id: str, target_part: int = 1, target_stage: int = 1, target_chapter: int = 1) -> str:
+    """Short-lived 5-minute token for 1-tap Telegram Bot / Mini App -> Full Browser handoff."""
+    return create_token({"sub": user_id, "kind": "magic_link", "chapter": target_chapter, "stage": target_stage, "part": target_part}, ttl_seconds=300)
 
 
 def generate_transfer_code() -> tuple[str, str]:

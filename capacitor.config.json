@@ -1,0 +1,13 @@
+{
+  "appId": "com.redlinerogues.game",
+  "appName": "Redline Rogues",
+  "webDir": "frontend",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "backgroundColor": "#0b0f17",
+    "allowMixedContent": false
+  }
+}

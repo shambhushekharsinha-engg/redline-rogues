@@ -1,0 +1,537 @@
+{
+  "title": "Harbor Bay Grand Adventure Heists",
+  "description": "Long-form, hardcore 4-phase open-world operations combining GTA driving & on-foot infiltration, Project IGI stealth/combat & terminal hacking, and NFS Most Wanted high-heat police escapes.",
+  "heists": [
+    {
+      "heist_id": "heist_01",
+      "stage_req": 1,
+      "name": "Operation: Pier 14 Contraband Vault",
+      "difficulty": "HARD (Tier 1)",
+      "est_minutes": 10,
+      "weather": "sunset",
+      "target_district_id": "d_pier14",
+      "target_name": "Pier 14 Shipping Docks",
+      "target_x": -180,
+      "target_z": -160,
+      "guards_count": 7,
+      "heavy_count": 1,
+      "cctv_count": 2,
+      "terminals": [
+        {
+          "id": "t1",
+          "label": "Crane Control Relay",
+          "x": -192,
+          "z": -150,
+          "hack_sec": 5
+        },
+        {
+          "id": "t2",
+          "label": "Pier 14 Manifest Vault",
+          "x": -168,
+          "z": -174,
+          "hack_sec": 6
+        }
+      ],
+      "escape_stars": 3,
+      "require_spray": true,
+      "time_limit": 420,
+      "briefing": "Drive to Pier 14 Docks, exit your car, disable CCTV cameras, neutralize Syndicate guards, hack 2 Freight Terminals, then shake 3-Star Heat at Chacha's Spray & Pay and return to Kiran's Safe House!",
+      "rewards": {
+        "coins": 1400,
+        "scrap": 8,
+        "nitro_cores": 3,
+        "cipher_keys": 2,
+        "blueprints": 1
+      }
+    },
+    {
+      "heist_id": "heist_02",
+      "stage_req": 2,
+      "name": "Operation: Monsoon Refinery Blackout",
+      "difficulty": "VERY HARD (Tier 2)",
+      "est_minutes": 12,
+      "weather": "monsoon",
+      "target_district_id": "d_refinery",
+      "target_name": "Industrial Fuel Refinery",
+      "target_x": -190,
+      "target_z": 150,
+      "guards_count": 9,
+      "heavy_count": 2,
+      "cctv_count": 2,
+      "terminals": [
+        {
+          "id": "t1",
+          "label": "Silo Pressure Valve",
+          "x": -204,
+          "z": 142,
+          "hack_sec": 6
+        },
+        {
+          "id": "t2",
+          "label": "Pump Station Core",
+          "x": -178,
+          "z": 164,
+          "hack_sec": 6
+        },
+        {
+          "id": "t3",
+          "label": "Syndicate Fuel Ledger",
+          "x": -192,
+          "z": 134,
+          "hack_sec": 7
+        }
+      ],
+      "escape_stars": 4,
+      "require_spray": true,
+      "time_limit": 480,
+      "briefing": "Storm warning! Drive to Industrial Refinery, breach on foot against Armored Heavy Guards, sabotage 3 Fuel Terminals, and survive a brutal 4-Star Monsoon Police Pursuit!",
+      "rewards": {
+        "coins": 2100,
+        "scrap": 12,
+        "nitro_cores": 4,
+        "syndicate_chips": 2,
+        "blueprints": 2
+      }
+    },
+    {
+      "heist_id": "heist_03",
+      "stage_req": 3,
+      "name": "Operation: Neon Plaza Server Heist",
+      "difficulty": "BRUTAL (Tier 3)",
+      "est_minutes": 14,
+      "weather": "neon_night",
+      "target_district_id": "d_neon_plaza",
+      "target_name": "Neon Downtown Plaza",
+      "target_x": 160,
+      "target_z": -140,
+      "guards_count": 11,
+      "heavy_count": 3,
+      "cctv_count": 3,
+      "terminals": [
+        {
+          "id": "t1",
+          "label": "North Tower Firewall",
+          "x": 148,
+          "z": -152,
+          "hack_sec": 6
+        },
+        {
+          "id": "t2",
+          "label": "VIP Penthouse Uplink",
+          "x": 174,
+          "z": -132,
+          "hack_sec": 7
+        },
+        {
+          "id": "t3",
+          "label": "Kuro's Crypto Node",
+          "x": 162,
+          "z": -158,
+          "hack_sec": 7
+        }
+      ],
+      "escape_stars": 4,
+      "require_spray": true,
+      "time_limit": 520,
+      "briefing": "Midnight Downtown infiltration! Clear 11 tactical guards & 3 Heavy Juggernauts in Neon Plaza, decrypt 3 server relays under fire, and outrun 4-Star interceptors through Chacha's Spray Bay!",
+      "rewards": {
+        "coins": 2800,
+        "scrap": 15,
+        "cipher_keys": 3,
+        "syndicate_chips": 3,
+        "blueprints": 2
+      }
+    },
+    {
+      "heist_id": "heist_04",
+      "stage_req": 4,
+      "name": "Operation: Black Market Double-Cross",
+      "difficulty": "NIGHTMARE (Tier 4)",
+      "est_minutes": 15,
+      "weather": "sunset",
+      "target_district_id": "d_blackmarket",
+      "target_name": "Old City Black Market Alley",
+      "target_x": -95,
+      "target_z": 65,
+      "guards_count": 13,
+      "heavy_count": 4,
+      "cctv_count": 3,
+      "terminals": [
+        {
+          "id": "t1",
+          "label": "Alley Jammer Relay",
+          "x": -110,
+          "z": 58,
+          "hack_sec": 7
+        },
+        {
+          "id": "t2",
+          "label": "Smuggler Vault Lock",
+          "x": -84,
+          "z": 78,
+          "hack_sec": 7
+        },
+        {
+          "id": "t3",
+          "label": "Syndicate Route Server",
+          "x": -96,
+          "z": 48,
+          "hack_sec": 8
+        }
+      ],
+      "escape_stars": 5,
+      "require_spray": true,
+      "time_limit": 560,
+      "briefing": "It's an ambush! Fight your way out of Old City Black Market against 13 Syndicate mercenaries, hack 3 encrypted vault nodes, and survive 5-Star Federal Heat!",
+      "rewards": {
+        "coins": 3600,
+        "nitro_cores": 6,
+        "cipher_keys": 3,
+        "syndicate_chips": 4,
+        "blueprints": 3
+      }
+    },
+    {
+      "heist_id": "heist_05",
+      "stage_req": 5,
+      "name": "GRAND HEIST: Syndicate Citadel Takeover",
+      "difficulty": "BLACKLIST EXTREME (Tier 5)",
+      "est_minutes": 18,
+      "weather": "monsoon",
+      "target_district_id": "d_citadel",
+      "target_name": "Syndicate Helipad Citadel",
+      "target_x": 0,
+      "target_z": -230,
+      "guards_count": 15,
+      "heavy_count": 5,
+      "cctv_count": 4,
+      "terminals": [
+        {
+          "id": "t1",
+          "label": "West Anti-Air Radar",
+          "x": -22,
+          "z": -222,
+          "hack_sec": 7
+        },
+        {
+          "id": "t2",
+          "label": "East Security Gate",
+          "x": 22,
+          "z": -222,
+          "hack_sec": 7
+        },
+        {
+          "id": "t3",
+          "label": "Helipad Override",
+          "x": 0,
+          "z": -244,
+          "hack_sec": 8
+        },
+        {
+          "id": "t4",
+          "label": "Director's Master Core",
+          "x": 0,
+          "z": -214,
+          "hack_sec": 9
+        }
+      ],
+      "escape_stars": 5,
+      "require_spray": true,
+      "time_limit": 640,
+      "briefing": "The ultimate Chapter 1 Adventure Heist! Storm the Restricted Syndicate Helipad Citadel, clear 15 elite guards + 5 Juggernauts, breach 4 Master Terminals, wipe 5-Star Heat at Chacha's, and return alive!",
+      "rewards": {
+        "coins": 5500,
+        "scrap": 20,
+        "nitro_cores": 8,
+        "cipher_keys": 4,
+        "syndicate_chips": 6,
+        "blueprints": 5
+      }
+    },
+    {
+      "heist_id": "heist_06",
+      "stage_req": 6,
+      "name": "Operation: Aether Monolith Core",
+      "difficulty": "MYTHIC (Tier 6)",
+      "est_minutes": 16,
+      "weather": "neon_night",
+      "target_district_id": "d_neon_plaza",
+      "target_name": "Neon Downtown Plaza",
+      "target_x": 160,
+      "target_z": -140,
+      "guards_count": 16,
+      "heavy_count": 6,
+      "cctv_count": 4,
+      "terminals": [
+        {
+          "id": "t1",
+          "label": "North Monolith Coil",
+          "x": 146,
+          "z": -155,
+          "hack_sec": 7
+        },
+        {
+          "id": "t2",
+          "label": "Plasma Stabilizer",
+          "x": 176,
+          "z": -128,
+          "hack_sec": 8
+        },
+        {
+          "id": "t3",
+          "label": "Aether Uplink Array",
+          "x": 162,
+          "z": -160,
+          "hack_sec": 8
+        },
+        {
+          "id": "t4",
+          "label": "Monolith Containment",
+          "x": 142,
+          "z": -128,
+          "hack_sec": 9
+        }
+      ],
+      "escape_stars": 5,
+      "require_spray": true,
+      "time_limit": 660,
+      "briefing": "Siphon volatile Aether cores from the levitating Downtown Monolith while fighting 6 Armored Juggernauts under midnight blackout!",
+      "rewards": {
+        "coins": 6800,
+        "scrap": 24,
+        "nitro_cores": 9,
+        "cipher_keys": 5,
+        "syndicate_chips": 7,
+        "blueprints": 6
+      }
+    },
+    {
+      "heist_id": "heist_07",
+      "stage_req": 7,
+      "name": "Operation: Flyover Sky-Drop Vault",
+      "difficulty": "MYTHIC+ (Tier 7)",
+      "est_minutes": 16,
+      "weather": "sunset",
+      "target_district_id": "d_flyover",
+      "target_name": "Coastal Stunt Flyover",
+      "target_x": 180,
+      "target_z": 160,
+      "guards_count": 17,
+      "heavy_count": 6,
+      "cctv_count": 4,
+      "terminals": [
+        {
+          "id": "t1",
+          "label": "Drop-Pod Beacon A",
+          "x": 168,
+          "z": 148,
+          "hack_sec": 8
+        },
+        {
+          "id": "t2",
+          "label": "Drop-Pod Beacon B",
+          "x": 194,
+          "z": 172,
+          "hack_sec": 8
+        },
+        {
+          "id": "t3",
+          "label": "Skyway Lock Override",
+          "x": 192,
+          "z": 146,
+          "hack_sec": 8
+        },
+        {
+          "id": "t4",
+          "label": "Cartel Vault Transponder",
+          "x": 166,
+          "z": 174,
+          "hack_sec": 9
+        }
+      ],
+      "escape_stars": 5,
+      "require_spray": true,
+      "time_limit": 660,
+      "briefing": "Hijack an air-dropped Cartel blueprint vault on the Coastal Stunt Flyover and launch off the mega-ramp to escape 5-Star cruisers!",
+      "rewards": {
+        "coins": 8200,
+        "scrap": 28,
+        "nitro_cores": 10,
+        "cipher_keys": 6,
+        "syndicate_chips": 8,
+        "blueprints": 7
+      }
+    },
+    {
+      "heist_id": "heist_08",
+      "stage_req": 8,
+      "name": "Operation: Monsoon Leviathan Docks",
+      "difficulty": "EXTREME (Tier 8)",
+      "est_minutes": 18,
+      "weather": "monsoon",
+      "target_district_id": "d_pier14",
+      "target_name": "Pier 14 Shipping Docks",
+      "target_x": -180,
+      "target_z": -160,
+      "guards_count": 18,
+      "heavy_count": 7,
+      "cctv_count": 4,
+      "terminals": [
+        {
+          "id": "t1",
+          "label": "Cargo Ship Bridge",
+          "x": -196,
+          "z": -146,
+          "hack_sec": 8
+        },
+        {
+          "id": "t2",
+          "label": "Crane Power Bus",
+          "x": -166,
+          "z": -174,
+          "hack_sec": 8
+        },
+        {
+          "id": "t3",
+          "label": "Submarine Dock Lock",
+          "x": -194,
+          "z": -176,
+          "hack_sec": 9
+        },
+        {
+          "id": "t4",
+          "label": "Leviathan Chassis Manifest",
+          "x": -164,
+          "z": -148,
+          "hack_sec": 9
+        }
+      ],
+      "escape_stars": 5,
+      "require_spray": true,
+      "time_limit": 680,
+      "briefing": "A Syndicate cargo freighter docked during a Category-5 storm carrying War-Rig prototypes—breach 4 dock terminals and escape alive!",
+      "rewards": {
+        "coins": 9800,
+        "scrap": 34,
+        "nitro_cores": 12,
+        "cipher_keys": 6,
+        "syndicate_chips": 10,
+        "blueprints": 8
+      }
+    },
+    {
+      "heist_id": "heist_09",
+      "stage_req": 9,
+      "name": "Operation: Void Refinery Meltdown",
+      "difficulty": "SOVEREIGN (Tier 9)",
+      "est_minutes": 19,
+      "weather": "neon_night",
+      "target_district_id": "d_refinery",
+      "target_name": "Industrial Fuel Refinery",
+      "target_x": -190,
+      "target_z": 150,
+      "guards_count": 20,
+      "heavy_count": 8,
+      "cctv_count": 5,
+      "terminals": [
+        {
+          "id": "t1",
+          "label": "Rift Injector Alpha",
+          "x": -206,
+          "z": 138,
+          "hack_sec": 8
+        },
+        {
+          "id": "t2",
+          "label": "Rift Injector Beta",
+          "x": -174,
+          "z": 164,
+          "hack_sec": 9
+        },
+        {
+          "id": "t3",
+          "label": "Silo Coolant Lock",
+          "x": -204,
+          "z": 164,
+          "hack_sec": 9
+        },
+        {
+          "id": "t4",
+          "label": "Void Fuel Ledger",
+          "x": -176,
+          "z": 136,
+          "hack_sec": 10
+        }
+      ],
+      "escape_stars": 5,
+      "require_spray": true,
+      "time_limit": 700,
+      "briefing": "Shut down the Syndicate's Void-fuel conversion silos defended by 20 elite operatives and 8 Heavy Juggernauts!",
+      "rewards": {
+        "coins": 12000,
+        "scrap": 40,
+        "nitro_cores": 14,
+        "cipher_keys": 8,
+        "syndicate_chips": 12,
+        "blueprints": 10
+      }
+    },
+    {
+      "heist_id": "heist_10",
+      "stage_req": 10,
+      "name": "SOVEREIGN HEIST: Eternal Director's Spire",
+      "difficulty": "ETERNAL (Tier 10)",
+      "est_minutes": 20,
+      "weather": "monsoon",
+      "target_district_id": "d_citadel",
+      "target_name": "Syndicate Helipad Citadel",
+      "target_x": 0,
+      "target_z": -230,
+      "guards_count": 22,
+      "heavy_count": 9,
+      "cctv_count": 5,
+      "terminals": [
+        {
+          "id": "t1",
+          "label": "Imperial Shield Node W",
+          "x": -24,
+          "z": -220,
+          "hack_sec": 9
+        },
+        {
+          "id": "t2",
+          "label": "Imperial Shield Node E",
+          "x": 24,
+          "z": -220,
+          "hack_sec": 9
+        },
+        {
+          "id": "t3",
+          "label": "Orbital Uplink Dish",
+          "x": 0,
+          "z": -248,
+          "hack_sec": 9
+        },
+        {
+          "id": "t4",
+          "label": "Crown Vault Master Core",
+          "x": 0,
+          "z": -212,
+          "hack_sec": 10
+        }
+      ],
+      "escape_stars": 5,
+      "require_spray": true,
+      "time_limit": 740,
+      "briefing": "The ultimate Open-City Sovereign Heist! Overthrow the Citadel's 22-man Imperial Garrison, breach all 4 Crown Cores, and survive a citywide 5-Star lockdown!",
+      "rewards": {
+        "coins": 18000,
+        "scrap": 55,
+        "nitro_cores": 18,
+        "cipher_keys": 10,
+        "syndicate_chips": 16,
+        "blueprints": 14
+      }
+    }
+  ]
+}

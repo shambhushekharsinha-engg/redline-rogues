@@ -55,3 +55,40 @@ class SquadRoomManager:
                 "members": [{"runner_name": m["runner_name"], "role": m["role"]} for m in self.rooms[room_code]],
                 "ready": False,
             })
+
+
+class GlobalWorldHub:
+    """Live open-world WebSocket broadcast hub for Rift surges, Heist clears & Global Threat Meter."""
+
+    def __init__(self):
+        self.clients: List[WebSocket] = []
+        self.global_rifts_sealed: int = 0
+        self.recent_feed: List[dict] = []
+
+    async def connect(self, ws: WebSocket):
+        await ws.accept()
+        self.clients.append(ws)
+        await ws.send_json({
+            "type": "world_sync",
+            "online_count": len(self.clients),
+            "rifts_sealed": self.global_rifts_sealed,
+            "recent_feed": self.recent_feed[-5:],
+        })
+
+    def disconnect(self, ws: WebSocket):
+        self.clients = [c for c in self.clients if c is not ws]
+
+    async def broadcast_event(self, text: str, kind: str = "world_news"):
+        if kind == "rift_surge":
+            self.global_rifts_sealed += 1
+        entry = {"type": "world_broadcast", "kind": kind, "text": text, "rifts_sealed": self.global_rifts_sealed, "online_count": len(self.clients)}
+        self.recent_feed.append(entry)
+        self.recent_feed = self.recent_feed[-15:]
+        dead = []
+        for ws in list(self.clients):
+            try:
+                await ws.send_json(entry)
+            except Exception:
+                dead.append(ws)
+        for d in dead:
+            self.disconnect(d)

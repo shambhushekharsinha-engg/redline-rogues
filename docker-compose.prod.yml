@@ -1,0 +1,55 @@
+# Production AWS EC2 / Lightsail Stack: FastAPI + WebGL + WebSockets + Telegram Bot + Caddy Auto-HTTPS
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: redline-rogues-caddy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - DOMAIN=${DOMAIN:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: redline-rogues-api
+    env_file:
+      - backend/.env
+    environment:
+      - DATABASE_URL=sqlite:////app/data/redline_rogues.db
+      - PORT=8000
+      - DATA_DIR=/app/data
+      - RR_ENV=production
+    volumes:
+      - rr_data:/app/data
+    restart: unless-stopped
+
+  bot:
+    build:
+      context: .
+      dockerfile: bot/Dockerfile
+    container_name: redline-rogues-bot
+    env_file:
+      - backend/.env
+    environment:
+      - DATABASE_URL=sqlite:////app/data/redline_rogues.db
+      - DATA_DIR=/app/data
+      - RR_ENV=production
+    volumes:
+      - rr_data:/app/data
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  rr_data:
+  caddy_data:
+  caddy_config:

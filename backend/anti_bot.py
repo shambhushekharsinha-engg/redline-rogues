@@ -45,7 +45,8 @@ def _load_font(size: int):
 
 
 def _hmac_secret() -> bytes:
-    return os.getenv("APP_SECRET", "dev-redline-rogues-secret-change-me").encode("utf-8")
+    from auth import _secret  # single shared signing key (see auth._secret)
+    return _secret()
 
 
 # ---------------- 1. Signed Single-Use 3D Run Token ----------------

@@ -1,0 +1,6 @@
+# Automatic HTTPS + WebSocket reverse proxy for Amazon EC2 / Lightsail
+# Replace {$DOMAIN} in docker-compose.prod.yml with your domain (or :80 for raw IP testing)
+{$DOMAIN::80} {
+    encode gzip zstd
+    reverse_proxy api:8000
+}

@@ -188,7 +188,7 @@ def _to_png_bytes(img: Image.Image) -> io.BytesIO:
 
 # ======================== 8 HD RENDERERS ========================
 def render_home_card(
-    bundle: Dict[str, Any], stage_id: int, next_part: Dict[str, Any], done_cnt: int, total_cnt: int, mutator: Dict[str, Any], role: str = "user"
+    bundle: Dict[str, Any], stage_id: int, next_part: Dict[str, Any], done_cnt: int, total_cnt: int, mutator: Dict[str, Any], role: str = "user", chapter_id: int = 1
 ) -> io.BytesIO:
     u = bundle["user"]
     accent = (245, 158, 11) if role == "sudo" else ((56, 189, 248) if role == "admin" else (225, 29, 72))
@@ -219,7 +219,7 @@ def render_home_card(
 
     mode_str = "BOT + WEB HYBRID" if next_part["play_mode"] == "HYBRID" else f"3D BROWSER ({next_part['web_mode'].upper()})"
     sec_tag = "  |  SECURITY LOCK!" if u.get("captcha_required") else "  |  VERIFIED"
-    d.text((76, 366), f"CHAPTER 1 STAGE {stage_id}  •  {done_cnt}/{total_cnt} PARTS  •  REP: {u['rep_points']}{sec_tag}", font=f_sub, fill=(251, 191, 36, 255))
+    d.text((76, 366), f"CHAPTER {chapter_id}/50 • STAGE {stage_id}  •  {done_cnt}/{total_cnt} PARTS  •  REP: {u['rep_points']}{sec_tag}", font=f_sub, fill=(251, 191, 36, 255))
     d.text((76, 404), f"NEXT: Part {next_part['part_id']} — {next_part['title'][:38]}", font=f_big, fill=(248, 250, 252, 255))
     d.text((76, 452), f"{next_part['act_title']}   [{mode_str}]", font=f_sm, fill=(148, 163, 184, 255))
     _draw_bar(d, 76, 492, W - 152, 20, done_cnt / max(1, total_cnt), fill=accent)
@@ -247,7 +247,7 @@ def render_profile_card(bundle: Dict[str, Any], car_spec: Dict[str, Any], weapon
     total_done = len(bundle["completed_parts"])
     stats = [
         ("TOTAL REP", str(u["rep_points"]), (245, 158, 11)),
-        ("CH.1 TOTAL PARTS", f"{total_done} / 305 Parts", (16, 185, 129)),
+        ("50-CH SAGA PARTS", f"{total_done} / 10,105 Parts", (16, 185, 129)),
         ("SECURITY RISK SCORE", f"{u.get('risk_score', 0)} (Clean)" if u.get("risk_score", 0) < 30 else f"{u.get('risk_score', 0)} (Check)", (56, 189, 248)),
         ("CREW INVITES", f"{bundle['referrals']['verified_active']} Verified / {bundle['referrals']['total_invited']} Total", (168, 85, 247)),
     ]
@@ -268,7 +268,7 @@ def render_garage_card(bundle: Dict[str, Any], car_spec: Dict[str, Any], weapon_
     f_s = _font(19, bold=False)
     d.text((66, 462), f"CLASS: {car_spec['class'].upper()}", font=f_b, fill=(251, 191, 36, 255))
     d.text((66, 498), f"ARMORY: {weapon_spec['name']}", font=f_s, fill=(226, 232, 240, 255))
-    d.text((66, 532), f"CARS: {len(g.get('unlocked_cars', []))} / 4   •   GUNS: {len(g.get('unlocked_weapons', []))} / 3", font=f_s, fill=(148, 163, 184, 255))
+    d.text((66, 532), f"CARS: {len(g.get('unlocked_cars', []))} / 20   •   GUNS: {len(g.get('unlocked_weapons', []))} / 15   •   PWR: {sum(int(g.get(k,1)) for k in ('engine_lv','nitro_lv','armor_lv','tires_lv','scope_lv'))}/250", font=f_s, fill=(148, 163, 184, 255))
 
     bars = [
         ("ENGINE", g["engine_lv"], (225, 29, 72)),
@@ -279,24 +279,24 @@ def render_garage_card(bundle: Dict[str, Any], car_spec: Dict[str, Any], weapon_
     ]
     for i, (lbl, lv, col) in enumerate(bars):
         by = 152 + i * 88
-        d.text((615, by), f"{lbl}   LV.{lv} / 10", font=f_b, fill=(248, 250, 252, 255))
-        _draw_bar(d, 615, by + 36, 525, 24, lv / 10.0, fill=col)
+        d.text((615, by), f"{lbl}   LV.{lv} / 50", font=f_b, fill=(248, 250, 252, 255))
+        _draw_bar(d, 615, by + 36, 525, 24, lv / 50.0, fill=col)
     return _to_png_bytes(img)
 
 
-def render_mission_card(stage_id: int, part: Dict[str, Any]) -> io.BytesIO:
+def render_mission_card(stage_id: int, part: Dict[str, Any], chapter_id: int = 1) -> io.BytesIO:
     is_hybrid = part["play_mode"] == "HYBRID"
     accent = (56, 189, 248) if is_hybrid else (225, 29, 72)
     img = _make_hd_backdrop(accent=accent)
     d = ImageDraw.Draw(img)
     tag = "BOT + WEB HYBRID" if is_hybrid else f"3D {part['web_mode'].upper()}"
-    _draw_header(d, f"STAGE {stage_id} • P{part['part_id']}", part["title"], tag, accent=accent)
+    _draw_header(d, f"CH.{chapter_id} S{stage_id} • P{part['part_id']}", part["title"], tag, accent=accent)
 
     f_act = _font(22, bold=True)
     f_spk = _font(28, bold=True)
     f_dlg = _font(24, bold=False)
 
-    d.text((60, 146), part["act_title"].upper(), font=f_act, fill=(251, 191, 36, 255))
+    d.text((60, 146), (part.get("act_title") or f"ACT {part.get('act', 1)}").upper(), font=f_act, fill=(251, 191, 36, 255))
     d.rounded_rectangle([58, 190, W - 58, 476], radius=20, fill=(16, 24, 40, 235), outline=accent + (255,), width=3)
     d.text((88, 214), f"RADIO COMMS // {part['speaker'].upper()}", font=f_spk, fill=accent + (255,))
 
