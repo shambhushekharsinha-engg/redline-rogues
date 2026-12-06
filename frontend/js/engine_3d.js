@@ -646,7 +646,7 @@ window.RREngine3D = (() => {
       nitroHeat: 0, nitroOverheated: false, nitroDisabled: !!cfg.nitro_disabled,
       nitroRegen: (5.6 + ((garageStats.nitro_lv || 1) - 1) * 1.2) * (carSpec.stats.nitro_mult || 1) * (mutator && mutator.effect === 'fast_nitro' ? 1.25 : 1),
       driftMult: (carSpec.stats.drift_mult || 1) * (1 + ((garageStats.tires_lv || 1) - 1) * 0.04),
-      speed: 28 * engBonus, baseSpeed: 58 * (cfg.speed_mult || 1.05) * engBonus * diffSpeedMult, isEndless, diffTier, secMech, isSeismic, isLowGrav, quakeTimer: 6.5, playerY: 0, playerVy: 0, seismicRocks, gravPads,
+      speed: (isEndless ? 24 : 28) * engBonus, baseSpeed: (isEndless ? 46 : 56) * (cfg.speed_mult || 1.02) * engBonus * diffSpeedMult, isEndless, diffTier, secMech, isSeismic, isLowGrav, quakeTimer: 6.5, playerY: 0, playerVy: 0, seismicRocks, gravPads,
       bossDist: 70, bossSpeed: 60 * (cfg.speed_mult || 1.05) * bossSlow * (1 + (stageId - 1) * 0.04),
       nearMisses: 0, hitCooldown: 0, finished: false, sirenT: 0, camRoll: 0, skidCd: 0,
       heatLevel: 1, nextCheckpoint: isEndless ? 1200 : hardGoal * 0.33, checkpointsCleared: 0,
@@ -1249,7 +1249,13 @@ window.RREngine3D = (() => {
     const d = (freeroam.cityData.districts || []).find(x => x.id === districtId);
     if (!d) return;
     freeroam.onFoot = false; freeroam.avatar.visible = false;
-    freeroam.car.position.set(d.x, 0, d.z + 10); freeroam.carSpeed = 0; freeroam.carYaw = 0;
+    let sx = d.x, sz = d.z + 10;
+    const isBlocked = (x, z) => (freeroam.colliders || []).some(c => Math.abs(x - c.x) < c.hw + 2.5 && Math.abs(z - c.z) < c.hd + 2.5);
+    if (isBlocked(sx, sz)) {
+      sx = Math.round(d.x / 100) * 100;
+      sz = Math.round(d.z / 100) * 100;
+    }
+    freeroam.car.position.set(sx, 0, sz); freeroam.carSpeed = 0; freeroam.carYaw = 0;
     window.RRAudio.startEngine();
     if (onCallout) onCallout(`📍 ARRIVED AT ${d.name.toUpperCase()}`);
   }
@@ -1469,7 +1475,7 @@ window.RREngine3D = (() => {
         r.heatLevel = Math.min(10, 1 + Math.floor(r.dist / 1200));
         if (r.dist >= r.nextCheckpoint) {
           r.checkpointsCleared += 1; r.nextCheckpoint += 1200; r.timeLeft += 14;
-          r.baseSpeed = Math.min(135, r.baseSpeed * 1.045);
+          r.baseSpeed = Math.min(82, r.baseSpeed * 1.03);
           r.hp = Math.min(r.maxHp, r.hp + 15);
           window.RRAudio.coin();
           if (onCallout) onCallout(`🔥 ENDLESS KM ${r.checkpointsCleared}! +14s • HEAT LV.${r.heatLevel}`);
@@ -1483,17 +1489,12 @@ window.RREngine3D = (() => {
         }
       }
 
-      const steerRate = (keys.drift ? 12.6 : 8.6) * r.driftMult;
+      const steerRate = (keys.drift ? 11.2 : 7.8) * r.driftMult;
       const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-      const centrifugal = -r.curveCur * (r.speed / 58) * (keys.drift ? 2.1 : 3.9) + (r.windForce || 0);
-      if (r.isIce) {
-        // Real inertial black-ice drift physics!
-        const desiredVel = dir * steerRate * 1.15 + centrifugal;
-        r.latVel += (desiredVel - r.latVel) * Math.min(1, dt * 3.1);
-        r.player.position.x = Math.max(-6.5, Math.min(6.5, r.player.position.x + r.latVel * dt));
-      } else {
-        r.player.position.x = Math.max(-6.5, Math.min(6.5, r.player.position.x + (dir * steerRate + centrifugal) * dt));
-      }
+      const centrifugal = -r.curveCur * (r.speed / 62) * (keys.drift ? 1.8 : 3.2) + (r.windForce || 0);
+      const desiredVel = dir * steerRate * (r.isIce ? 1.1 : 1.0) + centrifugal;
+      r.latVel = (r.latVel || 0) + (desiredVel - (r.latVel || 0)) * Math.min(1, dt * (r.isIce ? 3.1 : 9.5));
+      r.player.position.x = Math.max(-6.5, Math.min(6.5, r.player.position.x + r.latVel * dt));
       r.player.rotation.y = -dir * (keys.drift ? 0.28 : 0.13) + r.curveCur * 0.04;
       r.player.rotation.z = -dir * 0.06;
 
@@ -1668,7 +1669,7 @@ window.RREngine3D = (() => {
             if (t.fireTimer <= 0) {
               t.fireTimer = (t.isCounter ? 2.7 : 3.3) + Math.random() * 1.7;
               spawnTracer(t.mesh.position.clone().add(new THREE.Vector3(0, 1.45, 0)), camera.position.clone().add(new THREE.Vector3((Math.random()-0.5)*1.2, -0.3, -1)), 0xef4444);
-              if (!s.inCover) { s.hp -= (t.isCounter ? 22 : (t.isHeavy ? 18 : 13)); camShake = 0.26; flashHud('dmg'); window.RRAudio.crash(); }
+              if (!s.inCover) { s.hp -= (t.isCounter ? 15 : (t.isHeavy ? 12 : 9)); camShake = 0.24; flashHud('dmg'); window.RRAudio.crash(); }
               else if (onCallout) onCallout('🛡️ BLOCKED BY COVER!');
             }
           }
@@ -1704,7 +1705,7 @@ window.RREngine3D = (() => {
           kind: 'shoot', wave: s.wave, maxWaves: s.maxWaves, aliveLeft, totalKills: s.totalKills, headshots: s.headshots,
           weapon: s.weaponName, ammo: s.reloading ? 'RELOAD...' : `${s.ammo}/${s.maxAmmo}`,
           hpPct: Math.max(0, Math.round((s.hp / s.maxHp) * 100)), alarmPct: Math.round(s.alarmPct),
-          breathPct: Math.round(s.breathStamina), timeLeft: Math.max(0, Math.ceil(s.timeLeft)), q: qualityLevel,
+          inCover: s.inCover, breathPct: Math.round(s.breathStamina), timeLeft: Math.max(0, Math.ceil(s.timeLeft)), q: qualityLevel,
         });
       }
       if (!s.finished && (s.hp <= 0 || s.timeLeft <= 0)) {
