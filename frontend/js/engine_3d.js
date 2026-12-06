@@ -302,6 +302,12 @@ window.RREngine3D = (() => {
     radarCtx.beginPath(); radarCtx.moveTo(px, py - 6); radarCtx.lineTo(px - 5, py + 5); radarCtx.lineTo(px + 5, py + 5); radarCtx.closePath(); radarCtx.fill();
   }
 
+  const gpsTileImg = new Image();
+  gpsTileImg.crossOrigin = 'anonymous';
+  let gpsTileReady = false;
+  gpsTileImg.onload = () => { gpsTileReady = true; };
+  gpsTileImg.src = 'https://a.basemaps.cartocdn.com/dark_all/14/11509/7318.png';
+
   function drawGtaCityMinimap(f) {
     if (!radarCtx || !radarCanvas) return;
     radarCanvas.classList.add('gta-round');
@@ -311,6 +317,11 @@ window.RREngine3D = (() => {
     radarCtx.save();
     radarCtx.beginPath(); radarCtx.arc(cx, cy, rad, 0, Math.PI * 2); radarCtx.clip();
     radarCtx.fillStyle = '#09111f'; radarCtx.fillRect(0, 0, W, H);
+    if (gpsTileReady) {
+      radarCtx.globalAlpha = 0.42;
+      radarCtx.drawImage(gpsTileImg, 0, 0, W, H);
+      radarCtx.globalAlpha = 1.0;
+    }
 
     const scale = 0.22;
     const px = f.onFoot ? f.avatar.position.x : f.car.position.x;
@@ -334,13 +345,16 @@ window.RREngine3D = (() => {
       const [sx, sy] = toMap(s.data.x, s.data.z);
       radarCtx.fillStyle = '#fde047'; radarCtx.fillRect(sx - 2, sy - 2, 4, 4);
     });
-    // Active Heist Objective Ping (pulsing cyan/gold circle!)
+    // Active Heist Objective Ping + Glowing GPS Route Line
     if (f.heist && f.heist.objPos) {
       const [ox, oy] = toMap(f.heist.objPos.x, f.heist.objPos.z);
-      // Clamp to minimap edge if far away so player ALWAYS sees direction!
       const ang = Math.atan2(oy - cy, ox - cx);
       const dEdge = Math.min(rad - 7, Math.hypot(ox - cx, oy - cy));
       const bx = cx + Math.cos(ang) * dEdge, by = cy + Math.sin(ang) * dEdge;
+      radarCtx.save();
+      radarCtx.strokeStyle = 'rgba(56,189,248,0.78)'; radarCtx.lineWidth = 2; radarCtx.setLineDash([4, 3]);
+      radarCtx.beginPath(); radarCtx.moveTo(cx, cy); radarCtx.lineTo(bx, by); radarCtx.stroke();
+      radarCtx.restore();
       radarCtx.strokeStyle = '#38bdf8'; radarCtx.lineWidth = 2.5;
       radarCtx.beginPath(); radarCtx.arc(bx, by, 6, 0, Math.PI * 2); radarCtx.stroke();
       radarCtx.fillStyle = '#fef08a'; radarCtx.beginPath(); radarCtx.arc(bx, by, 3, 0, Math.PI * 2); radarCtx.fill();
