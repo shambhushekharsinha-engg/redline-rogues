@@ -945,8 +945,8 @@ window.RREngine3D = (() => {
 
     const roadMat = new THREE.MeshStandardMaterial({ map: asphaltSet.map, bumpMap: asphaltSet.bumpMap, bumpScale: 0.05, roughness: wId === 'monsoon' ? 0.16 : 0.6, metalness: 0.28 });
     [-200, -100, 0, 100, 200].forEach(pos => {
-      const ns = new THREE.Mesh(new THREE.PlaneGeometry(18, 560), roadMat); ns.rotation.x = -Math.PI / 2; ns.position.set(pos, 0.05, 0); ns.receiveShadow = true; worldGroup.add(ns);
-      const ew = new THREE.Mesh(new THREE.PlaneGeometry(560, 18), roadMat); ew.rotation.x = -Math.PI / 2; ew.position.set(0, 0.06, pos); ew.receiveShadow = true; worldGroup.add(ew);
+      const ns = new THREE.Mesh(new THREE.PlaneGeometry(24, 560), roadMat); ns.rotation.x = -Math.PI / 2; ns.position.set(pos, 0.05, 0); ns.receiveShadow = true; worldGroup.add(ns);
+      const ew = new THREE.Mesh(new THREE.PlaneGeometry(560, 24), roadMat); ew.rotation.x = -Math.PI / 2; ew.position.set(0, 0.06, pos); ew.receiveShadow = true; worldGroup.add(ew);
     });
 
     // Multi-tiered GTA Skyscrapers with Neon Billboards + Trees + Landmarks!
@@ -1294,7 +1294,7 @@ window.RREngine3D = (() => {
   window.addEventListener('pointerup', e => {
     if (dragId !== e.pointerId) return;
     dragId = null;
-    if (!paused && (mode === 'sniper' || mode === 'gunner') && dragDist < 10) fireShot();
+    if (!paused && (mode === 'sniper' || mode === 'gunner') && dragDist < 14 && e.button === 0) fireShot();
   });
 
   window.addEventListener('keydown', e => {
@@ -1922,12 +1922,20 @@ window.RREngine3D = (() => {
         camera.lookAt(f.avatar.position.x, 1.4, f.avatar.position.z);
       }
 
-      // Active Street Guards shoot back when you get close on foot!
+      // Active Street Guards shoot back when you get close OR get rammed by your car!
       f.streetGuards.forEach(sg => {
         if (!sg.alive) return;
         sg.phase += dt * 1.4;
         sg.mesh.position.x = sg.baseX + Math.sin(sg.phase) * 2.2;
         const dToPlayer = sg.mesh.position.distanceTo(activePos);
+        if (!f.onFoot && dToPlayer < 3.4 && Math.abs(f.carSpeed) > 14) {
+          sg.hp = 0; sg.alive = false; sg.mesh.visible = false;
+          spawnExplosion(sg.mesh.position, 0.9);
+          window.RRAudio.hit(); camShake = 0.2;
+          if (!f.heist) { f.wantedStars = Math.min(5, Math.max(f.wantedStars + 1, 1)); f.wantedCoolTimer = 20; }
+          if (onCallout) onCallout('💥 VEHICULAR TAKEDOWN!');
+          return;
+        }
         if (dToPlayer < 36) {
           sg.mesh.rotation.y = Math.atan2(activePos.x - sg.mesh.position.x, activePos.z - sg.mesh.position.z);
           sg.fireTimer -= dt;
