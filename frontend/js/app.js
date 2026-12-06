@@ -873,7 +873,7 @@
       });
       launch3DMission(stageId, actionPart, chapterId);
     });
-    if (false) {
+    const _legacyChoice = async (btn) => {
       try {
         const res = await window.RRAdapter.completePart(stageId, part.part_id, btn.dataset.cid, 100, null, null, chapterId, state.difficulty);
         window.RRAudio.coin();
