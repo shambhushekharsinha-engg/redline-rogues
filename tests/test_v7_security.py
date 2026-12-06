@@ -81,13 +81,15 @@ class TestApiHardening(unittest.TestCase):
                 ws.receive_json()
 
     def test_syndicate_op_requires_run_token_and_chapter50_gate(self):
-        r = self.client.post("/api/campaign/op/complete", headers=self.h, json={"op_id": "op_midnight_dash", "score": 999})
-        self.assertEqual(r.status_code, 403)
-        r_start = self.client.post("/api/campaign/op/start", headers=self.h, json={"op_id": "op_midnight_dash"})
+        g = self.client.post("/api/auth/guest", json={"runner_name": "OpTester"}).json()
+        h_fresh = {"Authorization": f"Bearer {g.get('access_token') or g.get('token')}"}
+        r_start = self.client.post("/api/campaign/op/start", headers=h_fresh, json={"op_id": "op_midnight_dash"})
         self.assertEqual(r_start.status_code, 200)
         self.assertIn("run_token", r_start.json())
+        r = self.client.post("/api/campaign/op/complete", headers=h_fresh, json={"op_id": "op_midnight_dash", "score": 999})
+        self.assertEqual(r.status_code, 403)
         # Starter player cannot jump directly into Chapter 50 without meeting Power/Rep gate
-        r_ch50 = self.client.post("/api/run/start", headers=self.h, json={"chapter_id": 50, "stage_id": 1, "part_id": 2})
+        r_ch50 = self.client.post("/api/run/start", headers=h_fresh, json={"chapter_id": 50, "stage_id": 1, "part_id": 2})
         self.assertEqual(r_ch50.status_code, 403)
 
     def test_endless_requires_token_and_browser_handoff(self):
