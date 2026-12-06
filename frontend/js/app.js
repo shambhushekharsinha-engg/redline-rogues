@@ -856,7 +856,24 @@
     modal.classList.remove('hidden');
     card.querySelector('#t-close').onclick = () => modal.classList.add('hidden');
     card.querySelectorAll('[data-cid]').forEach(btn => btn.onclick = async () => {
-      btn.disabled = true;
+      modal.classList.add('hidden');
+      const isShoot = (part.part_id % 2 === 0);
+      const actionPart = Object.assign({}, part, {
+        mode: 'WEB_3D',
+        web_mode: isShoot ? 'sniper' : 'race',
+        choice_id: btn.dataset.cid,
+        web_config: Object.assign({
+          biome: isShoot ? 'harbor_night' : 'coastal_highway',
+          distance: 1400 + stageId * 250,
+          time_limit: 55,
+          traffic: 8 + stageId,
+          police: 2,
+          targets: 5 + (stageId % 3),
+        }, part.web_config || {}),
+      });
+      launch3DMission(stageId, actionPart, chapterId);
+    });
+    if (false) {
       try {
         const res = await window.RRAdapter.completePart(stageId, part.part_id, btn.dataset.cid, 100, null, null, chapterId, state.difficulty);
         window.RRAudio.coin();
