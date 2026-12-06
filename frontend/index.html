@@ -3,131 +3,286 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>REDLINE ROGUES v9.0 — 50-Chapter 3D Street Racing, Tactical Heists & Open City</title>
+  <meta name="theme-color" content="#070b14" />
+  <title>REDLINE ROGUES v14 — Photoreal 6km Open World • NFS Racing • IGI Tactical</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#0b0f17" />
-  <link rel="stylesheet" href="/css/style.css" />
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <div id="canvas-wrap"></div>
+  <!-- 3D WebGL Viewport -->
+  <canvas id="gameCanvas"></canvas>
 
-  <header id="topbar">
-    <div class="top-row">
-      <div class="brand">
-        <span class="brand-badge">REDLINE ROGUES</span>
-        <div class="runner-meta" id="runner-label">Loading Runner...</div>
-      </div>
-      <div class="row" style="gap:5px">
-        <button class="sync-pill" id="gfx-pill">✨ ULTRA</button>
-        <button class="sync-pill" id="music-pill">🎵</button>
-        <button class="sync-pill" id="mute-pill">🔊</button>
-        <button class="sync-pill hidden" id="browser-pill" title="Open Full 3D Web in Browser">🌐 WEB</button>
-        <button class="sync-pill" id="settings-pill" title="Settings">⚙️</button>
-        <button class="sync-pill" id="sync-pill">☁️ SYNC</button>
-      </div>
+  <!-- Cinematic Overlays -->
+  <div id="speedLines"></div>
+  <div id="slowMoVignette"></div>
+  <div id="damageVignette"></div>
+  <div id="nvgOverlay"></div>
+
+  <!-- Project IGI 6x Sniper Scope Overlay -->
+  <div id="sniperScope" class="hidden">
+    <div class="scope-ring">
+      <div class="scope-h"></div>
+      <div class="scope-v"></div>
+      <div class="scope-dot"></div>
+      <div class="scope-ticks-h"></div>
+      <div class="scope-ticks-v"></div>
+      <div class="scope-info-tl">OPTIC: 6.0x L96A1<br><span id="scopeBreath">STEADY [SHIFT]</span></div>
+      <div class="scope-info-tr">RNG: <span id="scopeRange">-- m</span><br>WIND: 0.4 m/s</div>
     </div>
-    <div class="pouch-bar" id="pouch-bar"></div>
-  </header>
-
-  <main id="hub-shell">
-    <section class="panel" id="main-panel"></section>
-  </main>
-
-  <nav id="bottom-nav">
-    <button class="nav-btn active" data-tab="story"><span class="ico">📖</span><span>50 Ch. Saga</span></button>
-    <button class="nav-btn" data-tab="freeroam"><span class="ico">🏙️</span><span>Open City</span></button>
-    <button class="nav-btn" data-tab="garage"><span class="ico">🔧</span><span>Garage</span></button>
-    <button class="nav-btn" data-tab="world"><span class="ico">🌍</span><span>Crew</span></button>
-    <button class="nav-btn" data-tab="sync"><span class="ico">☁️</span><span>Account</span></button>
-  </nav>
-
-  <div class="modal-backdrop hidden" id="terminal-modal">
-    <div class="modal-card" id="terminal-card"></div>
   </div>
 
-  <div id="hud-3d" class="hidden">
-    <div class="hit-flash" id="hit-flash"></div>
-    <div id="speed-lines" class="speed-lines hidden"></div>
-    <div id="scope-vignette" class="hidden"></div>
-    <div id="nvg-overlay" class="nvg-overlay hidden"></div>
-    <div id="marker-layer"></div>
-    <div id="reticle" class="hidden"></div>
-    <div id="reticle-label" class="hidden"></div>
-    <div id="hud-callout" class="hud-callout hidden"></div>
+  <!-- 2D Projected Tactical HUD Markers (Enemy HP, Stealth ?, !, Objectives, Prompts) -->
+  <canvas id="hudOverlayCanvas"></canvas>
 
-    <div class="hud-top">
-      <div class="hud-stat-box" id="hud-left"></div>
-      <div class="row" style="gap:5px">
-        <div class="hud-stat-box" id="hud-right"></div>
-        <button class="btn sm secondary" id="btn-pause" style="pointer-events:auto">⏸</button>
-        <button class="btn sm secondary" id="btn-abort" style="pointer-events:auto">✕</button>
-      </div>
-    </div>
+  <!-- Center Crosshair & Hitmarker -->
+  <div id="crosshair">
+    <div class="ch-line ch-t"></div>
+    <div class="ch-line ch-b"></div>
+    <div class="ch-line ch-l"></div>
+    <div class="ch-line ch-r"></div>
+    <div class="ch-dot"></div>
+    <div id="hitmarker">✕</div>
+    <div id="lockBadge" class="hidden">🎯 TARGET LOCK</div>
+  </div>
 
-    <div class="radio-banner" id="radio-banner"></div>
-    <canvas id="mini-radar" class="mini-radar hidden" width="110" height="110"></canvas>
-
-    <!-- Hardcore NFS Racing Controls -->
-    <div class="race-controls hidden" id="race-controls">
-      <div class="ctrl-group">
-        <button class="ctrl-btn" id="btn-left">◀</button>
-        <button class="ctrl-btn" id="btn-right">▶</button>
-        <button class="ctrl-btn secondary" id="btn-brake" style="font-size:11px">🛑<br>BRAKE</button>
+  <!-- Boot / Loading Screen -->
+  <div id="bootScreen">
+    <div class="boot-card">
+      <div class="boot-badge">V14 PHOTOREAL WORLD ENGINE • 6KM × 6KM</div>
+      <h1>REDLINE <span>ROGUES</span></h1>
+      <p class="boot-sub">GTA Open-World Freedom • NFS Most Wanted Long Circuits • Project IGI Tactical Combat</p>
+      <div class="boot-progress"><div id="bootBar"></div></div>
+      <div id="bootStatus">Generating PBR asphalt, sky reflections & 6km 5-biome world...</div>
+      <div class="boot-modes hidden" id="bootLaunchRow">
+        <button class="btn-primary big" onclick="Game.launchMode('freeroam')">🏙️ ENTER OPEN WORLD</button>
+        <button class="btn-accent" onclick="Game.launchMode('race')">🏁 NFS LONG CIRCUIT</button>
+        <button class="btn-danger" onclick="Game.launchMode('igi')">🎯 IGI AIRFIELD OPS</button>
       </div>
-      <div class="ctrl-group">
-        <button class="ctrl-btn drift-btn" id="btn-drift">DRIFT</button>
-        <button class="ctrl-btn nitro-btn" id="btn-nitro">⚡<br>NITRO</button>
-      </div>
-    </div>
-
-    <!-- Hardcore Project IGI Tactical Shooting Controls -->
-    <div class="shoot-controls hidden" id="shoot-controls">
-      <div class="ctrl-group">
-        <button class="ctrl-btn sky" id="btn-scope" style="font-size:11px">🎯<br>SCOPE</button>
-        <button class="ctrl-btn amber" id="btn-breath" style="font-size:11px">🫁<br>STEADY</button>
-        <button class="ctrl-btn emerald" id="btn-cover" style="font-size:11px">🛡️<br>COVER</button>
-        <button class="ctrl-btn emerald" id="btn-nvg" style="font-size:11px">🟢<br>NVG</button>
-        <button class="ctrl-btn secondary" id="btn-reload" style="font-size:11px">🔄<br>RLD</button>
-      </div>
-      <button class="fire-btn" id="btn-fire">🔥<br>FIRE</button>
-    </div>
-
-    <!-- GTA Open-City Free-Roam Controls -->
-    <div class="race-controls hidden" id="freeroam-controls">
-      <div class="ctrl-group">
-        <button class="ctrl-btn" id="fr-left">◀</button>
-        <button class="ctrl-btn" id="fr-right">▶</button>
-        <button class="ctrl-btn secondary" id="fr-warp" style="font-size:11px">📍<br>GPS</button>
-        <button class="ctrl-btn sky" id="fr-event" style="font-size:11px">🌀<br>EVENT</button>
-        <button class="ctrl-btn secondary" id="fr-sky" style="font-size:11px">🌗<br>CYCLE</button>
-      </div>
-      <div class="ctrl-group">
-        <button class="ctrl-btn secondary" id="fr-rev" style="font-size:11px">⬇<br>REV</button>
-        <button class="ctrl-btn emerald" id="fr-gas" style="font-size:11px">⬆<br>GAS</button>
-        <button class="ctrl-btn amber" id="fr-exit" style="font-size:11px">🚶<br>CAR</button>
-        <button class="ctrl-btn" id="fr-shoot" style="font-size:11px">🔫<br>FIRE</button>
-        <button class="ctrl-btn nitro-btn" id="fr-nitro" style="font-size:11px">⚡<br>NOS</button>
-      </div>
-    </div>
-
-    <div class="modal-backdrop hidden" id="pause-overlay" style="pointer-events:auto">
-      <div class="modal-card" style="text-align:center;max-width:300px">
-        <h2>⏸ PAUSED</h2>
-        <p>Take a breather—Kiran is holding the wheel.</p>
-        <button class="btn amber full" id="btn-resume">▶ Resume Mission</button>
+      <div class="boot-tips">
+        <span><b>PC:</b> WASD Move/Drive • Drag Mouse or <b>[L]</b> Lock Aim • <b>[E]</b> Hijack/Enter • <b>[Shift]</b> Drift/Sprint • <b>[Space]</b> Nitro/Jump • <b>[Q]</b> Slow-Mo • <b>[M]</b> 6km Map</span>
+        <span><b>TOUCH:</b> Smooth Left Analog Stick • Right-Side Drag Look • Auto-Assist & Ergonomic Action Arc</span>
       </div>
     </div>
   </div>
 
-  <div class="toast hidden" id="toast"></div>
+  <!-- TOP HUD BAR -->
+  <div id="topHud" class="hidden">
+    <div class="hud-left-cluster">
+      <!-- Minimap -->
+      <div class="minimap-wrap" onclick="Game.toggleModal('mapModal')" title="Open 6km World Map [M]">
+        <canvas id="minimapCanvas" width="160" height="160"></canvas>
+        <div class="minimap-label" id="biomeLabel">HARBOR BAY METRO</div>
+        <div class="minimap-hint">[M] 6KM MAP</div>
+      </div>
+      <!-- Player Vitals & Wanted Stars -->
+      <div class="vitals-panel">
+        <div class="wanted-row" id="wantedStars">☆ ☆ ☆ ☆ ☆</div>
+        <div class="bar-row"><span class="bar-ico">❤️</span><div class="bar-bg"><div id="hpBar" class="bar-fill hp"></div></div><span id="hpVal">100</span></div>
+        <div class="bar-row"><span class="bar-ico">🛡️</span><div class="bar-bg"><div id="armorBar" class="bar-fill armor"></div></div><span id="armorVal">100</span></div>
+        <div class="bar-row"><span class="bar-ico">⚡</span><div class="bar-bg"><div id="nitroBar" class="bar-fill nitro"></div></div><span id="nitroVal">100%</span></div>
+        <div class="currency-row">
+          <span class="cash">🪙 <b id="cashVal">2,500</b></span>
+          <span class="rep">⭐ REP <b id="repVal">0</b></span>
+          <span class="rank" id="rankBadge">ROOKIE</span>
+        </div>
+      </div>
+    </div>
 
-  <script src="/js/audio.js"></script>
-  <script src="/js/adapter.js"></script>
-  <script src="/js/graphics_lib.js"></script>
-  <script src="/js/engine_3d.js"></script>
-  <script src="/js/app.js"></script>
-  <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js').catch(() => {}); }</script>
+    <!-- Center Active Objective / Race Banner -->
+    <div class="hud-center-cluster">
+      <div id="missionBanner" class="mission-banner">
+        <div class="mb-title" id="missionTitle">OPEN WORLD SANDBOX</div>
+        <div class="mb-desc" id="missionDesc">Explore 5 Biomes, enter buildings, hijack vehicles, or open [M] World Map</div>
+      </div>
+      <div id="raceHud" class="race-hud hidden">
+        <div class="rh-item"><small>POS</small><b id="racePos">1 / 5</b></div>
+        <div class="rh-item"><small>CP</small><b id="raceCp">0 / 16</b></div>
+        <div class="rh-item"><small>TIME</small><b id="raceTime">00:00</b></div>
+        <div class="rh-item"><small>TRACK</small><b id="raceTrackName">HARBOR–CANYON</b></div>
+      </div>
+      <div id="stealthIndicator" class="stealth-pill hidden">🟢 UNDETECTED</div>
+    </div>
+
+    <!-- Top Right Quick Bar -->
+    <div class="hud-right-cluster">
+      <div class="quick-pills">
+        <button class="pill" onclick="Game.toggleModal('campaignModal')">📖 50 CH</button>
+        <button class="pill" onclick="Game.toggleModal('mapModal')">🗺️ MAP</button>
+        <button class="pill" onclick="Game.toggleModal('garageModal')">🔧 GARAGE</button>
+        <button class="pill" onclick="Game.toggleModal('dailyModal')">📋 DAILY</button>
+        <button class="pill" id="timeBtn" onclick="Game.cycleTimeOfDay()">☀️ DAY</button>
+        <button class="pill" id="gfxBtn" onclick="Game.cycleGraphics()">✨ ULTRA</button>
+        <button class="pill" id="assistBtn" onclick="Game.toggleAimAssist()">🤖 ASSIST: ON</button>
+        <button class="pill" id="camBtn" onclick="Game.toggleCameraView()">👁️ 3RD</button>
+        <button class="pill" id="nvgBtn" onclick="Game.toggleNVG()">🟢 NVG</button>
+        <button class="pill" id="lockMouseBtn" onclick="Game.togglePointerLock()">🔓 LOCK AIM [L]</button>
+        <button class="pill" id="audioBtn" onclick="Game.toggleAudio()">🔊 SFX</button>
+      </div>
+      <div id="killfeed"></div>
+    </div>
+  </div>
+
+  <!-- Context Interaction Prompt -->
+  <div id="interactPrompt" class="hidden">
+    <span class="ip-key">E</span>
+    <span id="interactText">HIJACK APEX GT-R</span>
+  </div>
+
+  <!-- Toast / Stunt / Alert Notification -->
+  <div id="toastArea"></div>
+
+  <!-- BOTTOM HUD (Weapon Wheel / Speedometer) -->
+  <div id="bottomHud" class="hidden">
+    <!-- On-Foot Weapon Dock -->
+    <div id="weaponDock" class="weapon-dock">
+      <div class="w-slot active" data-w="0" onclick="Game.selectWeapon(0)"><span>1</span>🔪<small>KNIFE</small></div>
+      <div class="w-slot" data-w="1" onclick="Game.selectWeapon(1)"><span>2</span>🔫<small>USP-S</small></div>
+      <div class="w-slot" data-w="2" onclick="Game.selectWeapon(2)"><span>3</span>💥<small>SPAS12</small></div>
+      <div class="w-slot" data-w="3" onclick="Game.selectWeapon(3)"><span>4</span>⚡<small>VORTEX</small></div>
+      <div class="w-slot" data-w="4" onclick="Game.selectWeapon(4)"><span>5</span>🎯<small>SNIPER</small></div>
+      <div class="w-slot" data-w="5" onclick="Game.selectWeapon(5)"><span>6</span>🚀<small>RPG-7</small></div>
+      <div class="ammo-readout">
+        <b id="weaponName">SILENCED USP</b>
+        <span id="ammoCount">15 / ∞</span>
+        <span class="nade-count" onclick="Game.throwGrenade()">💣 <b id="nadeVal">4</b> [G]</span>
+      </div>
+    </div>
+
+    <!-- Vehicle Speedometer & Drift Meter -->
+    <div id="speedoDock" class="speedo-dock hidden">
+      <div class="speedo-main">
+        <div class="speedo-num" id="speedNum">0</div>
+        <div class="speedo-unit">KM/H • <span id="gearNum">N</span></div>
+      </div>
+      <div class="speedo-meta">
+        <div id="vehName">APEX GT-R</div>
+        <div class="veh-hp-bg"><div id="vehHpFill"></div></div>
+        <div id="driftBadge" class="hidden">🔥 DRIFT +NITRO</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOUCH / HYBRID ANALOG CONTROLS -->
+  <div id="touchLayer" class="hidden">
+    <div id="joyBase">
+      <div id="joyKnob"></div>
+    </div>
+    <div id="touchLookPad"></div>
+    <div class="touch-actions">
+      <button class="t-btn t-fire" id="btnTouchFire">🔥</button>
+      <button class="t-btn t-scope" id="btnTouchScope">🎯</button>
+      <button class="t-btn t-jump" id="btnTouchJump">⚡</button>
+      <button class="t-btn t-drift" id="btnTouchDrift">💨</button>
+      <button class="t-btn t-act" id="btnTouchAct">🚗</button>
+      <button class="t-btn t-melee" id="btnTouchMelee">👊</button>
+      <button class="t-btn t-slow" id="btnTouchSlow">⏱️</button>
+    </div>
+  </div>
+
+  <!-- ================= MODALS ================= -->
+  <!-- 6KM WORLD MAP MODAL -->
+  <div id="mapModal" class="modal hidden">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <h2>🗺️ 6KM × 6KM WHOLE-WORLD SATELLITE MAP</h2>
+        <button class="close-btn" onclick="Game.closeModals()">✕</button>
+      </div>
+      <div class="map-layout">
+        <div class="map-canvas-wrap">
+          <canvas id="worldMapCanvas" width="520" height="520"></canvas>
+          <div class="map-legend">
+            <span>🟦 Player</span><span>🟨 GPS Waypoint</span><span>🟩 Enterable Building</span><span>🟥 IGI Airfield / Enemies</span><span>🟧 NFS Circuits</span><span>🟪 Choppers</span>
+          </div>
+        </div>
+        <div class="map-sidebar">
+          <h3>⚡ Instant Fast Travel</h3>
+          <div id="fastTravelList" class="ft-list"></div>
+          <h3>🏁 Launch NFS Long Circuit</h3>
+          <div id="raceLaunchList" class="ft-list"></div>
+          <p class="map-tip">💡 Click anywhere on the satellite map to drop a 3D Sky-Beam GPS Waypoint.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 50-CHAPTER 2-YEAR CAMPAIGN MODAL -->
+  <div id="campaignModal" class="modal hidden">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <h2>📖 50-CHAPTER SAGA (150 OPERATIONS • 450 MASTERY STARS)</h2>
+        <button class="close-btn" onclick="Game.closeModals()">✕</button>
+      </div>
+      <div class="camp-tabs" id="biomeTabs"></div>
+      <div class="camp-stats" id="campStatsBar"></div>
+      <div id="chapterGrid" class="chapter-grid"></div>
+    </div>
+  </div>
+
+  <!-- GARAGE, WEAPONS & TUNING MODAL -->
+  <div id="garageModal" class="modal hidden">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <h2>🔧 ROGUE GARAGE, ARMORY & CLEARCOAT LAB</h2>
+        <button class="close-btn" onclick="Game.closeModals()">✕</button>
+      </div>
+      <div class="garage-grid">
+        <div class="g-col">
+          <h3>🚀 Performance Upgrades (Lv. 1–25)</h3>
+          <div id="upgradeList"></div>
+        </div>
+        <div class="g-col">
+          <h3>🎨 Metallic Clearcoat Paint</h3>
+          <div id="paintGrid" class="paint-grid"></div>
+          <h3>🚗 Spawn Personal Vehicle Nearby</h3>
+          <div id="spawnVehGrid" class="ft-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DAILY OPS, ENDLESS SIEGE & 52-WEEK PASS MODAL -->
+  <div id="dailyModal" class="modal hidden">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <h2>📋 DAILY OPS, ENDLESS SIEGE & 52-WEEK MASTERY PASS</h2>
+        <button class="close-btn" onclick="Game.closeModals()">✕</button>
+      </div>
+      <div class="garage-grid">
+        <div class="g-col">
+          <h3>🔥 Today's 5 Rotating Operations</h3>
+          <div id="dailyOpsList"></div>
+          <h3>♾️ Endgame Modes</h3>
+          <button class="btn-danger full" onclick="Game.startEndlessSiege()">🎯 LAUNCH IGI ENDLESS AIRFIELD SIEGE</button>
+          <button class="btn-accent full" style="margin-top:8px" onclick="Game.startBankHeist()">🏦 TRIGGER CENTRAL GOLD BANK HEIST</button>
+        </div>
+        <div class="g-col">
+          <h3>🏆 52-Week Free Mastery Pass</h3>
+          <div id="passProgress"></div>
+          <h3 style="margin-top:14px">💾 Cloud / Backup Save Sync</h3>
+          <div class="save-box">
+            <textarea id="saveCodeBox" rows="3" placeholder="Export or paste your Redline Rogues Save Code here..."></textarea>
+            <div class="save-btns">
+              <button class="btn-primary" onclick="Game.exportSave()">📋 COPY SAVE CODE</button>
+              <button class="btn-accent" onclick="Game.importSave()">📥 LOAD SAVE CODE</button>
+            </div>
+            <div id="backendSyncStatus" class="sync-note">Checking server sync...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Three.js r147 UMD (Works offline file:// AND HTTPS without ESM CORS issues) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"
+          onerror="var s=document.createElement('script');s.src='https://unpkg.com/three@0.147.0/build/three.min.js';document.head.appendChild(s);"></script>
+
+  <!-- Modular Game Engine -->
+  <script src="js/audio.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/controls.js"></script>
+  <script src="js/engine.js"></script>
 </body>
 </html>

@@ -1,23 +1,25 @@
-const CACHE_NAME = 'redline-rogues-v9-shell';
-const SHELL = ['/', '/css/style.css', '/js/audio.js', '/js/adapter.js', '/js/graphics_lib.js', '/js/engine_3d.js', '/js/app.js'];
-
-self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(SHELL)).catch(() => {}));
+const CACHE_NAME = 'redline-rogues-v14-shell';
+const ASSETS = [
+  './',
+  './index.html',
+  './css/style.css',
+  './js/audio.js',
+  './js/textures.js',
+  './js/data.js',
+  './js/world.js',
+  './js/entities.js',
+  './js/controls.js',
+  './js/engine.js'
+];
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)).catch(() => {}));
   self.skipWaiting();
 });
-
-self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))));
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))));
   self.clients.claim();
 });
-
-self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET' || event.request.url.includes('/api/') || event.request.url.includes('/ws/')) return;
-  event.respondWith(
-    fetch(event.request).then(res => {
-      const copy = res.clone();
-      caches.open(CACHE_NAME).then(c => c.put(event.request, copy)).catch(() => {});
-      return res;
-    }).catch(() => caches.match(event.request))
-  );
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET' || e.request.url.includes('/api/')) return;
+  e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
 });

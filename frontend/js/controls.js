@@ -1,0 +1,235 @@
+(function(global) {
+  'use strict';
+
+  const Input = {
+    keys: {},
+    joyX: 0,
+    joyY: 0,
+    lookDX: 0,
+    lookDY: 0,
+    mouseDown: false,
+    rightDown: false,
+    draggingLook: false,
+    lastMouseX: 0,
+    lastMouseY: 0,
+    pointerLocked: false,
+    touchFire: false,
+    touchJump: false,
+    touchDrift: false,
+    isTouch: false,
+
+    init(canvas, callbacks) {
+      this.isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+      if (this.isTouch) {
+        const tl = document.getElementById('touchLayer');
+        if (tl) tl.classList.remove('hidden');
+      }
+
+      // Keyboard
+      window.addEventListener('keydown', e => {
+        if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
+        const code = e.code;
+        this.keys[code] = true;
+        if (code === 'KeyE') callbacks.onInteract();
+        if (code === 'KeyF') callbacks.onMeleeOrRocket();
+        if (code === 'KeyQ') callbacks.onSlowMo();
+        if (code === 'KeyG') callbacks.onGrenade();
+        if (code === 'KeyT') callbacks.onNVG();
+        if (code === 'KeyP') callbacks.onCameraToggle();
+        if (code === 'KeyN') callbacks.onTimeCycle();
+        if (code === 'KeyM') callbacks.onMapToggle();
+        if (code === 'KeyV') callbacks.onScopeToggle();
+        if (code === 'KeyC') callbacks.onCrouchToggle();
+        if (code === 'KeyL') callbacks.onPointerLockToggle();
+        if (code === 'Escape') callbacks.onEscape();
+        if (code >= 'Digit1' && code <= 'Digit6') callbacks.onWeaponSelect(parseInt(code.slice(5), 10) - 1);
+      });
+
+      window.addEventListener('keyup', e => {
+        this.keys[e.code] = false;
+      });
+
+      // Mouse Wheel weapon switch
+      window.addEventListener('wheel', e => {
+        if (document.querySelector('.modal:not(.hidden)')) return;
+        callbacks.onWeaponStep(e.deltaY > 0 ? 1 : -1);
+      }, { passive: true });
+
+      // Pointer Lock status
+      document.addEventListener('pointerlockchange', () => {
+        this.pointerLocked = (document.pointerLockElement === canvas);
+        const btn = document.getElementById('lockMouseBtn');
+        if (btn) {
+          btn.textContent = this.pointerLocked ? '🔒 AIM LOCKED [ESC]' : '🔓 LOCK AIM [L]';
+          btn.classList.toggle('on', this.pointerLocked);
+        }
+      });
+
+      // Mouse Look (Both Pointer Lock AND Smooth Click-Drag!)
+      canvas.addEventListener('contextmenu', e => e.preventDefault());
+      canvas.addEventListener('mousedown', e => {
+        AudioFX.init();
+        if (e.button === 0) {
+          if (this.pointerLocked) {
+            this.mouseDown = true;
+            callbacks.onFireTap();
+          } else {
+            this.draggingLook = true;
+            this.lastMouseX = e.clientX;
+            this.lastMouseY = e.clientY;
+            this.dragMoved = 0;
+          }
+        } else if (e.button === 2) {
+          this.rightDown = true;
+          this.draggingLook = true;
+          this.lastMouseX = e.clientX;
+          this.lastMouseY = e.clientY;
+          if (this.pointerLocked) callbacks.onScopeToggle();
+        }
+      });
+
+      window.addEventListener('mousemove', e => {
+        if (this.pointerLocked) {
+          this.lookDX += e.movementX * 0.0024;
+          this.lookDY += e.movementY * 0.0020;
+        } else if (this.draggingLook) {
+          const dx = e.clientX - this.lastMouseX;
+          const dy = e.clientY - this.lastMouseY;
+          this.lastMouseX = e.clientX;
+          this.lastMouseY = e.clientY;
+          this.dragMoved = (this.dragMoved || 0) + Math.abs(dx) + Math.abs(dy);
+          this.lookDX += dx * 0.0042;
+          this.lookDY += dy * 0.0034;
+        }
+      });
+
+      window.addEventListener('mouseup', e => {
+        if (e.button === 0) {
+          if (!this.pointerLocked && this.draggingLook && (this.dragMoved || 0) < 9) {
+            callbacks.onFireTap();
+          }
+          this.mouseDown = false;
+          this.draggingLook = false;
+        } else if (e.button === 2) {
+          this.rightDown = false;
+          this.draggingLook = false;
+        }
+      });
+
+      // Analog Virtual Joystick (Touch)
+      const joyBase = document.getElementById('joyBase');
+      const joyKnob = document.getElementById('joyKnob');
+      let joyTouchId = null;
+
+      if (joyBase && joyKnob) {
+        const updateJoy = (clientX, clientY) => {
+          const rect = joyBase.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const maxR = rect.width * 0.42;
+          let dx = clientX - cx, dy = clientY - cy;
+          const dist = Math.hypot(dx, dy);
+          if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+          this.joyX = dx / maxR;
+          this.joyY = -dy / maxR; // +1 forward
+          joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        };
+        joyBase.addEventListener('touchstart', e => {
+          e.preventDefault(); AudioFX.init();
+          const t = e.changedTouches[0];
+          joyTouchId = t.identifier;
+          updateJoy(t.clientX, t.clientY);
+        }, { passive: false });
+        joyBase.addEventListener('touchmove', e => {
+          e.preventDefault();
+          for (const t of e.changedTouches) {
+            if (t.identifier === joyTouchId) updateJoy(t.clientX, t.clientY);
+          }
+        }, { passive: false });
+        const resetJoy = e => {
+          for (const t of e.changedTouches) {
+            if (t.identifier === joyTouchId) {
+              joyTouchId = null; this.joyX = 0; this.joyY = 0;
+              joyKnob.style.transform = 'translate(-50%, -50%)';
+            }
+          }
+        };
+        joyBase.addEventListener('touchend', resetJoy);
+        joyBase.addEventListener('touchcancel', resetJoy);
+      }
+
+      // Touch Look Pad (Right Screen Half)
+      const lookPad = document.getElementById('touchLookPad');
+      let lookTouchId = null, lx = 0, ly = 0;
+      if (lookPad) {
+        lookPad.addEventListener('touchstart', e => {
+          const t = e.changedTouches[0];
+          lookTouchId = t.identifier; lx = t.clientX; ly = t.clientY;
+        }, { passive: true });
+        lookPad.addEventListener('touchmove', e => {
+          for (const t of e.changedTouches) {
+            if (t.identifier === lookTouchId) {
+              this.lookDX += (t.clientX - lx) * 0.0055;
+              this.lookDY += (t.clientY - ly) * 0.0044;
+              lx = t.clientX; ly = t.clientY;
+            }
+          }
+        }, { passive: true });
+        const endLook = e => {
+          for (const t of e.changedTouches) if (t.identifier === lookTouchId) lookTouchId = null;
+        };
+        lookPad.addEventListener('touchend', endLook);
+        lookPad.addEventListener('touchcancel', endLook);
+      }
+
+      // Touch Action Buttons
+      const bindHold = (id, prop, onTap) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('touchstart', e => { e.preventDefault(); AudioFX.init(); if (prop) this[prop] = true; if (onTap) onTap(); }, { passive: false });
+        el.addEventListener('touchend', e => { e.preventDefault(); if (prop) this[prop] = false; }, { passive: false });
+        el.addEventListener('touchcancel', () => { if (prop) this[prop] = false; });
+        el.addEventListener('click', () => { AudioFX.init(); if (onTap) onTap(); });
+      };
+      bindHold('btnTouchFire', 'touchFire', () => callbacks.onFireTap());
+      bindHold('btnTouchScope', null, () => callbacks.onScopeToggle());
+      bindHold('btnTouchJump', 'touchJump', null);
+      bindHold('btnTouchDrift', 'touchDrift', null);
+      bindHold('btnTouchAct', null, () => callbacks.onInteract());
+      bindHold('btnTouchMelee', null, () => callbacks.onMeleeOrRocket());
+      bindHold('btnTouchSlow', null, () => callbacks.onSlowMo());
+    },
+
+    getMoveAxis() {
+      let x = this.joyX;
+      let y = this.joyY;
+      if (this.keys['KeyW'] || this.keys['ArrowUp']) y += 1;
+      if (this.keys['KeyS'] || this.keys['ArrowDown']) y -= 1;
+      if (this.keys['KeyD'] || this.keys['ArrowRight']) x += 1;
+      if (this.keys['KeyA'] || this.keys['ArrowLeft']) x -= 1;
+      const mag = Math.hypot(x, y);
+      if (mag > 1) { x /= mag; y /= mag; }
+      return { x, y };
+    },
+
+    consumeLook() {
+      const dx = this.lookDX, dy = this.lookDY;
+      this.lookDX = 0; this.lookDY = 0;
+      return { dx, dy };
+    },
+
+    isSprintingOrDrifting() {
+      return !!(this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.touchDrift);
+    },
+
+    isJumpOrNitro() {
+      return !!(this.keys['Space'] || this.touchJump);
+    },
+
+    isFiring() {
+      return !!(this.mouseDown || this.touchFire || this.keys['Enter']);
+    }
+  };
+
+  global.Input = Input;
+})(window);
