@@ -1130,7 +1130,7 @@
   function showMissionResultModal(won, title, sub, stageId, nextOrRetryPartId, opId, retryCfg, speaker, dialogue, chapterId = state.chapterId) {
     const modal = $('terminal-modal'); const card = $('terminal-card');
     card.innerHTML = `
-      <h2>${res.endless ? '🏁 ENDLESS RUN ENDED!' : (won ? '🏆 MISSION CLEARED!' : '💥 MISSION FAILED')}</h2>
+      <h2>${String(opId || '').startsWith('endless_') ? '🏁 ENDLESS RUN ENDED!' : (won ? '🏆 MISSION CLEARED!' : '💥 MISSION FAILED')}</h2>
       <p><strong>${title}</strong></p>
       <div class="part-card ${won ? 'done' : ''}"><div class="part-title">${won ? 'Loot Earned: ' + sub : sub}</div></div>
       ${!won ? `<div class="part-card current" style="flex-direction:column;align-items:stretch">
