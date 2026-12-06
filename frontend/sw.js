@@ -1,4 +1,4 @@
-const CACHE_NAME = 'redline-rogues-v14-shell';
+const CACHE_NAME = 'redline-rogues-v1-shell';
 const ASSETS = [
   './',
   './index.html',

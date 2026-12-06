@@ -259,7 +259,7 @@
         this.selectWeapon(4);
         this.toast('🎯 Deployed to IGI Airfield — Climb a Watchtower or shoot out CCTV cameras!');
       } else {
-        this.toast('🏙️ Welcome to Redline Rogues v14! Walk into the Gun Shop on your right or press [E] to hijack your Apex GT-R.');
+        this.toast('🏙️ Welcome to Redline Rogues v1! Walk into the Gun Shop on your right or press [E] to hijack your Apex GT-R.');
       }
     },
 
@@ -2396,7 +2396,7 @@
 
     loadSave() {
       try {
-        const raw = localStorage.getItem('redline_rogues_v14_save');
+        const raw = localStorage.getItem('redline_rogues_v1_save');
         this.save = raw ? Object.assign({}, DEFAULT_SAVE, JSON.parse(raw)) : JSON.parse(JSON.stringify(DEFAULT_SAVE));
         this.save.upgrades = Object.assign({}, DEFAULT_SAVE.upgrades, this.save.upgrades || {});
       } catch (e) {
@@ -2405,7 +2405,7 @@
     },
 
     persistSave() {
-      try { localStorage.setItem('redline_rogues_v14_save', JSON.stringify(this.save)); } catch (e) {}
+      try { localStorage.setItem('redline_rogues_v1_save', JSON.stringify(this.save)); } catch (e) {}
     },
 
     exportSave() {
