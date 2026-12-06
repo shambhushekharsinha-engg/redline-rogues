@@ -1130,7 +1130,7 @@
   function showMissionResultModal(won, title, sub, stageId, nextOrRetryPartId, opId, retryCfg, speaker, dialogue, chapterId = state.chapterId) {
     const modal = $('terminal-modal'); const card = $('terminal-card');
     card.innerHTML = `
-      <h2>${won ? '🏆 MISSION CLEARED!' : '💥 MISSION FAILED'}</h2>
+      <h2>${res.endless ? '🏁 ENDLESS RUN ENDED!' : (won ? '🏆 MISSION CLEARED!' : '💥 MISSION FAILED')}</h2>
       <p><strong>${title}</strong></p>
       <div class="part-card ${won ? 'done' : ''}"><div class="part-title">${won ? 'Loot Earned: ' + sub : sub}</div></div>
       ${!won ? `<div class="part-card current" style="flex-direction:column;align-items:stretch">
@@ -1175,7 +1175,13 @@
   }
   bindHold($('btn-left'), 'left'); bindHold($('btn-right'), 'right');
   bindHold($('btn-brake'), 'down'); bindHold($('btn-drift'), 'drift'); bindHold($('btn-nitro'), 'nitro');
-  bindHold($('btn-cover'), 'cover'); bindHold($('btn-breath'), 'breath');
+  let coverToggled = false;
+  $('btn-cover').onclick = () => {
+    coverToggled = !coverToggled;
+    $('btn-cover').classList.toggle('active', coverToggled);
+    window.RREngine3D.setKey('cover', coverToggled);
+  };
+  bindHold($('btn-breath'), 'breath');
   // Free-roam touch controls
   bindHold($('fr-left'), 'left'); bindHold($('fr-right'), 'right');
   bindHold($('fr-gas'), 'up'); bindHold($('fr-rev'), 'down'); bindHold($('fr-nitro'), 'nitro');

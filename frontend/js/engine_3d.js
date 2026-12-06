@@ -1249,12 +1249,10 @@ window.RREngine3D = (() => {
     const d = (freeroam.cityData.districts || []).find(x => x.id === districtId);
     if (!d) return;
     freeroam.onFoot = false; freeroam.avatar.visible = false;
-    let sx = d.x, sz = d.z + 10;
-    const isBlocked = (x, z) => (freeroam.colliders || []).some(c => Math.abs(x - c.x) < c.hw + 2.5 && Math.abs(z - c.z) < c.hd + 2.5);
-    if (isBlocked(sx, sz)) {
-      sx = Math.round(d.x / 100) * 100;
-      sz = Math.round(d.z / 100) * 100;
-    }
+    const avenues = [-200, -100, 0, 100, 200];
+    const nearest = v => avenues.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a, 0);
+    const sx = Math.abs(d.x - nearest(d.x)) <= Math.abs(d.z - nearest(d.z)) ? nearest(d.x) : d.x;
+    const sz = Math.abs(d.x - nearest(d.x)) <= Math.abs(d.z - nearest(d.z)) ? d.z : nearest(d.z);
     freeroam.car.position.set(sx, 0, sz); freeroam.carSpeed = 0; freeroam.carYaw = 0;
     window.RRAudio.startEngine();
     if (onCallout) onCallout(`📍 ARRIVED AT ${d.name.toUpperCase()}`);
