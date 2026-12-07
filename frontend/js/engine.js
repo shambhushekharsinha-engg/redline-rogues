@@ -12,6 +12,7 @@
   };
 
   const DEFAULT_SAVE = {
+    schemaVersion: 1,
     cash: 3500,
     rep: 0,
     paintId: 'crimson',
@@ -94,6 +95,10 @@
     save: null,
     lastTime: 0,
     fpsSmooth: 60,
+    frameMsSmooth: 16.6,
+    showDiagnostics: false,
+    contextLost: false,
+    diagLastRender: 0,
     elapsed: 0,
     selectedBiomeTab: 0,
 
@@ -108,9 +113,39 @@
         if (status) status.textContent = msg;
       };
 
+      if (typeof window.THREE === 'undefined') {
+        setBoot(15, '❌ Failed to load Three.js (CDN unreachable or offline). Connect to the internet and reload.');
+        return;
+      }
+
       setBoot(25, 'Initializing ACES Filmic WebGL Renderer...');
       const canvas = document.getElementById('gameCanvas');
-      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      try {
+        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      } catch (err) {
+        setBoot(25, '❌ WebGL is unavailable on this browser/device: ' + (err && err.message ? err.message : 'Init failed'));
+        return;
+      }
+
+      // Phase 0 Fix (BUG-07): Graceful WebGL context loss / restoration handling
+      canvas.addEventListener('webglcontextlost', e => {
+        e.preventDefault();
+        this.contextLost = true;
+        if (global.Input) Input.resetAll();
+        const b = document.getElementById('webglLostBanner');
+        if (b) b.classList.remove('hidden');
+      }, false);
+      canvas.addEventListener('webglcontextrestored', () => {
+        this.contextLost = false;
+        const b = document.getElementById('webglLostBanner');
+        if (b) b.classList.add('hidden');
+        this.toast('✅ WebGL context restored');
+      }, false);
+
+      // Phase 0 Fix (BUG-11): Register service worker only on HTTP(S), never on file://
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
       this.renderer.setSize(window.innerWidth, window.innerHeight);
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       this.renderer.outputEncoding = THREE.sRGBEncoding;
@@ -173,6 +208,7 @@
         onScopeToggle: () => this.toggleScope(),
         onCrouchToggle: () => { if (!this.player.vehicle) { this.player.crouch = !this.player.crouch; this.toast(this.player.crouch ? '🥷 STEALTH CROUCH ON' : '🏃 STANDING'); } },
         onPointerLockToggle: () => this.togglePointerLock(),
+        onDiagnosticsToggle: () => this.toggleDiagnostics(),
         onEscape: () => this.closeModals(),
         onWeaponSelect: idx => this.selectWeapon(idx),
         onWeaponStep: dir => this.selectWeapon((this.player.weaponIdx + dir + 6) % 6),
@@ -199,6 +235,8 @@
       }
 
       this.buildModalContent();
+      this.selectWeapon(this.player.weaponIdx); // Phase 0 Fix (BUG-02): Sync HUD with active weapon
+      this.updateRankBadge();                   // Phase 0 Fix (BUG-09): Restore saved Rank Badge
       this.updateHUD();
       this.checkBackendHealth();
 
@@ -259,8 +297,7 @@
         this.selectWeapon(4);
         this.toast('🎯 Deployed to IGI Airfield — Climb a Watchtower or shoot out CCTV cameras!');
       } else {
-        this.selectWeapon(1);
-        this.toast('🏙️ Welcome to Redline Rogues v1! Walk into the Gun Shop on your right or press [E] to hijack your Apex GT-R.');
+        this.toast('🏙️ Welcome to Redline Rogues v14! Walk into the Gun Shop on your right or press [E] to hijack your Apex GT-R.');
       }
     },
 
@@ -764,9 +801,12 @@
         const verb = bestV.aiMode === 'traffic' || bestV.aiMode === 'police' ? 'HIJACK' : (bestV.spec.isChopper ? 'FLY' : 'DRIVE');
         return { kind: 'enter_veh', target: bestV, label: `${verb} ${bestV.spec.name}` };
       }
-      // Interior Building Pedestals
+      // Interior Building Pedestals (Phase 0 Fix BUG-08: Respect cooldown)
       for (const pk of this.world.pickups) {
         if (dist2D(p.x, p.z, pk.x, pk.z) < pk.radius + 1.5) {
+          if (pk.cooldown > 0) {
+            return { kind: 'pickup_wait', target: pk, label: `${pk.label} (${Math.ceil(pk.cooldown)}s COOLDOWN)` };
+          }
           return { kind: 'pickup', target: pk, label: `USE ${pk.label}` };
         }
       }
@@ -811,7 +851,7 @@
         document.getElementById('speedoDock').classList.remove('hidden');
         document.getElementById('vehName').textContent = v.spec.name;
         AudioFX.pickup();
-        this.toast(v.spec.isChopper ? `🚁 Flying ${v.spec.name} — [SPACE] Lift • [C] Descend • [F] Rockets` : `🏎️ Driving ${v.spec.name} — [SHIFT] Drift • [SPACE] Nitro • [Q] Slow-Mo`);
+        this.toast(v.spec.isChopper ? `🚁 Flying ${v.spec.name} — [SPACE/⚡] Lift • [C/💨] Descend • [F/🔥] Rockets` : `🏎️ Driving ${v.spec.name} — [SHIFT] Drift • [SPACE] Nitro • [Q] Slow-Mo`);
       } else if (act.kind === 'alarm') {
         act.target.active = false;
         act.target.mesh.material.color.setHex(0x22c55e);
@@ -820,8 +860,14 @@
         this.reward(450, 75);
         AudioFX.pickup();
         this.toast('🔓 Base Alarm Disabled Silently! +450 🪙');
+      } else if (act.kind === 'pickup_wait') {
+        this.toast(`⏳ ${act.target.label} ready in ${Math.ceil(act.target.cooldown)}s`);
       } else if (act.kind === 'pickup') {
         const pk = act.target;
+        if (pk.cooldown > 0) {
+          this.toast(`⏳ ${pk.label} on cooldown (${Math.ceil(pk.cooldown)}s)`);
+          return;
+        }
         AudioFX.pickup();
         if (pk.action === 'armory') {
           GameData.WEAPONS.forEach((w, idx) => { p.ammo[idx] = w.mag; });
@@ -838,8 +884,10 @@
           this.vehicles.forEach(v => { if (dist2D(v.x, v.z, p.x, p.z) < 40) v.hp = v.maxHp; });
           this.toast('🎨 Spray-n-Pay: Police Heat Wiped & Nearby Vehicles Repaired!');
         } else if (pk.action === 'heist' || pk.action === 'vault') {
+          pk.cooldown = 90;
           this.startBankHeist(pk);
         } else if (pk.action === 'bunker' || pk.action === 'intel') {
+          pk.cooldown = 60;
           this.world.alarms.forEach(al => { al.active = false; al.mesh.material.color.setHex(0x22c55e); });
           p.alarmActive = false;
           p.ammo[4] = 6; p.ammo[5] = 3;
@@ -884,11 +932,8 @@
       this.player.camYaw = startYaw + Math.PI;
       this.player.nitro = 100;
 
-      // Clear old race gates & rivals
-      this.raceGates.forEach(g => this.scene.remove(g));
-      this.raceGates = [];
-      this.raceRivals.forEach(r => { if (r.mesh.parent) this.scene.remove(r.mesh); });
-      this.raceRivals = [];
+      // Clear old race gates & rivals (Phase 0 Fix BUG-05: purge from vehicles array & dispose)
+      this.cleanupRaceEntities();
 
       // Create Glowing Checkpoint Gates
       track.points.forEach(([px, pz], idx) => {
@@ -999,12 +1044,25 @@
       }
     },
 
+    cleanupRaceEntities() {
+      this.raceGates.forEach(g => {
+        if (g.parent) this.scene.remove(g);
+        if (g.geometry) g.geometry.dispose();
+        if (g.material) g.material.dispose();
+      });
+      this.raceGates = [];
+      const rivalIds = new Set(this.raceRivals.map(r => r.id));
+      this.raceRivals.forEach(r => {
+        r.alive = false;
+        if (r.mesh && r.mesh.parent) this.scene.remove(r.mesh);
+      });
+      this.vehicles = this.vehicles.filter(v => !rivalIds.has(v.id));
+      this.raceRivals = [];
+    },
+
     endRace() {
       this.raceState = null;
-      this.raceGates.forEach(g => this.scene.remove(g));
-      this.raceGates = [];
-      this.raceRivals.forEach(r => { if (r.mesh.parent) this.scene.remove(r.mesh); });
-      this.raceRivals = [];
+      this.cleanupRaceEntities();
       document.getElementById('raceHud').classList.add('hidden');
       this.clearWaypoint();
       this.setMissionBanner('OPEN WORLD SANDBOX', 'Explore 5 Biomes, raid IGI Airfield, or launch another Chapter [📖 50 CH]');
@@ -1136,9 +1194,22 @@
     // =========================================================
     loop(now) {
       requestAnimationFrame(t => this.loop(t));
-      const rawDt = Math.min(0.05, (now - this.lastTime) / 1000);
+      if (this.contextLost) return;
+      const frameMs = Math.max(1, now - this.lastTime);
+      const rawDt = Math.min(0.05, frameMs / 1000);
       this.lastTime = now;
       this.elapsed += rawDt;
+
+      // Phase 0 Telemetry (BUG-12): Smooth FPS & Frame Time
+      this.frameMsSmooth = lerp(this.frameMsSmooth, frameMs, 0.1);
+      this.fpsSmooth = lerp(this.fpsSmooth, 1000 / Math.max(1, this.frameMsSmooth), 0.1);
+
+      // Tick building pickup cooldowns (BUG-08)
+      if (this.world && this.world.pickups) {
+        for (const pk of this.world.pickups) {
+          if (pk.cooldown > 0) pk.cooldown = Math.max(0, pk.cooldown - rawDt);
+        }
+      }
 
       // Speed-Breaker Bullet-Time scaling
       if (this.slowMo) {
@@ -1166,6 +1237,10 @@
       }
 
       this.renderer.render(this.scene, this.camera);
+      if (this.showDiagnostics && now - this.diagLastRender > 250) {
+        this.diagLastRender = now;
+        this.renderDiagnostics();
+      }
     },
 
     updatePlayer(dt, rawDt) {
@@ -1306,7 +1381,7 @@
 
       if (v.spec.isChopper) {
         // Responsive Apache Strike Chopper Flight Physics
-        const lift = (Input.isJumpOrNitro() ? 30 : 0) - (Input.keys['KeyC'] ? 24 : 0);
+        const lift = (Input.isJumpOrNitro() ? 30 : 0) - (Input.isChopperDescending() ? 24 : 0);
         v.vy = lerp(v.vy, lift, Math.min(1, dt * 5.5));
         v.y = clamp(v.y + v.vy * dt, 0, 220);
 
@@ -1750,6 +1825,8 @@
         if (g.fuse <= 0) {
           this.createExplosion(g.mesh.position.x, g.mesh.position.y, g.mesh.position.z, 14, 210);
           this.scene.remove(g.mesh);
+          if (g.mesh.geometry) g.mesh.geometry.dispose();
+          if (g.mesh.material) g.mesh.material.dispose();
           this.grenades.splice(i, 1);
         }
       }
@@ -1760,12 +1837,13 @@
         tr.life -= dt;
         if (tr.life <= 0) {
           this.scene.remove(tr.line);
-          tr.line.geometry.dispose();
+          if (tr.line.geometry) tr.line.geometry.dispose();
+          if (tr.line.material) tr.line.material.dispose();
           this.tracers.splice(i, 1);
         }
       }
 
-      // Particles (Explosions, Sparks, Tire Smoke)
+      // Particles (Explosions, Sparks, Tire Smoke) — Phase 0 Fix (BUG-06): Full GPU disposal
       for (let i = this.particles.length - 1; i >= 0; i--) {
         const pt = this.particles[i];
         pt.life -= dt;
@@ -1776,6 +1854,8 @@
         pt.mesh.material.opacity = clamp(pt.life / pt.maxLife, 0, 1);
         if (pt.life <= 0) {
           this.scene.remove(pt.mesh);
+          if (pt.mesh.geometry) pt.mesh.geometry.dispose();
+          if (pt.mesh.material) pt.mesh.material.dispose();
           this.particles.splice(i, 1);
         }
       }
@@ -2108,13 +2188,18 @@
       this.player.wantedTimer = 0;
     },
 
+    updateRankBadge() {
+      const ranks = ['ROOKIE', 'STREET RUNNER', 'OPERATIVE', 'BLACKLIST', 'SYNDICATE', 'REDLINE LEGEND'];
+      const rIdx = Math.min(ranks.length - 1, Math.floor((this.save.rep || 0) / 1200));
+      const el = document.getElementById('rankBadge');
+      if (el) el.textContent = ranks[rIdx];
+    },
+
     reward(cash, rep) {
       this.save.cash += cash;
       this.save.rep += rep;
       this.save.passXP += Math.round(rep * 0.5);
-      const ranks = ['ROOKIE', 'STREET RUNNER', 'OPERATIVE', 'BLACKLIST', 'SYNDICATE', 'REDLINE LEGEND'];
-      const rIdx = Math.min(ranks.length - 1, Math.floor(this.save.rep / 1200));
-      document.getElementById('rankBadge').textContent = ranks[rIdx];
+      this.updateRankBadge();
       this.persistSave();
     },
 
@@ -2197,6 +2282,34 @@
       document.getElementById('audioBtn').textContent = AudioFX.enabled ? '🔊 SFX' : '🔇 MUTE';
     },
 
+    toggleDiagnostics() {
+      this.showDiagnostics = !this.showDiagnostics;
+      const panel = document.getElementById('diagPanel');
+      const btn = document.getElementById('diagBtn');
+      if (panel) panel.classList.toggle('hidden', !this.showDiagnostics);
+      if (btn) btn.classList.toggle('on', this.showDiagnostics);
+      if (this.showDiagnostics) this.renderDiagnostics();
+    },
+
+    renderDiagnostics() {
+      const body = document.getElementById('diagBody');
+      if (!body || !this.renderer) return;
+      const info = this.renderer.info;
+      const mem = (performance && performance.memory)
+        ? `${(performance.memory.usedJSHeapSize / 1048576).toFixed(1)} MB`
+        : 'N/A';
+      const aliveNpcs = this.npcs.filter(n => n.alive).length;
+      const aliveVeh = this.vehicles.filter(v => v.alive).length;
+      const gfxNames = ['FAST', 'HIGH', 'ULTRA'];
+      body.innerHTML =
+        `FPS: <b>${this.fpsSmooth.toFixed(1)}</b> (${this.frameMsSmooth.toFixed(1)} ms)<br>` +
+        `Draw Calls: <b>${info.render.calls}</b> | Tris: <b>${(info.render.triangles / 1000).toFixed(1)}k</b><br>` +
+        `VRAM: <b>${info.memory.geometries}</b> geo / <b>${info.memory.textures}</b> tex<br>` +
+        `JS Heap: <b>${mem}</b> | DPR: <b>${this.renderer.getPixelRatio().toFixed(2)}</b><br>` +
+        `Entities: <b>${aliveVeh}</b> veh / <b>${aliveNpcs}</b> npc / <b>${this.particles.length}</b> fx<br>` +
+        `Quality: <b>${gfxNames[this.gfxQuality]}</b> | Pos: ${Math.round(this.player.x)}, ${Math.round(this.player.z)}`;
+    },
+
     cycleTimeOfDay() {
       this.timeIdx = (this.timeIdx + 1) % this.timePresets.length;
       this.setTimeOfDay(this.timePresets[this.timeIdx]);
@@ -2232,6 +2345,7 @@
       this.closeModals();
       if (wasHidden) {
         if (document.pointerLockElement) document.exitPointerLock();
+        if (global.Input) Input.resetAll(); // Phase 0 Fix (BUG-03): prevent stuck movement in modals
         target.classList.remove('hidden');
         if (id === 'mapModal') this.drawWorldMap();
         if (id === 'campaignModal') this.renderCampaignModal();
@@ -2404,18 +2518,55 @@
          <span>♾️ Best Siege Wave: <b>${this.save.endlessBest}</b></span></div>`;
     },
 
+    sanitizeSave(rawObj) {
+      const base = JSON.parse(JSON.stringify(DEFAULT_SAVE));
+      if (!rawObj || typeof rawObj !== 'object' || Array.isArray(rawObj)) return base;
+      const num = (v, fallback, min, max) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? clamp(Math.floor(n), min, max) : fallback;
+      };
+      base.schemaVersion = 1;
+      base.cash = num(rawObj.cash, base.cash, 0, 999999999);
+      base.rep = num(rawObj.rep, base.rep, 0, 999999999);
+      base.passXP = num(rawObj.passXP, base.passXP, 0, 999999999);
+      base.endlessBest = num(rawObj.endlessBest, base.endlessBest, 0, 9999);
+      if (typeof rawObj.paintId === 'string' && GameData.PAINTS.some(p => p.id === rawObj.paintId)) {
+        base.paintId = rawObj.paintId;
+      }
+      if (rawObj.upgrades && typeof rawObj.upgrades === 'object') {
+        Object.keys(base.upgrades).forEach(k => {
+          base.upgrades[k] = num(rawObj.upgrades[k], 1, 1, 25);
+        });
+      }
+      if (rawObj.completedParts && typeof rawObj.completedParts === 'object') {
+        Object.entries(rawObj.completedParts).forEach(([k, v]) => {
+          if (/^\d+_[1-3]$/.test(k)) base.completedParts[k] = num(v, 1, 1, 3);
+        });
+      }
+      if (rawObj.dailyProgress && typeof rawObj.dailyProgress === 'object') {
+        Object.entries(rawObj.dailyProgress).forEach(([k, v]) => {
+          base.dailyProgress[k] = num(v, 0, 0, 100);
+        });
+      }
+      if (rawObj.dailyClaimed && typeof rawObj.dailyClaimed === 'object') {
+        Object.entries(rawObj.dailyClaimed).forEach(([k, v]) => {
+          base.dailyClaimed[k] = !!v;
+        });
+      }
+      return base;
+    },
+
     loadSave() {
       try {
-        const raw = localStorage.getItem('redline_rogues_v1_save');
-        this.save = raw ? Object.assign({}, DEFAULT_SAVE, JSON.parse(raw)) : JSON.parse(JSON.stringify(DEFAULT_SAVE));
-        this.save.upgrades = Object.assign({}, DEFAULT_SAVE.upgrades, this.save.upgrades || {});
+        const raw = localStorage.getItem('redline_rogues_v14_save');
+        this.save = raw ? this.sanitizeSave(JSON.parse(raw)) : this.sanitizeSave(null);
       } catch (e) {
-        this.save = JSON.parse(JSON.stringify(DEFAULT_SAVE));
+        this.save = this.sanitizeSave(null);
       }
     },
 
     persistSave() {
-      try { localStorage.setItem('redline_rogues_v1_save', JSON.stringify(this.save)); } catch (e) {}
+      try { localStorage.setItem('redline_rogues_v14_save', JSON.stringify(this.save)); } catch (e) {}
     },
 
     exportSave() {
@@ -2431,12 +2582,14 @@
       if (!box || !box.value.trim()) return;
       try {
         const parsed = JSON.parse(decodeURIComponent(escape(atob(box.value.trim()))));
-        this.save = Object.assign({}, DEFAULT_SAVE, parsed);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid object');
+        this.save = this.sanitizeSave(parsed);
         this.persistSave();
+        this.updateRankBadge();
         this.updateHUD();
-        this.toast('✅ Save Code Loaded Successfully!');
+        this.toast('✅ Save Code Validated & Loaded!');
       } catch (e) {
-        this.toast('❌ Invalid Save Code');
+        this.toast('❌ Invalid or Corrupted Save Code');
       }
     }
   };

@@ -334,8 +334,11 @@ class TestRedlineRoguesV2(unittest.TestCase):
     def test_v5_frontend_js_brace_and_syntax_sanity(self):
         js_dir = ROOT / "frontend" / "js"
         pairs = {")": "(", "]": "[", "}": "{"}
-        for fn in ["audio.js", "adapter.js", "graphics_lib.js", "engine_3d.js", "app.js"]:
-            src = (js_dir / fn).read_text(encoding="utf-8")
+        js_files = sorted(js_dir.glob("*.js"))
+        self.assertGreaterEqual(len(js_files), 5, "Expected modular frontend JS files")
+        for fp in js_files:
+            fn = fp.name
+            src = fp.read_text(encoding="utf-8")
             self.assertGreater(len(src), 1500)
             stack, modes = [], ["code"]
             i, n = 0, len(src)
@@ -480,10 +483,18 @@ class TestRedlineRoguesV2(unittest.TestCase):
         for token in ("WebAppInfo", "MenuButtonWebApp", "dual_launch_rows", "cmd_browser", "cmd_chapters", "cmd_endless"):
             self.assertIn(token, bot_src)
         sw_src = (ROOT / "frontend" / "sw.js").read_text(encoding="utf-8")
-        self.assertIn("redline-rogues-v9-shell", sw_src)
-        app_src = (ROOT / "frontend" / "js" / "app.js").read_text(encoding="utf-8")
-        self.assertNotIn("stageId < 5 ?", app_src)
-        self.assertIn("getStage(state.stageId, state.chapterId)", app_src)
+        self.assertRegex(sw_src, r"redline-rogues-v(9|14|15)-shell")
+        app_path = ROOT / "frontend" / "js" / "app.js"
+        eng_path = ROOT / "frontend" / "js" / "engine.js"
+        if app_path.exists():
+            app_src = app_path.read_text(encoding="utf-8")
+            self.assertNotIn("stageId < 5 ?", app_src)
+            self.assertIn("getStage(state.stageId, state.chapterId)", app_src)
+        else:
+            self.assertTrue(eng_path.exists(), "Expected frontend/js/engine.js for v14/v15 frontend")
+            eng_src = eng_path.read_text(encoding="utf-8")
+            self.assertIn("launchChapterPart", eng_src)
+            self.assertIn("sanitizeSave", eng_src)
 
     def test_v8_syndicate_op_cooldown_garage_lv25_and_playstore_kit(self):
         b = self.db.create_user("OpTester", "telegram", "800001")

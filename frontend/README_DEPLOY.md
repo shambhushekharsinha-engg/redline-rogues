@@ -1,4 +1,4 @@
-# Redline Rogues v1 — Photorealistic 6km Open-World Edition
+# Redline Rogues v14 — Photorealistic 6km Open-World Edition
 
 Complete, modular, zero-build 3D WebGL engine combining **GTA Open-World Freedom**, **NFS Most Wanted Long-Track Day/Sunset/Night/Storm Racing**, and **Project IGI Tactical Combat** with a **2-Year Progression Loop (50 Chapters × 3 Multi-Phase Parts × 3 Mastery Tiers)**.
 
@@ -10,12 +10,12 @@ Complete, modular, zero-build 3D WebGL engine combining **GTA Open-World Freedom
 Copy all files inside this folder into your repository's `frontend/` directory:
 ```bash
 # On Windows (PowerShell), after extracting:
-Copy-Item -Path ".\redline-rogues-v1-photoreal-openworld\*" -Destination "C:\RedLine-Rogues\redline-rogues\frontend\" -Recurse -Force
+Copy-Item -Path ".\redline-rogues-v14-photoreal-openworld\*" -Destination "C:\RedLine-Rogues\redline-rogues\frontend\" -Recurse -Force
 
 # Push to GitHub:
 cd C:\RedLine-Rogues\redline-rogues
 git add frontend/
-git commit -m "Upgrade frontend to Redline Rogues v1 Photoreal 6km Open-World Engine"
+git commit -m "Upgrade frontend to Redline Rogues v14 Photoreal 6km Open-World Engine"
 git push origin main
 ```
 

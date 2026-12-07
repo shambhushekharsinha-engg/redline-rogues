@@ -41,8 +41,15 @@
         if (code === 'KeyV') callbacks.onScopeToggle();
         if (code === 'KeyC') callbacks.onCrouchToggle();
         if (code === 'KeyL') callbacks.onPointerLockToggle();
+        if (code === 'F3') { e.preventDefault(); if (callbacks.onDiagnosticsToggle) callbacks.onDiagnosticsToggle(); }
         if (code === 'Escape') callbacks.onEscape();
         if (code >= 'Digit1' && code <= 'Digit6') callbacks.onWeaponSelect(parseInt(code.slice(5), 10) - 1);
+      });
+
+      // Phase 0 Fix (BUG-03): Prevent stuck keys/touch/mouse when tab loses focus or Telegram minimizes
+      window.addEventListener('blur', () => this.resetAll());
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) this.resetAll();
       });
 
       window.addEventListener('keyup', e => {
@@ -186,10 +193,11 @@
       const bindHold = (id, prop, onTap) => {
         const el = document.getElementById(id);
         if (!el) return;
-        el.addEventListener('touchstart', e => { e.preventDefault(); AudioFX.init(); if (prop) this[prop] = true; if (onTap) onTap(); }, { passive: false });
+        let lastTouchTs = 0;
+        el.addEventListener('touchstart', e => { e.preventDefault(); lastTouchTs = performance.now(); AudioFX.init(); if (prop) this[prop] = true; if (onTap) onTap(); }, { passive: false });
         el.addEventListener('touchend', e => { e.preventDefault(); if (prop) this[prop] = false; }, { passive: false });
         el.addEventListener('touchcancel', () => { if (prop) this[prop] = false; });
-        el.addEventListener('click', () => { AudioFX.init(); if (onTap) onTap(); });
+        el.addEventListener('click', () => { if (performance.now() - lastTouchTs < 450) return; AudioFX.init(); if (onTap) onTap(); });
       };
       bindHold('btnTouchFire', 'touchFire', () => callbacks.onFireTap());
       bindHold('btnTouchScope', null, () => callbacks.onScopeToggle());
@@ -228,6 +236,26 @@
 
     isFiring() {
       return !!(this.mouseDown || this.touchFire || this.keys['Enter']);
+    },
+
+    isChopperDescending() {
+      return !!(this.keys['KeyC'] || this.touchDrift);
+    },
+
+    resetAll() {
+      this.keys = {};
+      this.joyX = 0;
+      this.joyY = 0;
+      this.lookDX = 0;
+      this.lookDY = 0;
+      this.mouseDown = false;
+      this.rightDown = false;
+      this.draggingLook = false;
+      this.touchFire = false;
+      this.touchJump = false;
+      this.touchDrift = false;
+      const knob = document.getElementById('joyKnob');
+      if (knob) knob.style.transform = 'translate(-50%, -50%)';
     }
   };
 

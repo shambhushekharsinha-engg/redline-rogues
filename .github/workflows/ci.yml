@@ -2,9 +2,9 @@ name: Redline Rogues CI
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, "feature/v15-*" ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, master, "feature/v15-*" ]
 
 jobs:
   verify:
@@ -23,7 +23,15 @@ jobs:
         run: |
           pip install -r backend/requirements-dev.txt -r bot/requirements.txt
 
-      - name: Run full automated test & security suite
+      - name: Run Phase 0 frontend static & regression checks
+        run: |
+          if [ -f phase0/scripts/phase0_static_check.py ]; then
+            python phase0/scripts/phase0_static_check.py frontend
+          else
+            echo "Phase 0 static checker not yet merged on this branch; skipping."
+          fi
+
+      - name: Run full automated test & security suite (34 tests)
         run: |
           python -m unittest discover -s tests -v
 

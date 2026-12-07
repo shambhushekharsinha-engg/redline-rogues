@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#070b14" />
-  <title>REDLINE ROGUES v1 — Photoreal 6km Open World • NFS Racing • IGI Tactical</title>
+  <title>REDLINE ROGUES v14 — Photoreal 6km Open World • NFS Racing • IGI Tactical</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="css/style.css" />
 </head>
@@ -48,7 +48,7 @@
   <!-- Boot / Loading Screen -->
   <div id="bootScreen">
     <div class="boot-card">
-      <div class="boot-badge">V1 PHOTOREAL WORLD ENGINE • 6KM × 6KM</div>
+      <div class="boot-badge">V15 PHASE 0 STABILIZED BASELINE (BUILT ON V14)</div>
       <h1>REDLINE <span>ROGUES</span></h1>
       <p class="boot-sub">GTA Open-World Freedom • NFS Most Wanted Long Circuits • Project IGI Tactical Combat</p>
       <div class="boot-progress"><div id="bootBar"></div></div>
@@ -117,6 +117,7 @@
         <button class="pill" id="nvgBtn" onclick="Game.toggleNVG()">🟢 NVG</button>
         <button class="pill" id="lockMouseBtn" onclick="Game.togglePointerLock()">🔓 LOCK AIM [L]</button>
         <button class="pill" id="audioBtn" onclick="Game.toggleAudio()">🔊 SFX</button>
+        <button class="pill" id="diagBtn" onclick="Game.toggleDiagnostics()">📊 DIAG</button>
       </div>
       <div id="killfeed"></div>
     </div>
@@ -131,19 +132,34 @@
   <!-- Toast / Stunt / Alert Notification -->
   <div id="toastArea"></div>
 
+  <!-- Phase 0 Diagnostics Overlay (Toggle via [F3] or 📊 DIAG) -->
+  <div id="diagPanel" class="diag-panel hidden">
+    <div class="diag-head">📊 PHASE 0 DIAGNOSTICS <span id="diagModeTag">v15-phase0</span></div>
+    <div id="diagBody">Collecting metrics...</div>
+  </div>
+
+  <!-- WebGL Context Loss Recovery Banner -->
+  <div id="webglLostBanner" class="webgl-lost hidden">
+    <div class="boot-card">
+      <h2>⚠️ GRAPHICS CONTEXT PAUSED</h2>
+      <p id="webglLostMsg">WebGL rendering context was interrupted by the browser or OS.</p>
+      <button class="btn-primary" onclick="location.reload()">🔄 RELOAD GAME</button>
+    </div>
+  </div>
+
   <!-- BOTTOM HUD (Weapon Wheel / Speedometer) -->
   <div id="bottomHud" class="hidden">
     <!-- On-Foot Weapon Dock -->
     <div id="weaponDock" class="weapon-dock">
-      <div class="w-slot active" data-w="0" onclick="Game.selectWeapon(0)"><span>1</span>🔪<small>KNIFE</small></div>
+      <div class="w-slot" data-w="0" onclick="Game.selectWeapon(0)"><span>1</span>🔪<small>KNIFE</small></div>
       <div class="w-slot" data-w="1" onclick="Game.selectWeapon(1)"><span>2</span>🔫<small>USP-S</small></div>
       <div class="w-slot" data-w="2" onclick="Game.selectWeapon(2)"><span>3</span>💥<small>SPAS12</small></div>
-      <div class="w-slot" data-w="3" onclick="Game.selectWeapon(3)"><span>4</span>⚡<small>VORTEX</small></div>
+      <div class="w-slot active" data-w="3" onclick="Game.selectWeapon(3)"><span>4</span>⚡<small>VORTEX</small></div>
       <div class="w-slot" data-w="4" onclick="Game.selectWeapon(4)"><span>5</span>🎯<small>SNIPER</small></div>
       <div class="w-slot" data-w="5" onclick="Game.selectWeapon(5)"><span>6</span>🚀<small>RPG-7</small></div>
       <div class="ammo-readout">
-        <b id="weaponName">SILENCED USP</b>
-        <span id="ammoCount">15 / ∞</span>
+        <b id="weaponName">VORTEX-47 CARBINE</b>
+        <span id="ammoCount">36 / ∞</span>
         <span class="nade-count" onclick="Game.throwGrenade()">💣 <b id="nadeVal">4</b> [G]</span>
       </div>
     </div>
@@ -272,9 +288,13 @@
     </div>
   </div>
 
-  <!-- Three.js r147 UMD (Works offline file:// AND HTTPS without ESM CORS issues) -->
-  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"
-          onerror="var s=document.createElement('script');s.src='https://unpkg.com/three@0.147.0/build/three.min.js';document.head.appendChild(s);"></script>
+  <!-- Three.js r147 UMD with Phase 0 deterministic CDN fallback guard -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script>
+    if (typeof window.THREE === 'undefined') {
+      document.write('<scr' + 'ipt src="https://unpkg.com/three@0.147.0/build/three.min.js"><\/scr' + 'ipt>');
+    }
+  </script>
 
   <!-- Modular Game Engine -->
   <script src="js/audio.js"></script>
