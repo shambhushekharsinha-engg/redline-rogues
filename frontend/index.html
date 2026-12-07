@@ -48,7 +48,7 @@
   <!-- Boot / Loading Screen -->
   <div id="bootScreen">
     <div class="boot-card">
-      <div class="boot-badge">V15 PHASE 0 STABILIZED BASELINE (BUILT ON V14)</div>
+      <div class="boot-badge">V15.1 PHASE 1 — GLB ASSET PIPELINE & STARTER PACK</div>
       <h1>REDLINE <span>ROGUES</span></h1>
       <p class="boot-sub">GTA Open-World Freedom • NFS Most Wanted Long Circuits • Project IGI Tactical Combat</p>
       <div class="boot-progress"><div id="bootBar"></div></div>
@@ -137,7 +137,7 @@
 
   <!-- Phase 0 Diagnostics Overlay (Toggle via [F3] or 📊 DIAG) -->
   <div id="diagPanel" class="diag-panel hidden">
-    <div class="diag-head">📊 PHASE 0 DIAGNOSTICS <span id="diagModeTag">v15-p0.3</span></div>
+    <div class="diag-head">📊 PHASE 0 DIAGNOSTICS <span id="diagModeTag">v15.1-p1</span></div>
     <div id="diagBody">Collecting metrics...</div>
   </div>
 
@@ -291,17 +291,24 @@
     </div>
   </div>
 
-  <!-- Three.js r147 UMD with Phase 0 deterministic CDN fallback guard -->
+  <!-- Three.js r147 UMD + GLTFLoader with deterministic CDN fallback guards -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
   <script>
     if (typeof window.THREE === 'undefined') {
       document.write('<scr' + 'ipt src="https://unpkg.com/three@0.147.0/build/three.min.js"><\/scr' + 'ipt>');
     }
   </script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script>
+    if (typeof window.THREE !== 'undefined' && typeof window.THREE.GLTFLoader === 'undefined') {
+      document.write('<scr' + 'ipt src="https://unpkg.com/three@0.147.0/examples/js/loaders/GLTFLoader.js"><\/scr' + 'ipt>');
+    }
+  </script>
 
   <!-- Modular Game Engine -->
   <script src="js/audio.js"></script>
   <script src="js/textures.js"></script>
+  <script src="js/asset_loader.js"></script>
   <script src="js/data.js"></script>
   <script src="js/world.js"></script>
   <script src="js/entities.js"></script>

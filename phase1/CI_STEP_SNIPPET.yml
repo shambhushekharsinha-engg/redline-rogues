@@ -1,0 +1,6 @@
+# Add this step right after the Phase 0 static check in .github/workflows/ci.yml:
+      - name: Run Phase 1 GLB asset & manifest checks
+        run: |
+          if [ -f phase1/scripts/phase1_asset_check.py ]; then
+            python phase1/scripts/phase1_asset_check.py frontend
+          fi

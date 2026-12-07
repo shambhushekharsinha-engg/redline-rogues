@@ -1,10 +1,12 @@
-const CACHE_NAME = 'redline-rogues-v14-shell';
+const CACHE_NAME = 'redline-rogues-v15-shell';
 const ASSETS = [
   './',
   './index.html',
   './css/style.css',
+  './assets/manifest.json',
   './js/audio.js',
   './js/textures.js',
+  './js/asset_loader.js',
   './js/data.js',
   './js/world.js',
   './js/entities.js',

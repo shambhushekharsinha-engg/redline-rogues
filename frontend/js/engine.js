@@ -105,7 +105,7 @@
     elapsed: 0,
     selectedBiomeTab: 0,
 
-    init() {
+    async init() {
       this.loadSave();
       this.setupTelegram();
 
@@ -170,10 +170,17 @@
       this.resize();
       window.addEventListener('resize', () => this.resize());
 
-      setBoot(52, 'Synthesizing PBR asphalt, glass skyscrapers & 5-biome terrain...');
+      setBoot(38, 'Synthesizing PBR asphalt, glass skyscrapers & 5-biome terrain...');
       this.tex = TextureLab.init(this.renderer);
 
-      setBoot(76, 'Constructing 6,000m x 6,000m World, 8 Enterable Buildings & IGI Airfield...');
+      // Phase 1: Preload cached glTF/GLB Starter Asset Pack with progress & safe fallback
+      if (global.AssetManager) {
+        await AssetManager.preloadAll((pct, msg) => {
+          setBoot(40 + Math.round(pct * 0.34), msg);
+        });
+      }
+
+      setBoot(78, 'Constructing 6,000m x 6,000m World, 8 Enterable Buildings & IGI Airfield...');
       this.world = WorldBuilder.build(this.scene, this.renderer, this.tex);
 
       // Player Character + FP Tactical Viewmodel + Floating 3D GPS Arrow
@@ -1407,7 +1414,7 @@
         v.mesh.rotation.y = v.yaw;
         v.mesh.rotation.x = clamp(v.speed * 0.0045, -0.25, 0.28);
         v.mesh.rotation.z = clamp(-move.x * 0.28, -0.35, 0.35);
-        v.refs.rotors.forEach(r => { r.rotation.y += dt * 24; });
+        v.refs.rotors.forEach(r => { if (r.name === 'rotor_tail') r.rotation.x += dt * 34; else r.rotation.y += dt * 24; });
         p.x = v.x; p.y = v.y; p.z = v.z;
         if (!Input.draggingLook) {
           p.camYaw += angleDiff(p.camYaw, v.yaw + Math.PI) * Math.min(1, dt * 3.8);
@@ -2320,11 +2327,16 @@
       const aliveNpcs = this.npcs.filter(n => n.alive).length;
       const aliveVeh = this.vehicles.filter(v => v.alive).length;
       const gfxNames = ['FAST', 'HIGH', 'ULTRA'];
+      const aStats = (global.AssetManager && AssetManager.getStats) ? AssetManager.getStats() : null;
+      const aLine = aStats
+        ? `Assets: <b>${aStats.loaded}/${aStats.total}</b> GLB (${aStats.fallbacks} fb, ${aStats.mode})<br>`
+        : '';
       body.innerHTML =
         `FPS: <b>${this.fpsSmooth.toFixed(1)}</b> (${this.frameMsSmooth.toFixed(1)} ms)<br>` +
         `Draw Calls: <b>${info.render.calls}</b> | Tris: <b>${(info.render.triangles / 1000).toFixed(1)}k</b><br>` +
         `VRAM: <b>${info.memory.geometries}</b> geo / <b>${info.memory.textures}</b> tex<br>` +
         `JS Heap: <b>${mem}</b> | DPR: <b>${this.renderer.getPixelRatio().toFixed(2)}</b><br>` +
+        aLine +
         `Entities: <b>${aliveVeh}</b> veh / <b>${aliveNpcs}</b> npc / <b>${this.particles.length}</b> fx<br>` +
         `Quality: <b>${gfxNames[this.gfxQuality]}</b> | Pos: ${Math.round(this.player.x)}, ${Math.round(this.player.z)}`;
     },

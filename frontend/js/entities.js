@@ -3,6 +3,98 @@
 
   const EntityFactory = {
     createVehicleMesh(spec, tex, paintHex) {
+      // Phase 1: Prefer cached GLB model when available (with automatic procedural fallback)
+      const glbMap = {
+        hypercar: 'apex_gtr',
+        interceptor: 'vortex_muscle',
+        police: 'metro_police',
+        chopper: 'apache_chopper'
+      };
+      const glbId = glbMap[spec.type];
+      if (glbId && global.AssetManager && AssetManager.has(glbId)) {
+        const inst = AssetManager.instantiate(glbId, {
+          paintHex: (spec.isPolice || spec.isChopper) ? undefined : (paintHex !== undefined ? paintHex : spec.color)
+        });
+        if (inst) {
+          const group = new THREE.Group();
+          group.add(inst.group);
+
+          // Grounded Contact Shadow
+          const shadowPlane = new THREE.Mesh(
+            new THREE.PlaneGeometry(spec.isChopper ? 9.5 : 3.2, spec.isChopper ? 11.5 : 6.0),
+            new THREE.MeshBasicMaterial({ map: tex.contactShadow, transparent: true, depthWrite: false })
+          );
+          shadowPlane.rotation.x = -Math.PI / 2;
+          shadowPlane.position.y = 0.05;
+          group.add(shadowPlane);
+
+          const refs = {
+            bodyMat: inst.paintMat,
+            tailMat: null,
+            wheels: [],
+            flames: [],
+            headBeams: [],
+            rotors: [],
+            sirenL: null,
+            sirenR: null,
+            assetSource: 'glb:' + glbId
+          };
+
+          const wheelNames = ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'];
+          wheelNames.forEach(wn => {
+            const node = inst.group.getObjectByName(wn);
+            if (node) refs.wheels.push(node);
+          });
+
+          const rm = inst.group.getObjectByName('rotor_main');
+          const rt = inst.group.getObjectByName('rotor_tail');
+          if (rm) refs.rotors.push(rm);
+          if (rt) refs.rotors.push(rt);
+
+          refs.sirenL = inst.group.getObjectByName('siren_l') || null;
+          refs.sirenR = inst.group.getObjectByName('siren_r') || null;
+
+          const tlNode = inst.group.getObjectByName('taillight');
+          if (tlNode) {
+            tlNode.traverse(o => { if (o.isMesh && o.material && !refs.tailMat) refs.tailMat = o.material; });
+          }
+
+          // Attach volumetric night headlight cones to GLB headlight nodes
+          ['headlight_l', 'headlight_r'].forEach(hn => {
+            const hNode = inst.group.getObjectByName(hn);
+            if (hNode) {
+              const beam = new THREE.Mesh(
+                new THREE.ConeGeometry(2.6, 18, 10, 1, true),
+                new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide })
+              );
+              beam.rotation.x = -Math.PI / 2;
+              beam.position.set(0, -0.05, 9.0);
+              beam.visible = false;
+              hNode.add(beam);
+              refs.headBeams.push(beam);
+            }
+          });
+
+          // Attach plasma nitro flames to GLB exhaust nodes
+          ['exhaust_l', 'exhaust_r'].forEach(en => {
+            const eNode = inst.group.getObjectByName(en);
+            if (eNode) {
+              const flame = new THREE.Mesh(
+                new THREE.ConeGeometry(0.16, 1.5, 8),
+                new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.88 })
+              );
+              flame.rotation.x = -Math.PI / 2;
+              flame.position.set(0, 0, -0.82);
+              flame.visible = false;
+              eNode.add(flame);
+              refs.flames.push(flame);
+            }
+          });
+
+          return { group, refs };
+        }
+      }
+
       const group = new THREE.Group();
       const bodyColor = paintHex !== undefined ? paintHex : spec.color;
 
@@ -212,6 +304,48 @@
     },
 
     createHumanMesh(role, tex) {
+      // Phase 1: Prefer cached GLB character template for player, guard & SWAT
+      const charMap = {
+        player: 'rogue_player',
+        guard: 'igi_guard',
+        swat: 'swat_operator'
+      };
+      const charId = charMap[role];
+      if (charId && global.AssetManager && AssetManager.has(charId)) {
+        const inst = AssetManager.instantiate(charId);
+        if (inst) {
+          const group = new THREE.Group();
+          const shadow = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.4, 1.4),
+            new THREE.MeshBasicMaterial({ map: tex.contactShadow, transparent: true, depthWrite: false })
+          );
+          shadow.rotation.x = -Math.PI / 2;
+          shadow.position.y = 0.04;
+          group.add(shadow);
+          group.add(inst.group);
+
+          const rig  = inst.group.getObjectByName('rig')   || inst.group;
+          const legL = inst.group.getObjectByName('leg_l') || new THREE.Object3D();
+          const legR = inst.group.getObjectByName('leg_r') || new THREE.Object3D();
+          const armL = inst.group.getObjectByName('arm_l') || new THREE.Object3D();
+          const armR = inst.group.getObjectByName('arm_r') || new THREE.Object3D();
+          const head = inst.group.getObjectByName('head')  || new THREE.Object3D();
+          head.traverse(o => { if (o.isMesh) o.userData.isHead = true; });
+
+          let visionCone = null;
+          if (role === 'guard' || role === 'swat' || role === 'boss') {
+            visionCone = new THREE.Mesh(
+              new THREE.CircleGeometry(22, 18, -0.45 + Math.PI / 2, 0.9),
+              new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide })
+            );
+            visionCone.rotation.x = -Math.PI / 2;
+            visionCone.position.y = 0.09;
+            group.add(visionCone);
+          }
+          return { group, rig, legL, legR, armL, armR, head, visionCone, assetSource: 'glb:' + charId };
+        }
+      }
+
       const group = new THREE.Group();
       const colors = {
         player: { shirt: 0x0f172a, accent: 0xf97316, pants: 0x1e293b, skin: 0xe5b894 },
@@ -288,6 +422,30 @@
     },
 
     createFPWeaponGroup() {
+      if (global.AssetManager && AssetManager.has('vortex47_fp')) {
+        const inst = AssetManager.instantiate('vortex47_fp', { disableShadows: true });
+        if (inst) {
+          const g = new THREE.Group();
+          g.add(inst.group);
+          const flash = new THREE.Mesh(
+            new THREE.SphereGeometry(0.14, 8, 8),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9 })
+          );
+          const muzzle = inst.group.getObjectByName('muzzle_point');
+          if (muzzle) {
+            flash.position.copy(muzzle.position);
+          } else {
+            flash.position.set(0, 0.02, -0.80);
+          }
+          flash.visible = false;
+          g.add(flash);
+          g.position.set(0.28, -0.24, -0.52);
+          g.userData.flash = flash;
+          g.userData.assetSource = 'glb:vortex47_fp';
+          return g;
+        }
+      }
+
       const g = new THREE.Group();
       const bodyMat = new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.78, roughness: 0.28 });
       const railMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.4 });

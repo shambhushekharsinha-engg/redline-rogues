@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "convention": {
+    "units": "meters",
+    "upAxis": "+Y",
+    "forwardAxis": "+Z",
+    "pivot": "ground_center_y0",
+    "maxMobileTexPx": 1024
+  },
+  "assets": {
+    "rogue_player": {
+      "category": "characters",
+      "url": "assets/models/characters/rogue_player.glb",
+      "scale": 1.0,
+      "tris": 804,
+      "bytes": 70096,
+      "nodes": [
+        "rogue_player_root",
+        "rig",
+        "leg_l",
+        "leg_r",
+        "torso",
+        "head",
+        "arm_l",
+        "arm_r"
+      ],
+      "license": "CC0-1.0 / Original Redline Rogues"
+    },
+    "igi_guard": {
+      "category": "characters",
+      "url": "assets/models/characters/igi_guard.glb",
+      "scale": 1.0,
+      "tris": 804,
+      "bytes": 70092,
+      "nodes": [
+        "igi_guard_root",
+        "rig",
+        "leg_l",
+        "leg_r",
+        "torso",
+        "head",
+        "arm_l",
+        "arm_r"
+      ],
+      "license": "CC0-1.0 / Original Redline Rogues"
+    },
+    "swat_operator": {
+      "category": "characters",
+      "url": "assets/models/characters/swat_operator.glb",
+      "scale": 1.0,
+      "tris": 804,
+      "bytes": 70096,
+      "nodes": [
+        "swat_operator_root",
+        "rig",
+        "leg_l",
+        "leg_r",
+        "torso",
+        "head",
+        "arm_l",
+        "arm_r"
+      ],
+      "license": "CC0-1.0 / Original Redline Rogues"
+    },
+    "apex_gtr": {
+      "category": "vehicles",
+      "url": "assets/models/vehicles/apex_gtr.glb",
+      "scale": 1.0,
+      "tris": 864,
+      "bytes": 72200,
+      "nodes": [
+        "apex_gtr_root",
+        "body_paint",
+        "chassis_trim",
+        "exhaust_l",
+        "exhaust_r",
+        "headlight_l",
+        "headlight_r",
+        "taillight",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "license": "CC0-1.0 / Original Redline Rogues"
+    },
+    "vortex_muscle": {
+      "category": "vehicles",
+      "url": "assets/models/vehicles/vortex_muscle.glb",
+      "scale": 1.0,
+      "tris": 876,
+      "bytes": 72872,
+      "nodes": [
+        "vortex_muscle_root",
+        "body_paint",
+        "chassis_trim",
+        "exhaust_l",
+        "exhaust_r",
+        "headlight_l",
+        "headlight_r",
+        "taillight",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "license": "CC0-1.0 / Original Redline Rogues"
+    },
+    "metro_police": {
+      "category": "vehicles",
+      "url": "assets/models/vehicles/metro_police.glb",
+      "scale": 1.0,
+      "tris": 840,
+      "bytes": 72480,
+      "nodes": [
+        "metro_police_root",
+        "body_paint",
+        "chassis_trim",
+        "exhaust_l",
+        "exhaust_r",
+        "headlight_l",
+        "headlight_r",
+        "taillight",
+        "siren_l",
+        "siren_r",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "license": "CC0-1.0 / Original Redline Rogues"
+    },
+    "apache_chopper": {
+      "category": "vehicles",
+      "url": "assets/models/vehicles/apache_chopper.glb",
+      "scale": 1.0,
+      "tris": 480,
+      "bytes": 37592,
+      "nodes": [
+        "apache_root",
+        "body_paint",
+        "rotor_main",
+        "rotor_tail"
+      ],
+      "license": "CC0-1.0 / Original Redline Rogues"
+    },
+    "vortex47_fp": {
+      "category": "weapons",
+      "url": "assets/models/weapons/vortex47_fp.glb",
+      "scale": 1.0,
+      "tris": 228,
+      "bytes": 19488,
+      "nodes": [
+        "weapon_root",
+        "optic_dot",
+        "muzzle_point"
+      ],
+      "license": "CC0-1.0 / Original Redline Rogues"
+    },
+    "fuel_barrel": {
+      "category": "props",
+      "url": "assets/models/props/fuel_barrel.glb",
+      "scale": 1.0,
+      "tris": 416,
+      "bytes": 34748,
+      "nodes": [
+        "barrel_root"
+      ],
+      "license": "CC0-1.0 / Original Redline Rogues"
+    },
+    "street_lamp": {
+      "category": "props",
+      "url": "assets/models/props/street_lamp.glb",
+      "scale": 1.0,
+      "tris": 100,
+      "bytes": 8608,
+      "nodes": [
+        "lamp_root"
+      ],
+      "license": "CC0-1.0 / Original Redline Rogues"
+    }
+  }
+}

@@ -199,6 +199,7 @@
           const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 });
           const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfde68a, emissiveIntensity: 0.35 });
           world.streetLights.push(bulbMat);
+          const useLampGLB = !!(global.AssetManager && AssetManager.has('street_lamp'));
           for (let s = 1; s <= steps; s++) {
             const t = s / (steps + 1);
             const px = x1 + dx * t;
@@ -206,6 +207,15 @@
             const side = (s % 2 === 0 ? 1 : -1) * (width * 0.5 + 2.2);
             const lx = px + Math.cos(angle) * side;
             const lz = pz - Math.sin(angle) * side;
+            if (useLampGLB) {
+              const inst = AssetManager.instantiate('street_lamp', { disableShadows: true });
+              if (inst) {
+                inst.group.position.set(lx, 0, lz);
+                inst.group.rotation.y = angle + (side > 0 ? Math.PI : 0);
+                scene.add(inst.group);
+                continue;
+              }
+            }
             const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 9.5, 6), poleMat);
             pole.position.set(lx, 4.75, lz);
             scene.add(pole);
@@ -582,13 +592,21 @@
       ];
       const barrelMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.45 });
       const bandMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
+      const useBarrelGLB = !!(global.AssetManager && AssetManager.has('fuel_barrel'));
       barrelCoords.forEach(([bx, bz], idx) => {
-        const bg = new THREE.Group();
-        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.55, 10), barrelMat);
-        cyl.position.y = 0.78; cyl.castShadow = true;
-        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.64, 0.25, 10), bandMat);
-        band.position.y = 0.8;
-        bg.add(cyl, band);
+        let bg = null;
+        if (useBarrelGLB) {
+          const inst = AssetManager.instantiate('fuel_barrel');
+          if (inst) bg = inst.group;
+        }
+        if (!bg) {
+          bg = new THREE.Group();
+          const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.55, 10), barrelMat);
+          cyl.position.y = 0.78; cyl.castShadow = true;
+          const band = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.64, 0.25, 10), bandMat);
+          band.position.y = 0.8;
+          bg.add(cyl, band);
+        }
         bg.position.set(bx, 0, bz);
         scene.add(bg);
         world.barrels.push({ id: idx, x: bx, z: bz, mesh: bg, alive: true });
