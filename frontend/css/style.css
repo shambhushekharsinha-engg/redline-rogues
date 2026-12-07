@@ -466,3 +466,11 @@ button:active { transform: scale(0.96); }
 .mission-result.mr-fail .mr-title { color: #f87171; }
 .mr-sub { font-size: 12px; color: #cbd5e1; margin: 8px 0 14px; line-height: 1.45; }
 .mr-actions { display: flex; justify-content: center; gap: 10px; }
+
+
+.loot-pill {
+  font-size: 11px; font-weight: 900; letter-spacing: 0.45px;
+  padding: 4px 12px; border-radius: 999px;
+  background: rgba(113, 63, 18, 0.92); border: 1.5px solid #facc15; color: #fef08a;
+  box-shadow: 0 4px 16px rgba(250, 204, 21, 0.35);
+}

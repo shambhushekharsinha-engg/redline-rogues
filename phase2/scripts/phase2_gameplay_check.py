@@ -104,6 +104,9 @@ def main():
         ("P2-08 Live Objective Progress Bar & Police Pill UI", 'id="objectiveProgressWrap"' in idx and 'id="policeStatusPill"' in idx and 'id="missionResultBanner"' in idx),
         ("P2-09 Tuned vehicle braking, torque curve & counter-steer", "torqueCurve" in eng and "slipLerpRate" in eng and "Dedicated high-grip braking" in eng),
         ("P2-10 DIAG overlay reports active Loop & Police state", "MissionDirector.getDiagSummary" in eng and "ps-pursuit" in css),
+        ("P2-11 Visible 3D + HUD Loot Carry & carry-weight modifier", "heist_loot_bag" in ms and 'id="lootCarryPill"' in idx and "isCarryingLoot()" in eng),
+        ("P2-12 Strict Bank completion gate (carryingLoot && EVADE_POLICE)", "m.stage === 'EVADE_POLICE' && m.carryingLoot" in ms and "(!m.carryingLoot || m.stage !== 'EVADE_POLICE')" in ms),
+        ("P2-13 Generic building pickup suppressed during active mission", "isPickupBlocked(pk)" in eng and "isPickupBlocked(pk)" in ms),
     ]
     for name, ok in guards:
         if ok:
@@ -116,7 +119,7 @@ def main():
         for e in errors: print("  FAIL:", e)
         sys.exit(1)
 
-    print("\n=== ALL PHASE 2 GAMEPLAY CHECKS PASSED (10/10 guards) ===")
+    print("\n=== ALL PHASE 2 GAMEPLAY CHECKS PASSED (13/13 guards) ===")
 
 if __name__ == "__main__":
     main()

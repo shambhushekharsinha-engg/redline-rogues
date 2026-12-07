@@ -338,20 +338,64 @@
       }
     },
 
+    setLootCarryVisual(game, carrying, amount) {
+      const pill = document.getElementById('lootCarryPill');
+      if (pill) {
+        pill.classList.toggle('hidden', !carrying);
+        if (carrying) {
+          pill.textContent = `💰 CARRYING GOLD LOOT • ${(amount || 4500).toLocaleString()} 🪙 (ESCAPE TO SECURE)`;
+        }
+      }
+      if (game && game.playerMesh && game.playerMesh.rig) {
+        let bag = game.playerMesh.rig.getObjectByName('heist_loot_bag');
+        if (carrying && !bag) {
+          bag = new THREE.Group();
+          bag.name = 'heist_loot_bag';
+          const duffel = new THREE.Mesh(
+            new THREE.BoxGeometry(0.46, 0.38, 0.24),
+            new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.72 })
+          );
+          const goldZip = new THREE.Mesh(
+            new THREE.BoxGeometry(0.40, 0.08, 0.26),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.2 })
+          );
+          goldZip.position.y = 0.08;
+          bag.add(duffel, goldZip);
+          bag.position.set(0, 1.18, -0.26);
+          game.playerMesh.rig.add(bag);
+        }
+        if (bag) bag.visible = !!carrying;
+      }
+    },
+
+    isCarryingLoot() {
+      return !!(this.active && this.active.type === 'bank_heist' && this.active.carryingLoot);
+    },
+
+    isPickupBlocked(pk) {
+      if (!this.active || !pk) return false;
+      if (this.active.type === 'bank_heist' && pk.id === 'b_bank') return true;
+      if (this.active.type === 'igi_stealth_op' && pk.id === 'b_igi_bunker') return true;
+      return false;
+    },
+
     abortActive(game) {
       this.clearMarkers(game);
       this.setProgressUI(false);
-      this.active = null;
-      if (this.spawnedNpcs.length) {
+      this.setLootCarryVisual(game, false, 0);
+      if (this.spawnedNpcs && this.spawnedNpcs.length > 0 && game) {
         const owned = new Set(this.spawnedNpcs);
-        for (const npc of this.spawnedNpcs) {
+        this.spawnedNpcs.forEach(npc => {
           npc.alive = false;
           if (npc.mesh && npc.mesh.parent) game.scene.remove(npc.mesh);
+        });
+        if (Array.isArray(game.npcs)) {
+          game.npcs = game.npcs.filter(n => !owned.has(n));
         }
-        game.npcs = game.npcs.filter(n => !owned.has(n));
-        this.spawnedNpcs = [];
       }
-      game.clearWaypoint();
+      this.active = null;
+      this.spawnedNpcs = [];
+      if (game) game.clearWaypoint();
     },
 
     // ---------------------------------------------------------
@@ -451,6 +495,7 @@
         AudioFX.pickup();
       } else if (stage === 'ESCAPE_BANK') {
         m.carryingLoot = true;
+        this.setLootCarryVisual(game, true, m.lootValue);
         if (!m.swatSpawned) {
           m.swatSpawned = true;
           PoliceDirector.onWantedAdded(game, 4);
@@ -654,7 +699,7 @@
 
     onPoliceEvaded(game) {
       const m = this.active;
-      if (m && m.type === 'bank_heist' && (m.stage === 'EVADE_POLICE' || m.stage === 'ESCAPE_BANK')) {
+      if (m && m.type === 'bank_heist' && m.stage === 'EVADE_POLICE' && m.carryingLoot) {
         this.completeActiveMission(game);
       }
     },
@@ -666,6 +711,9 @@
       if (this.claimedRuns.has(m.runId)) {
         this.abortActive(game);
         return;
+      }
+      if (m.type === 'bank_heist' && (!m.carryingLoot || m.stage !== 'EVADE_POLICE')) {
+        return; // Strict completion gate: must carry loot & reach EVADE_POLICE
       }
       this.claimedRuns.add(m.runId);
 

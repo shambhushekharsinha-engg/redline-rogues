@@ -818,8 +818,9 @@
         const verb = bestV.aiMode === 'traffic' || bestV.aiMode === 'police' ? 'HIJACK' : (bestV.spec.isChopper ? 'FLY' : 'DRIVE');
         return { kind: 'enter_veh', target: bestV, label: `${verb} ${bestV.spec.name}` };
       }
-      // Interior Building Pedestals (Phase 0 Fix BUG-08: Respect cooldown)
+      // Interior Building Pedestals (Phase 0 Fix BUG-08 + Phase 2 mission suppression)
       for (const pk of this.world.pickups) {
+        if (global.MissionDirector && MissionDirector.isPickupBlocked(pk)) continue;
         if (dist2D(p.x, p.z, pk.x, pk.z) < pk.radius + 1.5) {
           if (pk.cooldown > 0) {
             return { kind: 'pickup_wait', target: pk, label: `${pk.label} (${Math.ceil(pk.cooldown)}s COOLDOWN)` };
@@ -1254,6 +1255,7 @@
         this.updateRace(dt);
         if (global.MissionDirector) MissionDirector.update(this, dt);
         this.updateProjectilesAndFX(dt);
+        if (global.WorldStreamer) WorldStreamer.update(this, rawDt);
         this.updateEnvironment(rawDt);
         this.updateCamera(rawDt);
         this.drawTacticalOverlay();
@@ -1331,7 +1333,8 @@
     updatePlayerOnFoot(dt, move) {
       const p = this.player;
       const isSprint = Input.isSprintingOrDrifting() && !p.crouch;
-      const speed = p.crouch ? 5.2 : (isSprint ? 15.5 : 9.4);
+      const carryMult = (global.MissionDirector && MissionDirector.isCarryingLoot()) ? 0.88 : 1.0;
+      const speed = (p.crouch ? 5.2 : (isSprint ? 15.5 : 9.4)) * carryMult;
 
       // Camera-relative movement vector
       const fwdX = -Math.sin(p.camYaw);
@@ -1582,7 +1585,10 @@
 
     resolveCollisions(oldX, oldZ, newX, newZ, y, radius) {
       let rx = newX, rz = newZ, hit = false;
-      for (const c of this.world.colliders) {
+      const list = (global.WorldStreamer && WorldStreamer.totalChunks > 0)
+        ? WorldStreamer.queryColliders(newX, newZ, radius + 2)
+        : this.world.colliders;
+      for (const c of list) {
         if (y > c.maxY) continue;
         // Test X slide
         if (rx + radius > c.minX && rx - radius < c.maxX && oldZ + radius > c.minZ && oldZ - radius < c.maxZ) {
@@ -1926,7 +1932,9 @@
     },
 
     spawnSparkBurst(pos, color, count) {
-      for (let i = 0; i < count; i++) {
+      const cap = global.WorldStreamer ? WorldStreamer.getParticleCap(this.gfxQuality) : 160;
+      const allowed = Math.max(0, Math.min(count, cap - this.particles.length));
+      for (let i = 0; i < allowed; i++) {
         const m = new THREE.Mesh(
           new THREE.BoxGeometry(0.18, 0.18, 0.18),
           new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 })
@@ -1945,6 +1953,8 @@
     },
 
     spawnTireSmoke(x, z) {
+      const cap = global.WorldStreamer ? WorldStreamer.getParticleCap(this.gfxQuality) : 160;
+      if (this.particles.length >= cap) return;
       const m = new THREE.Mesh(
         new THREE.SphereGeometry(0.55, 6, 6),
         new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.45 })
@@ -2344,6 +2354,9 @@
       const p2Line = (global.MissionDirector && MissionDirector.getDiagSummary)
         ? MissionDirector.getDiagSummary() + '<br>'
         : '';
+      const p3Line = (global.WorldStreamer && WorldStreamer.getDiagSummary)
+        ? WorldStreamer.getDiagSummary() + '<br>'
+        : '';
       body.innerHTML =
         `FPS: <b>${this.fpsSmooth.toFixed(1)}</b> (${this.frameMsSmooth.toFixed(1)} ms)<br>` +
         `Draw Calls: <b>${info.render.calls}</b> | Tris: <b>${(info.render.triangles / 1000).toFixed(1)}k</b><br>` +
@@ -2351,6 +2364,7 @@
         `JS Heap: <b>${mem}</b> | DPR: <b>${this.renderer.getPixelRatio().toFixed(2)}</b><br>` +
         aLine +
         p2Line +
+        p3Line +
         `Entities: <b>${aliveVeh}</b> veh / <b>${aliveNpcs}</b> npc / <b>${this.particles.length}</b> fx<br>` +
         `Quality: <b>${gfxNames[this.gfxQuality]}</b> | Pos: ${Math.round(this.player.x)}, ${Math.round(this.player.z)}`;
     },

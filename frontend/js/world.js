@@ -22,6 +22,15 @@
 
   const WorldBuilder = {
     build(scene, renderer, tex) {
+      if (global.WorldStreamer) WorldStreamer.init(scene);
+      const addChunked = (x, z, obj) => {
+        if (global.WorldStreamer) WorldStreamer.registerObject(x, z, obj);
+        else scene.add(obj);
+      };
+      const addCollider = col => {
+        world.colliders.push(col);
+        if (global.WorldStreamer) WorldStreamer.registerCollider(col);
+      };
       const world = {
         colliders: [],        // { minX, maxX, minZ, maxZ, maxY }
         walkables: [],        // Elevated ramps & watchtower platforms: { minX, maxX, minZ, maxZ, y0, y1, axis, dir }
@@ -157,6 +166,11 @@
       // -------------------------------------------------
       const roadMatBase = tex.asphalt;
       const curbMat = new THREE.MeshStandardMaterial({ map: tex.curb, roughness: 0.7 });
+      const curbTransforms = [];
+      const lampTransforms = [];
+      const sharedPoleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 });
+      const sharedBulbMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfde68a, emissiveIntensity: 0.35 });
+      world.streetLights.push(sharedBulbMat);
 
       function buildRoadSegment(x1, z1, x2, z2, width, addLights) {
         const dx = x2 - x1, dz = z2 - z1;
@@ -179,50 +193,33 @@
         mesh.receiveShadow = true;
         scene.add(mesh);
 
-        // Racing Apex Curbs on edges
+        // Queue Racing Apex Curbs for Phase 3 InstancedMesh batching (1 draw call for all curbs!)
         [-1, 1].forEach(side => {
-          const cMesh = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.28, len), curbMat);
           const off = (width * 0.5 + 0.45) * side;
-          cMesh.position.set(
-            (x1 + x2) / 2 + Math.cos(angle) * off,
-            0.14,
-            (z1 + z2) / 2 - Math.sin(angle) * off
-          );
-          cMesh.rotation.y = angle;
-          cMesh.receiveShadow = true;
-          scene.add(cMesh);
+          curbTransforms.push({
+            x: (x1 + x2) / 2 + Math.cos(angle) * off,
+            y: 0.14,
+            z: (z1 + z2) / 2 - Math.sin(angle) * off,
+            yaw: angle,
+            len
+          });
         });
 
-        // Streetlamps along major roads
+        // Queue Streetlamps for Phase 3 InstancedMesh batching
         if (addLights && len > 60) {
           const steps = Math.min(8, Math.floor(len / 95));
-          const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 });
-          const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfde68a, emissiveIntensity: 0.35 });
-          world.streetLights.push(bulbMat);
-          const useLampGLB = !!(global.AssetManager && AssetManager.has('street_lamp'));
           for (let s = 1; s <= steps; s++) {
             const t = s / (steps + 1);
             const px = x1 + dx * t;
             const pz = z1 + dz * t;
             const side = (s % 2 === 0 ? 1 : -1) * (width * 0.5 + 2.2);
-            const lx = px + Math.cos(angle) * side;
-            const lz = pz - Math.sin(angle) * side;
-            if (useLampGLB) {
-              const inst = AssetManager.instantiate('street_lamp', { disableShadows: true });
-              if (inst) {
-                inst.group.position.set(lx, 0, lz);
-                inst.group.rotation.y = angle + (side > 0 ? Math.PI : 0);
-                scene.add(inst.group);
-                continue;
-              }
-            }
-            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 9.5, 6), poleMat);
-            pole.position.set(lx, 4.75, lz);
-            scene.add(pole);
-            const bulb = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.35, 0.6), bulbMat);
-            bulb.position.set(lx - Math.cos(angle) * Math.sign(side) * 0.9, 9.4, lz + Math.sin(angle) * Math.sign(side) * 0.9);
-            bulb.rotation.y = angle;
-            scene.add(bulb);
+            lampTransforms.push({
+              x: px + Math.cos(angle) * side,
+              z: pz - Math.sin(angle) * side,
+              yaw: angle + (side > 0 ? Math.PI : 0),
+              angle,
+              side
+            });
           }
         }
       }
@@ -241,6 +238,79 @@
           buildRoadSegment(x1, z1, x2, z2, tIdx === 3 ? 22 : 20, i % 2 === 0);
         }
       });
+
+      // Phase 3 InstancedMesh Batch #1: All Highway Racing Apex Curbs (1 draw call)
+      if (curbTransforms.length > 0) {
+        const curbInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 0.28, 1.0), curbMat, curbTransforms.length);
+        const dummy = new THREE.Object3D();
+        curbTransforms.forEach((ct, i) => {
+          dummy.position.set(ct.x, ct.y, ct.z);
+          dummy.rotation.set(0, ct.yaw, 0);
+          dummy.scale.set(1, 1, ct.len);
+          dummy.updateMatrix();
+          curbInst.setMatrixAt(i, dummy.matrix);
+        });
+        curbInst.instanceMatrix.needsUpdate = true;
+        curbInst.receiveShadow = true;
+        scene.add(curbInst);
+        if (global.WorldStreamer) WorldStreamer.registerInstancedBatch('highway_curbs', curbInst, curbTransforms.length);
+      }
+
+      // Phase 3 InstancedMesh Batch #2: All Highway Streetlamps (uses Phase 1 street_lamp.glb geometry when loaded!)
+      if (lampTransforms.length > 0) {
+        const dummy = new THREE.Object3D();
+        const useLampGLB = !!(global.AssetManager && AssetManager.has('street_lamp'));
+        let batchedGLB = false;
+        if (useLampGLB) {
+          const sample = AssetManager.instantiate('street_lamp', { disableShadows: true });
+          if (sample && sample.group) {
+            const parts = [];
+            sample.group.updateMatrixWorld(true);
+            sample.group.traverse(o => { if (o.isMesh && o.geometry) parts.push(o); });
+            if (parts.length > 0) {
+              parts.forEach((pm, pIdx) => {
+                const im = new THREE.InstancedMesh(pm.geometry, pm.material, lampTransforms.length);
+                const localMat = pm.matrixWorld.clone();
+                const finalMat = new THREE.Matrix4();
+                lampTransforms.forEach((lt, i) => {
+                  dummy.position.set(lt.x, 0, lt.z);
+                  dummy.rotation.set(0, lt.yaw, 0);
+                  dummy.scale.set(1, 1, 1);
+                  dummy.updateMatrix();
+                  finalMat.multiplyMatrices(dummy.matrix, localMat);
+                  im.setMatrixAt(i, finalMat);
+                });
+                im.instanceMatrix.needsUpdate = true;
+                scene.add(im);
+                if (global.WorldStreamer) WorldStreamer.registerInstancedBatch(`street_lamp_glb_${pIdx}`, im, lampTransforms.length);
+              });
+              batchedGLB = true;
+            }
+          }
+        }
+        if (!batchedGLB) {
+          const poleInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.24, 9.5, 6), sharedPoleMat, lampTransforms.length);
+          const bulbInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 0.35, 0.6), sharedBulbMat, lampTransforms.length);
+          lampTransforms.forEach((lt, i) => {
+            dummy.position.set(lt.x, 4.75, lt.z);
+            dummy.rotation.set(0, lt.angle, 0);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            poleInst.setMatrixAt(i, dummy.matrix);
+
+            dummy.position.set(lt.x - Math.cos(lt.angle) * Math.sign(lt.side) * 0.9, 9.4, lt.z + Math.sin(lt.angle) * Math.sign(lt.side) * 0.9);
+            dummy.updateMatrix();
+            bulbInst.setMatrixAt(i, dummy.matrix);
+          });
+          poleInst.instanceMatrix.needsUpdate = true;
+          bulbInst.instanceMatrix.needsUpdate = true;
+          scene.add(poleInst, bulbInst);
+          if (global.WorldStreamer) {
+            WorldStreamer.registerInstancedBatch('street_lamp_poles', poleInst, lampTransforms.length);
+            WorldStreamer.registerInstancedBatch('street_lamp_bulbs', bulbInst, lampTransforms.length);
+          }
+        }
+      }
 
       // Highway Overhead Gantry Sign at Harbor North Exit
       this.buildGantry(scene, 0, -165, 0, 'CANYON AUTOBAHN ↖  |  GLACIER TOUGE ↗');
@@ -277,6 +347,10 @@
         [-220, 260], [-110, 260], [110, 260], [220, 260],
         [-220, -260], [220, -260], [115, -260], [-115, -260]
       ];
+      const crownInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 4, 1), roofMat, cityBlocks.length);
+      const spireInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.35, 10, 6), roofMat, cityBlocks.length);
+      const beaconInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.65, 8, 8), beaconMat, cityBlocks.length);
+      const skyDummy = new THREE.Object3D();
       cityBlocks.forEach(([bx, bz], i) => {
         const w = 34 + (i % 3) * 10;
         const d = 34 + ((i + 1) % 3) * 10;
@@ -285,24 +359,38 @@
         tower.position.set(bx, h / 2, bz);
         tower.castShadow = true;
         tower.receiveShadow = true;
-        scene.add(tower);
-        // Architectural crown + red aviation beacon
-        const crown = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, 4, d * 0.72), roofMat);
-        crown.position.set(bx, h + 2, bz);
-        scene.add(crown);
-        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.35, 10, 6), roofMat);
-        spire.position.set(bx, h + 9, bz);
-        scene.add(spire);
-        const light = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 8), beaconMat);
-        light.position.set(bx, h + 14.3, bz);
-        scene.add(light);
+        addChunked(bx, bz, tower);
 
-        world.colliders.push({
+        skyDummy.position.set(bx, h + 2, bz);
+        skyDummy.rotation.set(0, 0, 0);
+        skyDummy.scale.set(w * 0.72, 1, d * 0.72);
+        skyDummy.updateMatrix();
+        crownInst.setMatrixAt(i, skyDummy.matrix);
+
+        skyDummy.position.set(bx, h + 9, bz);
+        skyDummy.scale.set(1, 1, 1);
+        skyDummy.updateMatrix();
+        spireInst.setMatrixAt(i, skyDummy.matrix);
+
+        skyDummy.position.set(bx, h + 14.3, bz);
+        skyDummy.updateMatrix();
+        beaconInst.setMatrixAt(i, skyDummy.matrix);
+
+        addCollider({
           minX: bx - w / 2, maxX: bx + w / 2,
           minZ: bz - d / 2, maxZ: bz + d / 2,
           maxY: h
         });
       });
+      crownInst.instanceMatrix.needsUpdate = true;
+      spireInst.instanceMatrix.needsUpdate = true;
+      beaconInst.instanceMatrix.needsUpdate = true;
+      scene.add(crownInst, spireInst, beaconInst);
+      if (global.WorldStreamer) {
+        WorldStreamer.registerInstancedBatch('sky_crowns', crownInst, cityBlocks.length);
+        WorldStreamer.registerInstancedBatch('sky_spires', spireInst, cityBlocks.length);
+        WorldStreamer.registerInstancedBatch('sky_beacons', beaconInst, cityBlocks.length);
+      }
 
       // -------------------------------------------------
       // Project IGI 500m x 500m Fortified Military Airfield (-1500, 1450)
@@ -396,53 +484,56 @@
       const trimMat = new THREE.MeshStandardMaterial({ color: b.color, emissive: b.color, emissiveIntensity: 0.55, roughness: 0.3 });
       const t = 1.0; // wall thickness
       const doorW = 7.0;
+      const bGroup = new THREE.Group();
+      bGroup.name = 'building_' + b.id;
+      const addB = m => bGroup.add(m);
 
       // Floor & Roof
       const fl = new THREE.Mesh(new THREE.BoxGeometry(b.w, 0.3, b.d), floorMat);
-      fl.position.set(b.x, 0.22, b.z); fl.receiveShadow = true; scene.add(fl);
+      fl.position.set(b.x, 0.22, b.z); fl.receiveShadow = true; addB(fl);
       const rf = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.8, 0.7, b.d + 0.8), wallMat);
-      rf.position.set(b.x, b.h, b.z); rf.castShadow = true; scene.add(rf);
+      rf.position.set(b.x, b.h, b.z); rf.castShadow = true; addB(rf);
 
       // Back, Left, Right Solid Walls
       const back = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, t), wallMat);
-      back.position.set(b.x, b.h / 2, b.z - b.d / 2); back.castShadow = true; scene.add(back);
+      back.position.set(b.x, b.h / 2, b.z - b.d / 2); back.castShadow = true; addB(back);
       const left = new THREE.Mesh(new THREE.BoxGeometry(t, b.h, b.d), wallMat);
-      left.position.set(b.x - b.w / 2, b.h / 2, b.z); left.castShadow = true; scene.add(left);
+      left.position.set(b.x - b.w / 2, b.h / 2, b.z); left.castShadow = true; addB(left);
       const right = new THREE.Mesh(new THREE.BoxGeometry(t, b.h, b.d), wallMat);
-      right.position.set(b.x + b.w / 2, b.h / 2, b.z); right.castShadow = true; scene.add(right);
+      right.position.set(b.x + b.w / 2, b.h / 2, b.z); right.castShadow = true; addB(right);
 
       // Front Walls flanking wide Open Doorway (+Z face)
       const sideW = (b.w - doorW) / 2;
       const fL = new THREE.Mesh(new THREE.BoxGeometry(sideW, b.h, t), wallMat);
-      fL.position.set(b.x - b.w / 2 + sideW / 2, b.h / 2, b.z + b.d / 2); scene.add(fL);
+      fL.position.set(b.x - b.w / 2 + sideW / 2, b.h / 2, b.z + b.d / 2); addB(fL);
       const fR = new THREE.Mesh(new THREE.BoxGeometry(sideW, b.h, t), wallMat);
-      fR.position.set(b.x + b.w / 2 - sideW / 2, b.h / 2, b.z + b.d / 2); scene.add(fR);
+      fR.position.set(b.x + b.w / 2 - sideW / 2, b.h / 2, b.z + b.d / 2); addB(fR);
       // Lintel above door
       const lintel = new THREE.Mesh(new THREE.BoxGeometry(doorW, b.h - 4.8, t), wallMat);
-      lintel.position.set(b.x, b.h - (b.h - 4.8) / 2, b.z + b.d / 2); scene.add(lintel);
+      lintel.position.set(b.x, b.h - (b.h - 4.8) / 2, b.z + b.d / 2); addB(lintel);
 
       // Neon Door Frame + Roof Signboard
       const frame = new THREE.Mesh(new THREE.BoxGeometry(doorW + 0.8, 0.45, 0.6), trimMat);
-      frame.position.set(b.x, 4.9, b.z + b.d / 2 + 0.35); scene.add(frame);
+      frame.position.set(b.x, 4.9, b.z + b.d / 2 + 0.35); addB(frame);
 
       const sign = new THREE.Mesh(
         new THREE.BoxGeometry(Math.min(b.w, 18), 3.0, 0.5),
         new THREE.MeshBasicMaterial({ map: makeTextSign(b.name, '#0b1222', '#' + b.color.toString(16).padStart(6, '0')) })
       );
       sign.position.set(b.x, b.h + 2.0, b.z + b.d / 2);
-      scene.add(sign);
+      addB(sign);
 
       // Interior Furnishings (Counter, Gold Vault / Weapon Rack / Terminal)
       const counter = new THREE.Mesh(new THREE.BoxGeometry(b.w * 0.45, 1.3, 1.8), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4 }));
       counter.position.set(b.x, 0.9, b.z - b.d * 0.22);
-      scene.add(counter);
+      addB(counter);
 
       if (b.action === 'heist' || b.action === 'vault') {
         const goldMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, metalness: 0.92, roughness: 0.15, clearcoat: 0.6 });
         for (let g = -1; g <= 1; g++) {
           const bar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 1.4), goldMat);
           bar.position.set(b.x + g * 2.8, 2.1, b.z - b.d * 0.22);
-          scene.add(bar);
+          addB(bar);
         }
       }
 
@@ -452,7 +543,7 @@
         new THREE.MeshBasicMaterial({ color: b.color, transparent: true, opacity: 0.72 })
       );
       pad.position.set(b.x, 0.48, b.z + 1.0);
-      scene.add(pad);
+      addB(pad);
 
       // Wall Colliders (leaving front doorway open so player can walk right inside!)
       world.colliders.push(
@@ -463,6 +554,12 @@
         { minX: b.x + doorW / 2, maxX: b.x + b.w / 2, minZ: b.z + b.d / 2 - 0.6, maxZ: b.z + b.d / 2 + 0.6, maxY: b.h }
       );
 
+      if (global.WorldStreamer) {
+        WorldStreamer.registerObject(b.x, b.z, bGroup);
+        world.colliders.slice(-5).forEach(c => WorldStreamer.registerCollider(c));
+      } else {
+        scene.add(bGroup);
+      }
       world.buildings.push(b);
       world.pickups.push({
         id: 'b_' + b.id,
@@ -498,11 +595,12 @@
         const roof = new THREE.Mesh(new THREE.CylinderGeometry(19, 19, 44, 12, 1, false, 0, Math.PI), hangarMat);
         roof.rotation.z = Math.PI / 2; roof.rotation.y = Math.PI / 2;
         roof.position.set(hx, 13, hz); scene.add(roof);
-        world.colliders.push(
+        const hCols = [
           { minX: hx - 18, maxX: hx + 18, minZ: hz - 23, maxZ: hz - 21, maxY: 14 },
           { minX: hx - 19, maxX: hx - 17, minZ: hz - 22, maxZ: hz + 22, maxY: 14 },
           { minX: hx + 17, maxX: hx + 19, minZ: hz - 22, maxZ: hz + 22, maxY: 14 }
-        );
+        ];
+        hCols.forEach(c => { world.colliders.push(c); if (global.WorldStreamer) WorldStreamer.registerCollider(c); });
       });
 
       // Radar Control Dome
@@ -510,7 +608,8 @@
       domeBase.position.set(cx + 125, 7, cz); scene.add(domeBase);
       const domeTop = new THREE.Mesh(new THREE.SphereGeometry(12, 16, 12), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45 }));
       domeTop.position.set(cx + 125, 16, cz); scene.add(domeTop);
-      world.colliders.push({ minX: cx + 111, maxX: cx + 139, minZ: cz - 14, maxZ: cz + 14, maxY: 26 });
+      const dCol = { minX: cx + 111, maxX: cx + 139, minZ: cz - 14, maxZ: cz + 14, maxY: 26 };
+      world.colliders.push(dCol); if (global.WorldStreamer) WorldStreamer.registerCollider(dCol);
 
       // 3 Climbable Sniper Watchtowers (Walk right up the angled ramp to snipe the base!)
       const towerCoords = [
@@ -614,67 +713,104 @@
     },
 
     buildBiomeLandmarks(scene, world, tex) {
-      // Red Canyon Mesas
+      const addChunkObj = (x, z, obj) => {
+        if (global.WorldStreamer) WorldStreamer.registerObject(x, z, obj);
+        else scene.add(obj);
+      };
+      const pushCol = col => {
+        world.colliders.push(col);
+        if (global.WorldStreamer) WorldStreamer.registerCollider(col);
+      };
+
+      // Red Canyon Mesas (Chunked)
       const mesaMat = new THREE.MeshStandardMaterial({ map: tex.desert, color: 0xc26133, roughness: 0.92 });
       [[-1450, -1520, 95, 58], [-1920, -1180, 120, 74], [-1780, -1680, 88, 62], [-1250, -1180, 75, 48]].forEach(([x, z, r, h]) => {
         const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r, h, 7), mesaMat);
-        m.position.set(x, h / 2, z); m.castShadow = true; m.receiveShadow = true; scene.add(m);
-        world.colliders.push({ minX: x - r * 0.72, maxX: x + r * 0.72, minZ: z - r * 0.72, maxZ: z + r * 0.72, maxY: h });
+        m.position.set(x, h / 2, z); m.castShadow = true; m.receiveShadow = true; addChunkObj(x, z, m);
+        pushCol({ minX: x - r * 0.72, maxX: x + r * 0.72, minZ: z - r * 0.72, maxZ: z + r * 0.72, maxY: h });
       });
 
-      // Alpine Glacier Snow Peaks
+      // Alpine Glacier Snow Peaks (Chunked)
       const peakMat = new THREE.MeshStandardMaterial({ map: tex.snow, color: 0xe2f1fb, roughness: 0.75 });
       [[1780, -1720, 120, 115], [1320, -1820, 100, 92], [1940, -1340, 110, 98]].forEach(([x, z, r, h]) => {
         const p = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), peakMat);
-        p.position.set(x, h / 2, z); p.castShadow = true; scene.add(p);
-        world.colliders.push({ minX: x - r * 0.65, maxX: x + r * 0.65, minZ: z - r * 0.65, maxZ: z + r * 0.65, maxY: h });
+        p.position.set(x, h / 2, z); p.castShadow = true; addChunkObj(x, z, p);
+        pushCol({ minX: x - r * 0.65, maxX: x + r * 0.65, minZ: z - r * 0.65, maxZ: z + r * 0.65, maxY: h });
       });
 
-      // Volcanic Caldera Glowing Magma Lakes & Obsidian Spires
+      // Volcanic Caldera Glowing Magma Lakes & Obsidian Rims (Chunked)
       const lavaMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
       const rockMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.9 });
       [[1680, 1620, 95], [1280, 1660, 68]].forEach(([x, z, r]) => {
+        const g = new THREE.Group();
         const lake = new THREE.Mesh(new THREE.CircleGeometry(r, 18), lavaMat);
-        lake.rotation.x = -Math.PI / 2; lake.position.set(x, 0.14, z); scene.add(lake);
+        lake.rotation.x = -Math.PI / 2; lake.position.set(x, 0.14, z);
         const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 7, 8, 18), rockMat);
-        rim.rotation.x = Math.PI / 2; rim.position.set(x, 2.5, z); scene.add(rim);
+        rim.rotation.x = Math.PI / 2; rim.position.set(x, 2.5, z);
+        g.add(lake, rim);
+        addChunkObj(x, z, g);
       });
 
-      // Trees across Biomes (Palm in Harbor, Pine in Glacier, Sparse in Suburbs)
+      // Phase 3 InstancedMesh Batch #3 & #4: 36 Harbor Palms + 42 Glacier Pines (5 draw calls instead of 342!)
       const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.95 });
       const pineMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.85 });
       const palmMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.8 });
+      const dummy = new THREE.Object3D();
 
-      const addTree = (x, z, style) => {
-        const g = new THREE.Group();
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, style === 'palm' ? 7.5 : 5.5, 6), trunkMat);
-        trunk.position.y = style === 'palm' ? 3.75 : 2.75; trunk.castShadow = true; g.add(trunk);
-        if (style === 'pine') {
-          const c1 = new THREE.Mesh(new THREE.ConeGeometry(3.2, 6, 7), pineMat); c1.position.y = 6.2;
-          const c2 = new THREE.Mesh(new THREE.ConeGeometry(2.3, 5, 7), pineMat); c2.position.y = 9.2;
-          g.add(c1, c2);
-        } else {
-          for (let a = 0; a < 5; a++) {
-            const frond = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.22, 0.9), palmMat);
-            const ang = (a / 5) * Math.PI * 2;
-            frond.position.set(Math.cos(ang) * 1.8, 7.5, Math.sin(ang) * 1.8);
-            frond.rotation.y = -ang;
-            frond.rotation.z = -0.28;
-            g.add(frond);
-          }
-        }
-        g.position.set(x, 0, z);
-        scene.add(g);
-      };
-
+      const palms = [];
       for (let i = 0; i < 36; i++) {
         const ang = (i / 36) * Math.PI * 2;
-        addTree(Math.cos(ang) * 355, Math.sin(ang) * 355, 'palm');
+        palms.push([Math.cos(ang) * 355, Math.sin(ang) * 355]);
       }
+      const palmTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.32, 0.48, 7.5, 6), trunkMat, palms.length);
+      const palmFronds = new THREE.InstancedMesh(new THREE.BoxGeometry(3.8, 0.22, 0.9), palmMat, palms.length * 5);
+      palms.forEach(([x, z], i) => {
+        dummy.position.set(x, 3.75, z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        palmTrunks.setMatrixAt(i, dummy.matrix);
+        for (let a = 0; a < 5; a++) {
+          const ang = (a / 5) * Math.PI * 2;
+          dummy.position.set(x + Math.cos(ang) * 1.8, 7.5, z + Math.sin(ang) * 1.8);
+          dummy.rotation.set(0, -ang, -0.28);
+          dummy.updateMatrix();
+          palmFronds.setMatrixAt(i * 5 + a, dummy.matrix);
+        }
+      });
+      palmTrunks.instanceMatrix.needsUpdate = true;
+      palmFronds.instanceMatrix.needsUpdate = true;
+      scene.add(palmTrunks, palmFronds);
+      if (global.WorldStreamer) {
+        WorldStreamer.registerInstancedBatch('harbor_palm_trunks', palmTrunks, palms.length);
+        WorldStreamer.registerInstancedBatch('harbor_palm_fronds', palmFronds, palms.length * 5);
+      }
+
+      const pines = [];
       for (let i = 0; i < 42; i++) {
         const px = 1150 + ((i * 193) % 900);
         const pz = -1950 + ((i * 271) % 850);
-        if (Math.hypot(px - 1560, pz + 1520) > 65) addTree(px, pz, 'pine');
+        if (Math.hypot(px - 1560, pz + 1520) > 65) pines.push([px, pz]);
+      }
+      if (pines.length > 0) {
+        const pineTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.32, 0.48, 5.5, 6), trunkMat, pines.length);
+        const pineLow    = new THREE.InstancedMesh(new THREE.ConeGeometry(3.2, 6, 7), pineMat, pines.length);
+        const pineTop    = new THREE.InstancedMesh(new THREE.ConeGeometry(2.3, 5, 7), pineMat, pines.length);
+        pines.forEach(([x, z], i) => {
+          dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+          dummy.position.set(x, 2.75, z); dummy.updateMatrix(); pineTrunks.setMatrixAt(i, dummy.matrix);
+          dummy.position.set(x, 6.2, z);  dummy.updateMatrix(); pineLow.setMatrixAt(i, dummy.matrix);
+          dummy.position.set(x, 9.2, z);  dummy.updateMatrix(); pineTop.setMatrixAt(i, dummy.matrix);
+        });
+        pineTrunks.instanceMatrix.needsUpdate = true;
+        pineLow.instanceMatrix.needsUpdate = true;
+        pineTop.instanceMatrix.needsUpdate = true;
+        scene.add(pineTrunks, pineLow, pineTop);
+        if (global.WorldStreamer) {
+          WorldStreamer.registerInstancedBatch('glacier_pine_trunks', pineTrunks, pines.length);
+          WorldStreamer.registerInstancedBatch('glacier_pine_low', pineLow, pines.length);
+          WorldStreamer.registerInstancedBatch('glacier_pine_top', pineTop, pines.length);
+        }
       }
     },
 
@@ -692,7 +828,8 @@
       g.add(slab, stripe);
       g.position.set(x, 0, z);
       g.rotation.y = yaw;
-      scene.add(g);
+      if (global.WorldStreamer) WorldStreamer.registerObject(x, z, g);
+      else scene.add(g);
       world.stuntRamps.push({ x, z, yaw, len, w, h });
     },
 

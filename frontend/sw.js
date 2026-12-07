@@ -8,6 +8,7 @@ const ASSETS = [
   './js/textures.js',
   './js/asset_loader.js',
   './js/data.js',
+  './js/streaming.js',
   './js/world.js',
   './js/entities.js',
   './js/controls.js',

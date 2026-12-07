@@ -48,7 +48,7 @@
   <!-- Boot / Loading Screen -->
   <div id="bootScreen">
     <div class="boot-card">
-      <div class="boot-badge">V15.2 PHASE 2 — CORE GAMEPLAY LOOPS, MULTI-STAGE HEIST & POLICE AI</div>
+      <div class="boot-badge">V15.3 PHASE 3 — WORLD STREAMING, INSTANCING & LOD OPTIMIZATION</div>
       <h1>REDLINE <span>ROGUES</span></h1>
       <p class="boot-sub">GTA Open-World Freedom • NFS Most Wanted Long Circuits • Project IGI Tactical Combat</p>
       <div class="boot-progress"><div id="bootBar"></div></div>
@@ -102,6 +102,7 @@
       </div>
       <div id="stealthIndicator" class="stealth-pill hidden">🟢 UNDETECTED</div>
       <div id="policeStatusPill" class="police-pill hidden">🚨 PURSUIT • 1★</div>
+      <div id="lootCarryPill" class="loot-pill hidden">💰 CARRYING GOLD LOOT • 4,500 🪙 (ESCAPE TO SECURE)</div>
       <div id="objectiveProgressWrap" class="obj-progress-wrap hidden">
         <div id="objectiveProgressLabel" class="obj-progress-label">HACKING SECURITY...</div>
         <div class="obj-progress-bg"><div id="objectiveProgressFill" class="obj-progress-fill"></div></div>
@@ -152,7 +153,7 @@
 
   <!-- Phase 0 Diagnostics Overlay (Toggle via [F3] or 📊 DIAG) -->
   <div id="diagPanel" class="diag-panel hidden">
-    <div class="diag-head">📊 PHASE 0 DIAGNOSTICS <span id="diagModeTag">v15.2-p2</span></div>
+    <div class="diag-head">📊 PHASE 0 DIAGNOSTICS <span id="diagModeTag">v15.3-p3</span></div>
     <div id="diagBody">Collecting metrics...</div>
   </div>
 
@@ -326,6 +327,7 @@
   <script src="js/textures.js"></script>
   <script src="js/asset_loader.js"></script>
   <script src="js/data.js"></script>
+  <script src="js/streaming.js"></script>
   <script src="js/world.js"></script>
   <script src="js/entities.js"></script>
   <script src="js/controls.js"></script>
