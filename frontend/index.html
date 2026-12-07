@@ -48,7 +48,7 @@
   <!-- Boot / Loading Screen -->
   <div id="bootScreen">
     <div class="boot-card">
-      <div class="boot-badge">V15.1 PHASE 1 — GLB ASSET PIPELINE & STARTER PACK</div>
+      <div class="boot-badge">V15.2 PHASE 2 — CORE GAMEPLAY LOOPS, MULTI-STAGE HEIST & POLICE AI</div>
       <h1>REDLINE <span>ROGUES</span></h1>
       <p class="boot-sub">GTA Open-World Freedom • NFS Most Wanted Long Circuits • Project IGI Tactical Combat</p>
       <div class="boot-progress"><div id="bootBar"></div></div>
@@ -101,6 +101,11 @@
         <div class="rh-item"><small>TRACK</small><b id="raceTrackName">HARBOR–CANYON</b></div>
       </div>
       <div id="stealthIndicator" class="stealth-pill hidden">🟢 UNDETECTED</div>
+      <div id="policeStatusPill" class="police-pill hidden">🚨 PURSUIT • 1★</div>
+      <div id="objectiveProgressWrap" class="obj-progress-wrap hidden">
+        <div id="objectiveProgressLabel" class="obj-progress-label">HACKING SECURITY...</div>
+        <div class="obj-progress-bg"><div id="objectiveProgressFill" class="obj-progress-fill"></div></div>
+      </div>
     </div>
 
     <!-- Top Right Quick Bar -->
@@ -135,9 +140,19 @@
   <!-- Toast / Stunt / Alert Notification -->
   <div id="toastArea"></div>
 
+  <!-- Phase 2 Mission Result Banner (Passed / Failed) -->
+  <div id="missionResultBanner" class="mission-result hidden">
+    <div id="mrTitle" class="mr-title">🏆 MISSION PASSED</div>
+    <div id="mrSub" class="mr-sub">Reward secured</div>
+    <div class="mr-actions">
+      <button id="mrRetryBtn" class="btn-primary hidden" onclick="Game.retryLastMission()">🔄 RETRY MISSION</button>
+      <button class="btn-small" onclick="Game.dismissMissionResult()">CONTINUE</button>
+    </div>
+  </div>
+
   <!-- Phase 0 Diagnostics Overlay (Toggle via [F3] or 📊 DIAG) -->
   <div id="diagPanel" class="diag-panel hidden">
-    <div class="diag-head">📊 PHASE 0 DIAGNOSTICS <span id="diagModeTag">v15.1-p1</span></div>
+    <div class="diag-head">📊 PHASE 0 DIAGNOSTICS <span id="diagModeTag">v15.2-p2</span></div>
     <div id="diagBody">Collecting metrics...</div>
   </div>
 
@@ -271,8 +286,9 @@
           <h3>🔥 Today's 5 Rotating Operations</h3>
           <div id="dailyOpsList"></div>
           <h3>♾️ Endgame Modes</h3>
-          <button class="btn-danger full" onclick="Game.startEndlessSiege()">🎯 LAUNCH IGI ENDLESS AIRFIELD SIEGE</button>
-          <button class="btn-accent full" style="margin-top:8px" onclick="Game.startBankHeist()">🏦 TRIGGER CENTRAL GOLD BANK HEIST</button>
+          <button class="btn-primary full" onclick="Game.startBankHeist()">🏦 MULTI-STAGE CENTRAL GOLD BANK HEIST</button>
+          <button class="btn-accent full" style="margin-top:8px" onclick="Game.startIGIOperation()">🎯 OP SILENT RUNWAY (IGI STEALTH &amp; EXTRACT)</button>
+          <button class="btn-danger full" style="margin-top:8px" onclick="Game.startEndlessSiege()">♾️ LAUNCH IGI ENDLESS AIRFIELD SIEGE</button>
         </div>
         <div class="g-col">
           <h3>🏆 52-Week Free Mastery Pass</h3>
@@ -313,6 +329,7 @@
   <script src="js/world.js"></script>
   <script src="js/entities.js"></script>
   <script src="js/controls.js"></script>
+  <script src="js/missions.js"></script>
   <script src="js/engine.js"></script>
 </body>
 </html>

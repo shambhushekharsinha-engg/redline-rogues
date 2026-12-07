@@ -1,0 +1,6 @@
+# Add this step right after the Phase 1 GLB asset check in .github/workflows/ci.yml:
+      - name: Run Phase 2 core gameplay loop checks
+        run: |
+          if [ -f phase2/scripts/phase2_gameplay_check.py ]; then
+            python phase2/scripts/phase2_gameplay_check.py frontend
+          fi

@@ -305,9 +305,7 @@
       if (mode === 'race') {
         this.startRace('harbor_canyon');
       } else if (mode === 'igi') {
-        this.fastTravel(-1500, 1450, 'IGI Military Airfield');
-        this.selectWeapon(4);
-        this.toast('🎯 Deployed to IGI Airfield — Climb a Watchtower or shoot out CCTV cameras!');
+        this.startIGIOperation(true);
       } else {
         this.toast('🏙️ Welcome to Redline Rogues v14! Walk into the Gun Shop on your right or press [E] to hijack your Apex GT-R.');
       }
@@ -621,6 +619,7 @@
         this.spawnSparkBurst(hitPoint, 0x38bdf8, 12);
         this.reward(250, 40);
         this.addKillfeed('📹 CCTV CAMERA DISABLED (+250 🪙)');
+        if (global.MissionDirector) MissionDirector.onCCTVDisabled(this);
       } else if (hitAlarm) {
         hitAlarm.active = false;
         hitAlarm.mesh.material.color.setHex(0x22c55e);
@@ -628,6 +627,7 @@
         this.player.alarmActive = false;
         this.reward(400, 60);
         this.toast('🔓 IGI BASE ALARM SABOTAGED!');
+        if (global.MissionDirector) MissionDirector.onAlarmSabotaged(this);
       } else if (hitVehicle) {
         hitVehicle.hp -= weapon.dmg * dmgScale;
         this.spawnSparkBurst(hitPoint, 0xfacc15, 8);
@@ -802,6 +802,11 @@
       if (p.vehicle) {
         return { kind: 'exit_veh', label: `EXIT ${p.vehicle.spec.name}` };
       }
+      // Phase 2: Mission-specific interactive terminals (Bank Security, Vault Drill, Gold Loot, IGI Mainframe)
+      if (global.MissionDirector) {
+        const mAct = MissionDirector.findInteraction(this);
+        if (mAct) return mAct;
+      }
       // Nearby vehicle to hijack/enter
       let bestV = null, bestVD = 6.2;
       for (const v of this.vehicles) {
@@ -836,6 +841,10 @@
       if (!act) return;
       const p = this.player;
 
+      if (act.kind === 'mission_action' && global.MissionDirector) {
+        MissionDirector.handleInteraction(this, act);
+        return;
+      }
       if (act.kind === 'exit_veh') {
         const v = p.vehicle;
         p.vehicle = null;
@@ -872,6 +881,7 @@
         this.reward(450, 75);
         AudioFX.pickup();
         this.toast('🔓 Base Alarm Disabled Silently! +450 🪙');
+        if (global.MissionDirector) MissionDirector.onAlarmSabotaged(this);
       } else if (act.kind === 'pickup_wait') {
         this.toast(`⏳ ${act.target.label} ready in ${Math.ceil(act.target.cooldown)}s`);
       } else if (act.kind === 'pickup') {
@@ -896,7 +906,6 @@
           this.vehicles.forEach(v => { if (dist2D(v.x, v.z, p.x, p.z) < 40) v.hp = v.maxHp; });
           this.toast('🎨 Spray-n-Pay: Police Heat Wiped & Nearby Vehicles Repaired!');
         } else if (pk.action === 'heist' || pk.action === 'vault') {
-          pk.cooldown = 90;
           this.startBankHeist(pk);
         } else if (pk.action === 'bunker' || pk.action === 'intel') {
           pk.cooldown = 60;
@@ -1131,20 +1140,23 @@
     },
 
     startBankHeist(pk) {
-      this.closeModals();
-      const bank = GameData.ENTERABLE_BUILDINGS.find(b => b.id === 'bank');
-      if (!pk) {
-        this.fastTravel(bank.x, bank.z + 18, bank.name);
+      if (global.MissionDirector) {
+        MissionDirector.startBankHeist(this, !!pk);
       }
-      this.reward(4000, 320);
-      this.progressDaily('d_convoy', 1);
-      this.addWanted(4);
-      // Spawn SWAT response outside the bank!
-      for (let i = 0; i < 6; i++) {
-        this.spawnNPC('swat', bank.x + (i - 2.5) * 6, bank.z + 24 + (i % 2) * 8, 0);
+    },
+
+    startIGIOperation(teleport) {
+      if (global.MissionDirector) {
+        MissionDirector.startIGIOperation(this, teleport !== false);
       }
-      this.setMissionBanner('🏦 CENTRAL GOLD BANK HEIST!', 'Vault Cracked (+4,000 🪙)! Escape 4★ SWAT & Chopper to Spray-n-Pay!');
-      this.toast('🚨 VAULT CRACKED +4,000 🪙! 4-STAR SWAT LOCKDOWN!');
+    },
+
+    retryLastMission() {
+      if (global.MissionDirector) MissionDirector.retryLastMission(this);
+    },
+
+    dismissMissionResult() {
+      if (global.MissionDirector) MissionDirector.dismissResultBanner();
     },
 
     startEndlessSiege() {
@@ -1237,8 +1249,10 @@
       if (this.started && !this.hasOpenModal()) {
         this.updatePlayer(dt, rawDt);
         this.updateVehiclesAI(dt);
+        if (global.PoliceDirector) PoliceDirector.update(this, dt);
         this.updateNPCs(dt);
         this.updateRace(dt);
+        if (global.MissionDirector) MissionDirector.update(this, dt);
         this.updateProjectilesAndFX(dt);
         this.updateEnvironment(rawDt);
         this.updateCamera(rawDt);
@@ -1301,14 +1315,7 @@
         ip.classList.add('hidden');
       }
 
-      // Wanted Stars Decay when hidden
-      if (p.wanted > 0) {
-        p.wantedTimer -= dt;
-        if (p.wantedTimer <= 0) {
-          p.wanted = Math.max(0, p.wanted - 1);
-          p.wantedTimer = 28;
-        }
-      }
+      // Wanted escalation & evasion are driven by Phase 2 PoliceDirector (PURSUIT -> SEARCH -> ESCAPED)
 
       // Follow Shadow Light cleanly around player
       const sl = this.world.sunLight;
@@ -1439,29 +1446,44 @@
         p.nitro = Math.min(100, p.nitro + dt * (isDrift ? 16 : 4.5));
       }
 
+      // Phase 2 Tuned Vehicle Handling: crisp braking vs reverse, progressive traction & controlled drift recovery
+      const speedNorm = clamp(Math.abs(v.speed) / Math.max(1, maxSpd), 0, 1);
       if (move.y > 0.05) {
-        v.speed += v.spec.accel * move.y * engMult * dt;
+        // Torque curve: stronger off-the-line launch, smooth top-end pull
+        const torqueCurve = lerp(1.18, 0.52, speedNorm);
+        v.speed += v.spec.accel * torqueCurve * move.y * engMult * dt;
       } else if (move.y < -0.05) {
-        v.speed += (v.speed > 2 ? 68 : 26) * move.y * dt;
+        if (v.speed > 1.2) {
+          // Dedicated high-grip braking before shifting into reverse
+          v.speed = Math.max(0, v.speed + 82 * move.y * dt);
+        } else {
+          v.speed += 24 * move.y * dt;
+        }
       } else {
-        v.speed *= Math.pow(0.45, dt); // smooth rolling coast
+        // Natural rolling & aerodynamic drag
+        v.speed *= Math.pow(isDrift ? 0.34 : 0.56, dt);
       }
 
       const cap = isNitro ? maxSpd * 1.24 : maxSpd;
-      v.speed = clamp(v.speed, -26, cap);
+      v.speed = clamp(v.speed, -24, cap);
 
-      // Speed-Sensitive Steering Curve (ultra-responsive low speed, rock-steady at 300 km/h!)
-      const speedRatio = clamp(Math.abs(v.speed) / 65, 0, 1);
-      const steerSens = lerp(v.spec.handling * 1.05, v.spec.handling * 0.44, speedRatio) * handMult;
+      // Speed-Sensitive Steering Curve (responsive low speed, composed at 300+ km/h)
+      const speedRatio = clamp(Math.abs(v.speed) / 72, 0, 1);
+      const steerSens = lerp(v.spec.handling * 1.08, v.spec.handling * 0.42, speedRatio) * handMult;
       const dirSign = v.speed >= -0.5 ? 1 : -1;
-      if (Math.abs(v.speed) > 0.8) {
-        const turnBoost = isDrift ? 1.42 : 1.0;
-        v.yaw -= move.x * steerSens * turnBoost * dirSign * dt;
+      if (Math.abs(v.speed) > 0.6) {
+        const turnBoost = isDrift ? 1.38 : 1.0;
+        const targetSteer = move.x * steerSens * turnBoost * dirSign;
+        v.steerAngle = lerp(v.steerAngle || 0, targetSteer, Math.min(1, dt * 11));
+        v.yaw -= v.steerAngle * dt;
+      } else {
+        v.steerAngle = lerp(v.steerAngle || 0, 0, Math.min(1, dt * 10));
       }
 
-      // Controlled Drift Slip Angle + Tire Smoke + Skidmarks
-      const targetSlip = isDrift ? clamp(-move.x * 0.38, -0.42, 0.42) : 0;
-      v.driftSlip = lerp(v.driftSlip, targetSlip, Math.min(1, dt * 6.5));
+      // Controlled Drift Slip Angle + Progressive Counter-Steer Grip Recovery
+      const targetSlip = isDrift ? clamp(-move.x * 0.40, -0.44, 0.44) : 0;
+      const slipLerpRate = isDrift ? 5.2 : 8.5;
+      v.driftSlip = lerp(v.driftSlip, targetSlip, Math.min(1, dt * slipLerpRate));
       document.getElementById('driftBadge').classList.toggle('hidden', !isDrift);
       if (isDrift && Math.abs(move.x) > 0.2) {
         if (Math.random() < 0.35) this.spawnTireSmoke(v.x, v.z);
@@ -1617,20 +1639,9 @@
           v.z = lerp(v.z, tz, dt * 0.4);
           v.mesh.position.set(v.x, 0, v.z);
           v.mesh.rotation.y = v.yaw;
-        } else if (v.aiMode === 'police') {
-          if (p.wanted <= 0) { v.aiMode = 'traffic'; continue; }
-          const dx = p.x - v.x, dz = p.z - v.z;
-          const d = Math.hypot(dx, dz);
-          const des = Math.atan2(dx, dz);
-          v.yaw += angleDiff(v.yaw, des) * Math.min(1, dt * 3.5);
-          const spd = d > 16 ? 42 : 18;
-          v.x += Math.sin(v.yaw) * spd * dt;
-          v.z += Math.cos(v.yaw) * spd * dt;
-          v.mesh.position.set(v.x, 0, v.z);
-          v.mesh.rotation.y = v.yaw;
-          if (d < 5.5 && p.vehicle) {
-            p.vehicle.hp = Math.max(20, p.vehicle.hp - 12 * dt);
-          }
+        } else if (v.aiMode === 'police' || v.aiMode === 'chopper_police') {
+          // Handled by Phase 2 PoliceDirector (DETECTED / PURSUIT / SEARCH / ESCAPED)
+          continue;
         }
       }
     },
@@ -1650,6 +1661,7 @@
           this.alertGuardsInRadius(cam.x, cam.z, 75);
           if (!p.alarmActive) {
             p.alarmActive = true;
+            if (global.MissionDirector) MissionDirector.onAlarmTripped();
             this.toast('🚨 SPOTTED BY IGI CCTV! Shoot cameras or sabotage the Alarm Panel!');
           }
         }
@@ -1770,7 +1782,10 @@
       if (p.hp <= 0) {
         p.hp = p.maxHp;
         p.armor = 50;
-        this.clearWanted();
+        if (global.MissionDirector) MissionDirector.onPlayerDeath(this);
+        if (global.PoliceDirector) PoliceDirector.reset(this);
+        p.wanted = 0;
+        p.wantedTimer = 0;
         if (p.vehicle) this.handleInteract();
         p.x = -72; p.z = -18; p.y = 0; // Respawn outside Downtown Safehouse
         this.toast('🏥 WASTED — Respawned at Rogue Downtown Safehouse!');
@@ -2193,25 +2208,20 @@
     },
 
     addWanted(stars) {
-      this.player.wanted = clamp(this.player.wanted + stars, 0, 5);
-      this.player.wantedTimer = 32;
-      // Dispatch nearby police cruisers
-      for (const v of this.vehicles) {
-        if (v.spec.isPolice && v.alive && v !== this.player.vehicle && dist2D(v.x, v.z, this.player.x, this.player.z) < 420) {
-          v.aiMode = 'police';
-        }
-      }
-      if (this.player.wanted >= 2) {
-        const activeCops = this.vehicles.filter(v => v.aiMode === 'police' && v.alive).length;
-        if (activeCops < this.player.wanted) {
-          this.spawnVehicle('police', this.player.x + 75, this.player.z + 75, 0, 'police');
-        }
+      if (global.PoliceDirector) {
+        PoliceDirector.onWantedAdded(this, stars);
+      } else {
+        this.player.wanted = clamp(this.player.wanted + stars, 0, 5);
       }
     },
 
     clearWanted() {
-      this.player.wanted = 0;
-      this.player.wantedTimer = 0;
+      if (global.PoliceDirector) {
+        PoliceDirector.onHeatCleared(this, null);
+      } else {
+        this.player.wanted = 0;
+        this.player.wantedTimer = 0;
+      }
     },
 
     updateRankBadge() {
@@ -2331,12 +2341,16 @@
       const aLine = aStats
         ? `Assets: <b>${aStats.loaded}/${aStats.total}</b> GLB (${aStats.fallbacks} fb, ${aStats.mode})<br>`
         : '';
+      const p2Line = (global.MissionDirector && MissionDirector.getDiagSummary)
+        ? MissionDirector.getDiagSummary() + '<br>'
+        : '';
       body.innerHTML =
         `FPS: <b>${this.fpsSmooth.toFixed(1)}</b> (${this.frameMsSmooth.toFixed(1)} ms)<br>` +
         `Draw Calls: <b>${info.render.calls}</b> | Tris: <b>${(info.render.triangles / 1000).toFixed(1)}k</b><br>` +
         `VRAM: <b>${info.memory.geometries}</b> geo / <b>${info.memory.textures}</b> tex<br>` +
         `JS Heap: <b>${mem}</b> | DPR: <b>${this.renderer.getPixelRatio().toFixed(2)}</b><br>` +
         aLine +
+        p2Line +
         `Entities: <b>${aliveVeh}</b> veh / <b>${aliveNpcs}</b> npc / <b>${this.particles.length}</b> fx<br>` +
         `Quality: <b>${gfxNames[this.gfxQuality]}</b> | Pos: ${Math.round(this.player.x)}, ${Math.round(this.player.z)}`;
     },

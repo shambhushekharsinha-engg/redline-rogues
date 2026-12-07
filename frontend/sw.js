@@ -11,6 +11,7 @@ const ASSETS = [
   './js/world.js',
   './js/entities.js',
   './js/controls.js',
+  './js/missions.js',
   './js/engine.js'
 ];
 self.addEventListener('install', e => {
