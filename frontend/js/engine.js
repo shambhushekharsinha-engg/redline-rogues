@@ -96,9 +96,12 @@
     lastTime: 0,
     fpsSmooth: 60,
     frameMsSmooth: 16.6,
+    isMobile: false,
     showDiagnostics: false,
     contextLost: false,
     diagLastRender: 0,
+    hudLastRender: 0,
+    hudOverlayDirty: true,
     elapsed: 0,
     selectedBiomeTab: 0,
 
@@ -118,10 +121,11 @@
         return;
       }
 
+      this.isMobile = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 900);
       setBoot(25, 'Initializing ACES Filmic WebGL Renderer...');
       const canvas = document.getElementById('gameCanvas');
       try {
-        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !this.isMobile, powerPreference: 'high-performance' });
       } catch (err) {
         setBoot(25, '❌ WebGL is unavailable on this browser/device: ' + (err && err.message ? err.message : 'Init failed'));
         return;
@@ -235,6 +239,7 @@
       }
 
       this.buildModalContent();
+      this.applyGraphicsPreset(this.isMobile ? 0 : 2, true); // Phase 0.2 Fix (BUG-14): Auto-FAST on mobile
       this.selectWeapon(this.player.weaponIdx); // Phase 0 Fix (BUG-02): Sync HUD with active weapon
       this.updateRankBadge();                   // Phase 0 Fix (BUG-09): Restore saved Rank Badge
       this.updateHUD();
@@ -915,11 +920,15 @@
 
       if (this.player.vehicle && !this.player.vehicle.spec.isChopper) {
         this.player.vehicle.x = sx; this.player.vehicle.z = sz; this.player.vehicle.y = 0;
+        this.player.vehicle.vy = 0;
         this.player.vehicle.yaw = startYaw; this.player.vehicle.speed = 0;
+        document.getElementById('vehName').textContent = this.player.vehicle.spec.name;
       } else {
-        if (this.player.vehicle) {
+        if (this.player.vehicle && this.player.vehicle.spec.isChopper) {
           this.player.vehicle.aiMode = 'parked';
-          this.player.vehicle = null;
+          this.player.vehicle.y = 0; this.player.vehicle.vy = 0; this.player.vehicle.speed = 0;
+          this.player.vehicle.mesh.position.y = 0;
+          this.player.vehicle.mesh.rotation.x = 0; this.player.vehicle.mesh.rotation.z = 0;
         }
         const car = this.spawnVehicle('hypercar', sx, sz, startYaw, 'player', myPaint);
         this.player.vehicle = car;
@@ -1226,9 +1235,12 @@
         this.updateProjectilesAndFX(dt);
         this.updateEnvironment(rawDt);
         this.updateCamera(rawDt);
-        this.updateHUD();
         this.drawTacticalOverlay();
-        this.drawMinimap();
+        if (now - this.hudLastRender >= 100) {
+          this.hudLastRender = now;
+          this.updateHUD();
+          this.drawMinimap();
+        }
       } else {
         // Gentle orbital showcase on Boot screen
         const ang = this.elapsed * 0.14;
@@ -1380,29 +1392,31 @@
       const handMult = 1 + (this.save.upgrades.handling - 1) * 0.02;
 
       if (v.spec.isChopper) {
-        // Responsive Apache Strike Chopper Flight Physics
-        const lift = (Input.isJumpOrNitro() ? 30 : 0) - (Input.isChopperDescending() ? 24 : 0);
+        // Smooth Apache Strike Chopper Flight Physics + Live Airspeed / Altitude Readout
+        const lift = (Input.isJumpOrNitro() ? 28 : 0) - (Input.isChopperDescending() ? 22 : 0);
         v.vy = lerp(v.vy, lift, Math.min(1, dt * 5.5));
-        v.y = clamp(v.y + v.vy * dt, 0, 220);
+        v.y = clamp(v.y + v.vy * dt, 0, 180);
 
-        v.yaw -= move.x * 2.3 * dt;
-        const thrust = move.y * 88 * engMult;
-        v.speed = lerp(v.speed, thrust, Math.min(1, dt * 3.8));
+        v.yaw -= move.x * 2.1 * dt;
+        const thrust = move.y * 74 * engMult;
+        v.speed = lerp(v.speed, thrust, Math.min(1, dt * 3.2));
         v.x = clamp(v.x + Math.sin(v.yaw) * v.speed * dt, -2940, 2940);
         v.z = clamp(v.z + Math.cos(v.yaw) * v.speed * dt, -2940, 2940);
 
         v.mesh.position.set(v.x, v.y, v.z);
         v.mesh.rotation.y = v.yaw;
-        v.mesh.rotation.x = clamp(v.speed * 0.0045, -0.28, 0.32);
-        v.mesh.rotation.z = clamp(-move.x * 0.34, -0.42, 0.42);
-        v.refs.rotors.forEach(r => { r.rotation.y += dt * 28; });
+        v.mesh.rotation.x = clamp(v.speed * 0.0045, -0.25, 0.28);
+        v.mesh.rotation.z = clamp(-move.x * 0.28, -0.35, 0.35);
+        v.refs.rotors.forEach(r => { r.rotation.y += dt * 24; });
         p.x = v.x; p.y = v.y; p.z = v.z;
-        p.camYaw += angleDiff(p.camYaw, v.yaw + Math.PI) * Math.min(1, dt * 4.2);
-
-        const airKmh = Math.round(Math.hypot(v.speed, v.vy) * 3.6);
-        document.getElementById('speedNum').textContent = airKmh;
+        if (!Input.draggingLook) {
+          p.camYaw += angleDiff(p.camYaw, v.yaw + Math.PI) * Math.min(1, dt * 3.8);
+        }
+        const airSpdKmh = Math.round(Math.hypot(v.speed, v.vy) * 3.6);
+        document.getElementById('speedNum').textContent = airSpdKmh;
         document.getElementById('gearNum').textContent = `ALT ${Math.round(v.y)}m`;
         document.getElementById('vehHpFill').style.width = clamp((v.hp / v.maxHp) * 100, 0, 100) + '%';
+        document.getElementById('driftBadge').classList.add('hidden');
         return;
       }
 
@@ -1924,7 +1938,10 @@
     drawTacticalOverlay() {
       const ctx = this.hudCtx;
       const w = this.hudCanvas.width, h = this.hudCanvas.height;
-      ctx.clearRect(0, 0, w, h);
+      if (this.hudOverlayDirty) {
+        ctx.clearRect(0, 0, w, h);
+        this.hudOverlayDirty = false;
+      }
 
       let bestLock = null, bestScreenDist = 74;
       const vTmp = new THREE.Vector3();
@@ -1959,6 +1976,7 @@
         ctx.textAlign = 'center';
         const icon = npc.state === 'combat' ? '!' : (npc.alertLevel > 10 ? '?' : '');
         ctx.fillText(`${icon} ${npc.role.toUpperCase()} ${Math.round(d3d)}m`, sx, sy - 12);
+        this.hudOverlayDirty = true;
       }
 
       this.lockedTarget = bestLock;
@@ -1986,6 +2004,7 @@
           ctx.font = '900 15px Segoe UI';
           ctx.textAlign = 'center';
           ctx.fillText(ft.text, sx, sy);
+          this.hudOverlayDirty = true;
         }
         if (ft.life <= 0) this.floatingTexts.splice(i, 1);
       }
@@ -2319,18 +2338,55 @@
       const idx = this.timePresets.indexOf(preset);
       if (idx >= 0) this.timeIdx = idx;
       WorldBuilder.applyTimeOfDay(this.scene, this.world, preset);
+      if (this.gfxQuality === 0) {
+        this.scene.environment = null;
+      }
       const labels = { day: '☀️ DAY', sunset: '🌅 SUNSET', night: '🌙 NIGHT', storm: '⛈️ STORM' };
       document.getElementById('timeBtn').textContent = labels[preset] || '☀️ DAY';
     },
 
-    cycleGraphics() {
-      this.gfxQuality = (this.gfxQuality + 2) % 3; // 2->1->0->2
+    applyGraphicsPreset(qualityIdx, silent) {
+      this.gfxQuality = clamp(qualityIdx, 0, 2);
       const names = ['⚡ FAST', '💎 HIGH', '✨ ULTRA'];
-      const pr = [1.0, 1.5, Math.min(window.devicePixelRatio || 1, 2)][this.gfxQuality];
+      const dpr = window.devicePixelRatio || 1;
+      const pr = [
+        Math.min(dpr, this.isMobile ? 0.85 : 1.0),
+        Math.min(dpr, 1.25),
+        Math.min(dpr, 2.0)
+      ][this.gfxQuality];
       this.renderer.setPixelRatio(pr);
-      this.renderer.shadowMap.enabled = this.gfxQuality > 0;
-      document.getElementById('gfxBtn').textContent = names[this.gfxQuality];
-      this.toast(`Graphics Quality set to ${names[this.gfxQuality]}`);
+
+      const useShadows = this.gfxQuality > 0;
+      this.renderer.shadowMap.enabled = useShadows;
+      if (this.world && this.world.sunLight) {
+        this.world.sunLight.castShadow = useShadows;
+      }
+      if (this.world) {
+        // In FAST mode, disable PMREM environment map lookup on PBR fragments for a big mobile GPU boost
+        this.scene.environment = this.gfxQuality === 0 ? null : this.world.envTex;
+      }
+      this.camera.far = [1600, 3200, 6500][this.gfxQuality];
+      this.camera.updateProjectionMatrix();
+
+      const btn = document.getElementById('gfxBtn');
+      if (btn) btn.textContent = names[this.gfxQuality];
+      if (!silent) {
+        this.toast(`Graphics Quality set to ${names[this.gfxQuality]} (DPR ${pr.toFixed(2)})`);
+      }
+    },
+
+    cycleGraphics() {
+      const next = (this.gfxQuality + 2) % 3; // 2->1->0->2
+      this.applyGraphicsPreset(next, false);
+    },
+
+    toggleMobileMenu(force) {
+      const drawer = document.getElementById('extraPills');
+      const btn = document.getElementById('morePillsBtn');
+      if (!drawer) return;
+      const open = force !== undefined ? force : !drawer.classList.contains('open');
+      drawer.classList.toggle('open', open);
+      if (btn) btn.classList.toggle('on', open);
     },
 
     // Modals & UI Rendering
@@ -2356,6 +2412,7 @@
 
     closeModals() {
       document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
+      this.toggleMobileMenu(false);
     },
 
     buildModalContent() {

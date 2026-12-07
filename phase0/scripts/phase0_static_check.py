@@ -135,6 +135,8 @@ def main():
         ("BUG-10 Save sanitizer & schema", "sanitizeSave(" in eng and "schemaVersion" in eng),
         ("BUG-11 Safe SW registration", "navigator.serviceWorker.register" in eng),
         ("BUG-12 Live Diagnostics panel", "renderDiagnostics()" in eng and 'id="diagPanel"' in idx),
+        ("BUG-13 Mobile HUD drawer & primary pills", "toggleMobileMenu" in eng and 'id="morePillsBtn"' in idx and 'id="extraPills"' in idx),
+        ("BUG-14 Mobile auto-FAST & GPU scaling", "applyGraphicsPreset(" in eng and "this.isMobile ? 0 : 2" in eng and "hudLastRender" in eng),
     ]
     for name, ok in guards:
         if ok:

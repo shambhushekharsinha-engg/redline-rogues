@@ -25,9 +25,10 @@ html, body {
 }
 #nvgOverlay {
   position: fixed; inset: 0; pointer-events: none; z-index: 2; opacity: 0; transition: opacity 0.2s;
-  background: radial-gradient(circle, rgba(16,185,129,0.22) 0%, rgba(2,44,24,0.58) 100%), repeating-linear-gradient(0deg, rgba(0,255,128,0.08) 0px, rgba(0,255,128,0.08) 1px, transparent 1px, transparent 3px);
-  box-shadow: inset 0 0 160px rgba(0, 20, 10, 0.9);
-  backdrop-filter: contrast(1.25) brightness(1.1) hue-rotate(85deg) saturate(1.7);
+  background:
+    repeating-linear-gradient(0deg, rgba(16,185,129,0.28) 0px, rgba(16,185,129,0.28) 2px, rgba(2,44,34,0.42) 2px, rgba(2,44,34,0.42) 4px),
+    radial-gradient(circle at center, rgba(16,185,129,0.22) 25%, rgba(2,28,18,0.72) 100%);
+  box-shadow: inset 0 0 150px rgba(0, 20, 10, 0.92);
 }
 #nvgOverlay.active { opacity: 1; }
 
@@ -160,13 +161,12 @@ button:active { transform: scale(0.96); }
 .mb-title { font-size: 12px; font-weight: 900; color: #fb923c; letter-spacing: 0.7px; }
 .mb-desc { font-size: 11px; color: #e2e8f0; margin-top: 2px; }
 .race-hud {
-  display: flex; gap: 14px; background: rgba(7,11,20,0.88); border: 1px solid #38bdf8;
-  padding: 6px 14px; border-radius: 10px;
+  display: flex; align-items: center; gap: 12px; background: rgba(7,11,20,0.9); border: 1px solid #38bdf8;
+  padding: 6px 12px; border-radius: 10px; max-width: 100%; white-space: nowrap;
 }
-.rh-item { text-align: center; }
+.rh-item { text-align: center; min-width: 44px; }
 .rh-item small { display: block; font-size: 9px; color: #94a3b8; }
-.rh-item b { font-size: 14px; color: #f8fafc; white-space: nowrap; }
-#raceTrackName { display: inline-block; max-width: 140px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.rh-item b { font-size: 13px; color: #f8fafc; display: block; max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stealth-pill {
   font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 999px;
   background: rgba(15,23,42,0.88); border: 1px solid rgba(34,197,94,0.5);
@@ -203,8 +203,9 @@ button:active { transform: scale(0.96); }
 
 /* Toasts */
 #toastArea {
-  position: fixed; top: 165px; left: 50%; transform: translateX(-50%); z-index: 15;
+  position: fixed; top: 152px; left: 50%; transform: translateX(-50%); z-index: 15;
   display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
+  max-width: 92vw;
 }
 .toast {
   background: rgba(15,23,42,0.94); border: 1px solid #facc15; color: #fef08a;
@@ -327,12 +328,85 @@ button:active { transform: scale(0.96); }
 .save-btns { display: flex; gap: 8px; }
 .sync-note { font-size: 11px; color: #94a3b8; margin-top: 6px; }
 
-@media (max-width: 760px) {
-  .minimap-wrap { width: 96px; height: 96px; }
-  .vitals-panel { min-width: 148px; padding: 6px 8px; }
+.mobile-menu-btn { display: none; }
+.extra-pills { display: contents; }
+
+@media (pointer: coarse) {
+  .desktop-only { display: none !important; }
+}
+
+@media (max-width: 860px) {
+  /* Phase 0.2 Fix (BUG-13 & BUG-14): Keep all primary buttons visible in mobile portrait & disable heavy blur over WebGL */
+  .vitals-panel, .mission-banner, .pill, .weapon-dock, .speedo-dock {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  #topHud {
+    top: 6px; left: 6px; right: 6px;
+    flex-wrap: wrap; row-gap: 6px; column-gap: 6px;
+  }
+  .hud-left-cluster { gap: 6px; flex: 0 1 auto; }
+  .minimap-wrap { width: 66px; height: 66px; border-radius: 10px; }
+  .minimap-label { font-size: 7px; padding: 1px 2px; }
+  .minimap-hint { display: none; }
+  .vitals-panel { min-width: 118px; padding: 5px 7px; border-radius: 10px; }
+  .wanted-row { font-size: 11px; letter-spacing: 1px; margin-bottom: 3px; }
+  .bar-row { font-size: 9px; gap: 4px; margin-bottom: 2px; }
+  .bar-bg { height: 5px; }
+  .currency-row { font-size: 9px; gap: 5px; margin-top: 3px; }
+
+  .hud-right-cluster {
+    flex: 1 1 auto; max-width: none; min-width: 130px;
+    position: relative; align-items: flex-end;
+  }
+  .quick-pills { justify-content: flex-end; gap: 4px; }
+  .pill { padding: 5px 7px; font-size: 10px; border-radius: 7px; }
+  .mobile-menu-btn { display: inline-flex; align-items: center; background: rgba(249,115,22,0.28); border-color: #fb923c; color: #fff; }
+  .extra-pills {
+    display: none;
+    position: absolute; top: 100%; right: 0; margin-top: 6px; z-index: 30;
+    width: min(260px, 86vw);
+    background: rgba(10, 15, 28, 0.96); border: 1px solid rgba(56,189,248,0.45);
+    border-radius: 12px; padding: 8px; gap: 6px;
+    flex-wrap: wrap; justify-content: flex-end;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.85);
+  }
+  .extra-pills.open { display: flex; }
+
+  .hud-center-cluster {
+    order: 3; width: 100%; max-width: 100%;
+    flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 4px;
+  }
+  .mission-banner { padding: 4px 10px; border-radius: 8px; max-width: 100%; }
+  .mb-title { font-size: 10px; }
+  .mb-desc { display: none; }
+  #toastArea { top: 126px; }
+  .toast { font-size: 11px; padding: 5px 11px; }
+
+  .diag-panel {
+    left: 6px; top: 112px; min-width: 188px; font-size: 10px; padding: 6px 8px;
+  }
+
   .map-layout, .garage-grid { grid-template-columns: 1fr; }
-  .weapon-dock { transform: scale(0.86); transform-origin: bottom center; }
-  .pill { padding: 4px 7px; font-size: 10px; }
+}
+
+@media (max-width: 640px) {
+  /* Keep bottom weapon dock / speedo clear of left analog stick & right touch buttons in portrait */
+  #bottomHud { bottom: 168px; width: 96vw; display: flex; justify-content: center; pointer-events: none; }
+  .weapon-dock {
+    pointer-events: auto; padding: 4px 6px; gap: 4px; transform: none;
+    max-width: 100%; overflow-x: auto;
+  }
+  .w-slot { width: 38px; height: 38px; font-size: 13px; border-radius: 8px; flex-shrink: 0; }
+  .w-slot small { font-size: 7px; }
+  .ammo-readout { min-width: 82px; font-size: 10px; padding-left: 6px; }
+  .ammo-readout b { font-size: 10px; }
+  .speedo-dock { pointer-events: auto; min-width: 210px; padding: 6px 12px; gap: 10px; }
+  .speedo-num { font-size: 28px; }
+  #interactPrompt { bottom: 224px; padding: 6px 12px; }
+  #joyBase { left: 14px; bottom: 18px; width: 112px; height: 112px; }
+  #joyKnob { width: 46px; height: 46px; }
+  .touch-actions { right: 10px; bottom: 12px; transform: scale(0.9); transform-origin: bottom right; }
 }
 
 

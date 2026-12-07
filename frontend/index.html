@@ -106,18 +106,21 @@
     <!-- Top Right Quick Bar -->
     <div class="hud-right-cluster">
       <div class="quick-pills">
-        <button class="pill" onclick="Game.toggleModal('campaignModal')">📖 50 CH</button>
-        <button class="pill" onclick="Game.toggleModal('mapModal')">🗺️ MAP</button>
-        <button class="pill" onclick="Game.toggleModal('garageModal')">🔧 GARAGE</button>
-        <button class="pill" onclick="Game.toggleModal('dailyModal')">📋 DAILY</button>
-        <button class="pill" id="timeBtn" onclick="Game.cycleTimeOfDay()">☀️ DAY</button>
-        <button class="pill" id="gfxBtn" onclick="Game.cycleGraphics()">✨ ULTRA</button>
-        <button class="pill" id="assistBtn" onclick="Game.toggleAimAssist()">🤖 ASSIST: ON</button>
-        <button class="pill" id="camBtn" onclick="Game.toggleCameraView()">👁️ 3RD</button>
-        <button class="pill" id="nvgBtn" onclick="Game.toggleNVG()">🟢 NVG</button>
-        <button class="pill" id="lockMouseBtn" onclick="Game.togglePointerLock()">🔓 LOCK AIM [L]</button>
-        <button class="pill" id="audioBtn" onclick="Game.toggleAudio()">🔊 SFX</button>
-        <button class="pill" id="diagBtn" onclick="Game.toggleDiagnostics()">📊 DIAG</button>
+        <button class="pill primary-mob" onclick="Game.toggleModal('mapModal')">🗺️ MAP</button>
+        <button class="pill primary-mob" id="gfxBtn" onclick="Game.cycleGraphics()">✨ ULTRA</button>
+        <button class="pill primary-mob" id="diagBtn" onclick="Game.toggleDiagnostics()">📊 DIAG</button>
+        <button class="pill mobile-menu-btn" id="morePillsBtn" onclick="Game.toggleMobileMenu()">⚙️ MENU</button>
+        <div id="extraPills" class="extra-pills">
+          <button class="pill" onclick="Game.toggleModal('campaignModal')">📖 50 CH</button>
+          <button class="pill" onclick="Game.toggleModal('garageModal')">🔧 GARAGE</button>
+          <button class="pill" onclick="Game.toggleModal('dailyModal')">📋 DAILY</button>
+          <button class="pill" id="timeBtn" onclick="Game.cycleTimeOfDay()">☀️ DAY</button>
+          <button class="pill" id="assistBtn" onclick="Game.toggleAimAssist()">🤖 ASSIST: ON</button>
+          <button class="pill" id="camBtn" onclick="Game.toggleCameraView()">👁️ 3RD</button>
+          <button class="pill" id="nvgBtn" onclick="Game.toggleNVG()">🟢 NVG</button>
+          <button class="pill desktop-only" id="lockMouseBtn" onclick="Game.togglePointerLock()">🔓 LOCK AIM [L]</button>
+          <button class="pill" id="audioBtn" onclick="Game.toggleAudio()">🔊 SFX</button>
+        </div>
       </div>
       <div id="killfeed"></div>
     </div>
@@ -134,7 +137,7 @@
 
   <!-- Phase 0 Diagnostics Overlay (Toggle via [F3] or 📊 DIAG) -->
   <div id="diagPanel" class="diag-panel hidden">
-    <div class="diag-head">📊 PHASE 0 DIAGNOSTICS <span id="diagModeTag">v15-phase0</span></div>
+    <div class="diag-head">📊 PHASE 0 DIAGNOSTICS <span id="diagModeTag">v15-p0.2</span></div>
     <div id="diagBody">Collecting metrics...</div>
   </div>
 
