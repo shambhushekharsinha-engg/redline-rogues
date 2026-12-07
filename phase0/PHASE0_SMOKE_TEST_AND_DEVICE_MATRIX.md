@@ -8,7 +8,7 @@ Run this checklist on **at least 1 Desktop browser** and **1 physical Android ph
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | Desktop PC (Windows) | Chrome / Edge | 1920×1080 (DPR 1.25) | ULTRA | <2s | 76.8–90.0 | _TBD_ | 243 | 1231 / 26 | PASS | 0 console errors; JS Heap 28.6–38.1 MB |
 | Android Phone (Before P0.2) | Mobile Chrome (Desktop Site) | DPR 2.00 | ULTRA | _TBD_ | 7.7 (135ms) | — | 122 | 680 / 23 | FAIL (Fixed in P0.2) | Mobile HUD clipped + ULTRA default too heavy on mobile GPU |
-| Android Phone (After P0.2) | Mobile Chrome (Mobile View) | DPR 0.85 | FAST (Auto) | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | Re-test after Phase 0.2 hotfix |
+| Android Phone (After P0.2) | Mobile Chrome (Mobile View) | DPR 0.85 | FAST (Auto) | <2s | 58.8 (17.0ms) | _TBD_ | 112 | 583 / 19 | PASS (Sky fixed in P0.3) | JS Heap 16.3 MB; ~2-3 FPS dip across presets |
 | Android Phone (After P0.2) | Telegram Mini App | DPR 0.85 | FAST (Auto) | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | Re-test after Phase 0.2 hotfix |
 | Android Phone (After P0.2) | Telegram Mini App | DPR 1.25 | HIGH | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | Re-test after Phase 0.2 hotfix |
 

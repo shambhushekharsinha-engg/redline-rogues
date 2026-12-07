@@ -391,8 +391,8 @@ button:active { transform: scale(0.96); }
 }
 
 @media (max-width: 640px) {
-  /* Keep bottom weapon dock / speedo clear of left analog stick & right touch buttons in portrait */
-  #bottomHud { bottom: 168px; width: 96vw; display: flex; justify-content: center; pointer-events: none; }
+  /* Phase 0.3 Fix (BUG-16): Keep bottom weapon dock / speedo completely clear of .t-slow & touch arc */
+  #bottomHud { bottom: 196px; width: 96vw; display: flex; justify-content: center; pointer-events: none; }
   .weapon-dock {
     pointer-events: auto; padding: 4px 6px; gap: 4px; transform: none;
     max-width: 100%; overflow-x: auto;
@@ -403,7 +403,7 @@ button:active { transform: scale(0.96); }
   .ammo-readout b { font-size: 10px; }
   .speedo-dock { pointer-events: auto; min-width: 210px; padding: 6px 12px; gap: 10px; }
   .speedo-num { font-size: 28px; }
-  #interactPrompt { bottom: 224px; padding: 6px 12px; }
+  #interactPrompt { bottom: 252px; padding: 6px 12px; }
   #joyBase { left: 14px; bottom: 18px; width: 112px; height: 112px; }
   #joyKnob { width: 46px; height: 46px; }
   .touch-actions { right: 10px; bottom: 12px; transform: scale(0.9); transform-origin: bottom right; }

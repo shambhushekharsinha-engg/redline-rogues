@@ -137,6 +137,8 @@ def main():
         ("BUG-12 Live Diagnostics panel", "renderDiagnostics()" in eng and 'id="diagPanel"' in idx),
         ("BUG-13 Mobile HUD drawer & primary pills", "toggleMobileMenu" in eng and 'id="morePillsBtn"' in idx and 'id="extraPills"' in idx),
         ("BUG-14 Mobile auto-FAST & GPU scaling", "applyGraphicsPreset(" in eng and "this.isMobile ? 0 : 2" in eng and "hudLastRender" in eng),
+        ("BUG-15 Sky dome camera.far scaling", "skyMesh.scale.setScalar" in eng),
+        ("BUG-16 Portrait weapon dock clearance", "bottom: 196px" in open(os.path.join(root, "css/style.css"), encoding="utf-8").read()),
     ]
     for name, ok in guards:
         if ok:

@@ -694,6 +694,7 @@
         world.sunOrb.material.color.setHex(0xfff7cc);
         world.sunOrb.position.set(1700, 2200, 1200);
         scene.fog = new THREE.FogExp2(0xaad5f5, 0.00042);
+        scene.background = new THREE.Color(0x5eb3e8);
       } else if (preset === 'sunset') {
         world.sunLight.color.setHex(0xff8c42);
         world.sunLight.intensity = 1.3;
@@ -703,6 +704,7 @@
         world.sunOrb.material.color.setHex(0xff6b2b);
         world.sunOrb.position.set(-2200, 720, -1400);
         scene.fog = new THREE.FogExp2(0xc26a4a, 0.00055);
+        scene.background = new THREE.Color(0x8c3d2b);
       } else if (preset === 'night') {
         world.sunLight.color.setHex(0x7dd3fc);
         world.sunLight.intensity = 0.52;
@@ -712,6 +714,7 @@
         world.sunOrb.material.color.setHex(0xe2f1ff);
         world.sunOrb.position.set(1400, 2000, -1600);
         scene.fog = new THREE.FogExp2(0x070e1f, 0.00062);
+        scene.background = new THREE.Color(0x071024);
       } else { // storm
         world.sunLight.color.setHex(0x94a3b8);
         world.sunLight.intensity = 0.65;
@@ -721,6 +724,7 @@
         world.sunOrb.material.color.setHex(0x64748b);
         world.sunOrb.position.set(600, 1800, 800);
         scene.fog = new THREE.FogExp2(0x283548, 0.00088);
+        scene.background = new THREE.Color(0x283548);
       }
 
       const isDark = (preset === 'night' || preset === 'sunset' || preset === 'storm');

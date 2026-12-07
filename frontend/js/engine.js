@@ -2341,6 +2341,14 @@
       if (this.gfxQuality === 0) {
         this.scene.environment = null;
       }
+      if (this.world && this.world.sunOrb) {
+        const orbDist = this.camera.far * 0.74;
+        const dir = this.world.sunOrb.position.clone().normalize();
+        if (dir.lengthSq() > 0.01) {
+          this.world.sunOrb.position.copy(dir.multiplyScalar(orbDist));
+          this.world.sunOrb.scale.setScalar(orbDist / 3000);
+        }
+      }
       const labels = { day: '☀️ DAY', sunset: '🌅 SUNSET', night: '🌙 NIGHT', storm: '⛈️ STORM' };
       document.getElementById('timeBtn').textContent = labels[preset] || '☀️ DAY';
     },
@@ -2365,8 +2373,21 @@
         // In FAST mode, disable PMREM environment map lookup on PBR fragments for a big mobile GPU boost
         this.scene.environment = this.gfxQuality === 0 ? null : this.world.envTex;
       }
-      this.camera.far = [1600, 3200, 6500][this.gfxQuality];
+      this.camera.far = [1800, 3400, 6500][this.gfxQuality];
       this.camera.updateProjectionMatrix();
+      // Phase 0.3 Fix (BUG-15): Keep sky dome & sun orb inside camera.far so sky never clips black in FAST/HIGH
+      if (this.world && this.world.skyMesh) {
+        const skyScale = (this.camera.far * 0.82) / 5200;
+        this.world.skyMesh.scale.setScalar(skyScale);
+      }
+      if (this.world && this.world.sunOrb) {
+        const orbDist = this.camera.far * 0.74;
+        const dir = this.world.sunOrb.position.clone().normalize();
+        if (dir.lengthSq() > 0.01) {
+          this.world.sunOrb.position.copy(dir.multiplyScalar(orbDist));
+          this.world.sunOrb.scale.setScalar(orbDist / 3000);
+        }
+      }
 
       const btn = document.getElementById('gfxBtn');
       if (btn) btn.textContent = names[this.gfxQuality];
