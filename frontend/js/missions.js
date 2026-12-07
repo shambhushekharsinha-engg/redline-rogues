@@ -342,7 +342,15 @@
       this.clearMarkers(game);
       this.setProgressUI(false);
       this.active = null;
-      this.spawnedNpcs = [];
+      if (this.spawnedNpcs.length) {
+        const owned = new Set(this.spawnedNpcs);
+        for (const npc of this.spawnedNpcs) {
+          npc.alive = false;
+          if (npc.mesh && npc.mesh.parent) game.scene.remove(npc.mesh);
+        }
+        game.npcs = game.npcs.filter(n => !owned.has(n));
+        this.spawnedNpcs = [];
+      }
       game.clearWaypoint();
     },
 
