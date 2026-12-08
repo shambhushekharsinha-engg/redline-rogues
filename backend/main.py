@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Query, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -14,6 +14,7 @@ from pydantic import BaseModel
 
 from anti_bot import audit_run_telemetry, generate_visual_captcha, issue_run_token, verify_run_token
 from cloud_save_sqlite import CloudSaveError, SQLiteCloudSaveStore
+from refresh_sessions import RefreshSessionError, RefreshSessionStore
 from auth import (
     create_magic_link_token,
     create_token,
@@ -53,6 +54,7 @@ app.add_middleware(
 
 db = Database()
 cloud_save_store = SQLiteCloudSaveStore(db._target)
+refresh_store = RefreshSessionStore(db._target)
 campaign = CampaignStore()
 squads = SquadRoomManager()
 world_hub = GlobalWorldHub()
@@ -241,8 +243,24 @@ def get_catalog():
 
 
 # ---------------- Auth ----------------
+def _set_refresh_cookie(response: Response, raw_token: str) -> None:
+    response.set_cookie(
+        key="rr_refresh_token",
+        value=raw_token,
+        httponly=True,
+        samesite="lax",
+        secure=(os.getenv("RR_ENV", "development").lower() == "production"),
+        path="/api/auth",
+        max_age=30 * 86400,
+    )
+
+
+def _clear_refresh_cookie(response: Response) -> None:
+    response.delete_cookie(key="rr_refresh_token", path="/api/auth")
+
+
 @app.post("/api/auth/register")
-def register(req: RegisterReq):
+def register(req: RegisterReq, response: Response):
     email = req.email.strip().lower()
     if "@" not in email or len(req.password) < 6:
         raise HTTPException(status_code=400, detail="Valid email and 6+ char password required.")
@@ -256,32 +274,37 @@ def register(req: RegisterReq):
         home_city=req.home_city,
         referral_code_used=req.referral_code,
     )
-    token = create_token({"sub": bundle["user"]["user_id"], "provider": "email"})
+    uid = bundle["user"]["user_id"]
+    token = create_token({"sub": uid, "provider": "email"})
+    _set_refresh_cookie(response, refresh_store.issue(uid, "email")["refresh_token"])
     return {"access_token": token, "profile": bundle}
 
 
 @app.post("/api/auth/login")
-def login(req: LoginReq):
+def login(req: LoginReq, response: Response):
     email = req.email.strip().lower()
     ident = db.find_identity("email", email)
     if not ident or not ident.get("password_hash") or not verify_password(req.password, ident["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid email or password.")
     bundle = db.get_user_bundle(ident["user_id"])
     token = create_token({"sub": ident["user_id"], "provider": "email"})
+    _set_refresh_cookie(response, refresh_store.issue(ident["user_id"], "email")["refresh_token"])
     return {"access_token": token, "profile": bundle}
 
 
 @app.post("/api/auth/guest")
-def guest_login():
+def guest_login(response: Response):
     import secrets
     gid = f"guest_{secrets.token_hex(6)}"
     bundle = db.create_user(runner_name="Rogue_" + gid[-4:].upper(), provider="guest", provider_user_id=gid)
-    token = create_token({"sub": bundle["user"]["user_id"], "provider": "guest"})
+    uid = bundle["user"]["user_id"]
+    token = create_token({"sub": uid, "provider": "guest"})
+    _set_refresh_cookie(response, refresh_store.issue(uid, "guest")["refresh_token"])
     return {"access_token": token, "profile": bundle}
 
 
 @app.post("/api/auth/telegram")
-def telegram_auth(req: TelegramAuthReq):
+def telegram_auth(req: TelegramAuthReq, response: Response):
     bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "")
     parsed = verify_telegram_init_data(req.init_data, bot_token)
     if not parsed or "user" not in parsed:
@@ -294,8 +317,31 @@ def telegram_auth(req: TelegramAuthReq):
     else:
         name = tg_user.get("first_name") or tg_user.get("username") or "TelegramRunner"
         bundle = db.create_user(runner_name=name, provider="telegram", provider_user_id=tg_id)
-    token = create_token({"sub": bundle["user"]["user_id"], "provider": "telegram"})
+    uid = bundle["user"]["user_id"]
+    token = create_token({"sub": uid, "provider": "telegram"})
+    _set_refresh_cookie(response, refresh_store.issue(uid, "telegram")["refresh_token"])
     return {"access_token": token, "profile": bundle}
+
+
+@app.post("/api/auth/refresh")
+def refresh_access_token(response: Response, rr_refresh_token: Optional[str] = Cookie(default=None)):
+    if not rr_refresh_token:
+        raise HTTPException(status_code=401, detail="Missing refresh token cookie.")
+    try:
+        rotated = refresh_store.rotate(rr_refresh_token)
+    except RefreshSessionError as exc:
+        _clear_refresh_cookie(response)
+        raise HTTPException(status_code=exc.status_code, detail={"code": exc.code, "message": str(exc)})
+    _set_refresh_cookie(response, rotated["refresh_token"])
+    access_token = create_token({"sub": rotated["user_id"], "provider": rotated["session_kind"]})
+    return {"access_token": access_token, "token_type": "bearer", "user_id": rotated["user_id"]}
+
+
+@app.post("/api/auth/logout")
+def logout(response: Response, rr_refresh_token: Optional[str] = Cookie(default=None)):
+    refresh_store.revoke(rr_refresh_token)
+    _clear_refresh_cookie(response)
+    return {"ok": True}
 
 
 @app.post("/api/auth/magic-link")
