@@ -265,6 +265,28 @@ class TestSQLiteCloudSaveStage1(unittest.TestCase):
         self.assertEqual(results.count(2), 1)
         self.assertEqual(results.count("STALE_VERSION"), 1)
 
+    def test_fresh_database_init_runs_phase4_migration_and_repeat_is_harmless(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            fresh_path = Path(td) / "fresh_app.db"
+            Database(str(fresh_path))
+            Database(str(fresh_path))
+            conn = sqlite3.connect(fresh_path)
+            try:
+                tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                for expected in ("browser_game_saves", "cloud_save_requests", "auth_refresh_sessions", "schema_migrations"):
+                    self.assertIn(expected, tables)
+                versions = [r[0] for r in conn.execute("SELECT version FROM schema_migrations ORDER BY version")]
+                self.assertEqual(versions, [1])
+            finally:
+                conn.close()
+
+    def test_catalog_version_is_persisted_separately_from_schema_version(self):
+        out = self.store.initialize(self.user_id, rid("init-cat"))
+        save = out["browser_save"]
+        self.assertEqual(save["schemaVersion"], 1)
+        self.assertEqual(save["catalogVersion"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

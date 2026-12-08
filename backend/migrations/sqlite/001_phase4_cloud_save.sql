@@ -1,6 +1,7 @@
 CREATE TABLE IF NOT EXISTS browser_game_saves (
     user_id TEXT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
     schema_version INTEGER NOT NULL DEFAULT 1 CHECK (schema_version = 1),
+    catalog_version INTEGER NOT NULL DEFAULT 1 CHECK (catalog_version >= 1),
     version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
     cash INTEGER NOT NULL CHECK (cash BETWEEN 0 AND 999999999),
     rep INTEGER NOT NULL CHECK (rep BETWEEN 0 AND 999999999),

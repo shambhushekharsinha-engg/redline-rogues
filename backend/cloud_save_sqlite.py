@@ -15,9 +15,13 @@ from typing import Any, Dict, Optional
 MIGRATION_VERSION = 1
 MIGRATION_NAME = "001_phase4_cloud_save"
 MIGRATION_FILE = Path(__file__).parent / "migrations" / "sqlite" / "001_phase4_cloud_save.sql"
+# Separate from schemaVersion (save format): catalogVersion tracks game content allowlists
+# (PAINT_IDS, DAILY_TARGETS, UPGRADE_KEYS) so future catalog updates can validate or migrate older saves.
+CATALOG_VERSION = 1
 
 DEFAULT_SAVE: Dict[str, Any] = {
     "schemaVersion": 1,
+    "catalogVersion": CATALOG_VERSION,
     "cash": 3500,
     "rep": 0,
     "paintId": "crimson",
@@ -198,6 +202,7 @@ class SQLiteCloudSaveStore:
     def _save_dict(row: sqlite3.Row) -> Dict[str, Any]:
         return {
             "schemaVersion": row["schema_version"],
+            "catalogVersion": row["catalog_version"],
             "version": row["version"],
             "cash": row["cash"],
             "rep": row["rep"],
@@ -254,11 +259,11 @@ class SQLiteCloudSaveStore:
     def _insert_save(self, conn: sqlite3.Connection, user_id: str, save: Dict[str, Any], version: int = 1) -> None:
         conn.execute(
             """INSERT INTO browser_game_saves
-               (user_id,schema_version,version,cash,rep,paint_id,upgrades_json,completed_parts_json,
+               (user_id,schema_version,catalog_version,version,cash,rep,paint_id,upgrades_json,completed_parts_json,
                 daily_period_kind,daily_period_key,daily_progress_json,daily_claimed_json,pass_xp,endless_best,
                 trust_status,updated_at)
-               VALUES(?,1,?,?,?,?,?,?, 'legacy_lifetime','legacy-v1',?,?,?,?,'unverified_browser',?)""",
-            (user_id, version, save["cash"], save["rep"], save["paintId"], _canonical(save["upgrades"]),
+               VALUES(?,1,?,?,?,?,?,?,?, 'legacy_lifetime','legacy-v1',?,?,?,?,'unverified_browser',?)""",
+            (user_id, CATALOG_VERSION, version, save["cash"], save["rep"], save["paintId"], _canonical(save["upgrades"]),
              _canonical(save["completedParts"]), _canonical(save["dailyProgress"]),
              _canonical(save["dailyClaimed"]), save["passXP"], save["endlessBest"], _now()),
         )
