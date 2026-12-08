@@ -11,6 +11,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from db_backend import CompatConnection, is_integrity_error, open_connection, parse_database_target
+
 
 MIGRATION_DIR = Path(__file__).parent / "migrations" / "sqlite"
 MIGRATION_VERSION = 1
@@ -146,19 +148,19 @@ def validate_save(value: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def apply_sqlite_migrations(db_path: str) -> None:
-    """Apply ordered SQLite migrations transactionally; safe to call repeatedly."""
-    conn = sqlite3.connect(db_path, timeout=15, isolation_level=None)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys=ON")
-    conn.execute("PRAGMA busy_timeout=5000")
+    """Apply ordered SQLite/PostgreSQL migrations transactionally; safe to call repeatedly."""
+    dialect, _ = parse_database_target(db_path)
+    conn = open_connection(db_path, autocommit_sqlite=True)
     try:
-        conn.execute("BEGIN IMMEDIATE")
+        conn.begin_immediate()
         conn.execute("""CREATE TABLE IF NOT EXISTS schema_migrations (
             version INTEGER PRIMARY KEY,
             name TEXT NOT NULL,
             applied_at TEXT NOT NULL
         )""")
-        for version, name, path in MIGRATIONS:
+        mig_dir = MIGRATION_DIR if dialect == "sqlite" else (Path(__file__).parent / "migrations" / "postgres")
+        for version, name, sqlite_path in MIGRATIONS:
+            path = sqlite_path if dialect == "sqlite" else (mig_dir / sqlite_path.name)
             row = conn.execute("SELECT name FROM schema_migrations WHERE version=?", (version,)).fetchone()
             if row:
                 if row["name"] != name:
@@ -194,12 +196,8 @@ class SQLiteCloudSaveStore:
         self.db_path = db_path
         apply_sqlite_migrations(db_path)
 
-    def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.db_path, timeout=15, isolation_level=None)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys=ON")
-        conn.execute("PRAGMA busy_timeout=5000")
-        return conn
+    def _connect(self) -> CompatConnection:
+        return open_connection(self.db_path, autocommit_sqlite=True)
 
     @staticmethod
     def _save_dict(row: sqlite3.Row) -> Dict[str, Any]:
@@ -253,9 +251,9 @@ class SQLiteCloudSaveStore:
             (user_id, request_id, operation, payload_hash, version, _canonical(result), _now()),
         )
 
-    def _begin(self, conn: sqlite3.Connection, user_id: str) -> None:
-        # SQLite writer serialization is acquired before checking idempotency or save version.
-        conn.execute("BEGIN IMMEDIATE")
+    def _begin(self, conn: CompatConnection, user_id: str) -> None:
+        # Writer serialization is acquired before checking idempotency or save version.
+        conn.begin_immediate()
         if not conn.execute("SELECT 1 FROM users WHERE user_id=?", (user_id,)).fetchone():
             raise CloudSaveError("USER_NOT_FOUND", "Authenticated user does not exist.", 404)
 
@@ -292,9 +290,11 @@ class SQLiteCloudSaveStore:
             conn.commit()
             return {"idempotent_replay": False, "accepted_version": 1, "current_server_version": 1,
                     "result": result, "browser_save": saved}
-        except sqlite3.IntegrityError as exc:
+        except Exception as exc:
             conn.rollback()
-            return self._resolve_integrity_race(conn, user_id, request_id, operation, payload_hash, exc)
+            if is_integrity_error(exc):
+                return self._resolve_integrity_race(conn, user_id, request_id, operation, payload_hash, exc)
+            raise
         except Exception:
             conn.rollback()
             raise
@@ -322,9 +322,11 @@ class SQLiteCloudSaveStore:
             conn.commit()
             return {"idempotent_replay": False, "accepted_version": 1, "current_server_version": 1,
                     "result": result, "browser_save": saved}
-        except sqlite3.IntegrityError as exc:
+        except Exception as exc:
             conn.rollback()
-            return self._resolve_integrity_race(conn, user_id, request_id, operation, payload_hash, exc)
+            if is_integrity_error(exc):
+                return self._resolve_integrity_race(conn, user_id, request_id, operation, payload_hash, exc)
+            raise
         except Exception:
             conn.rollback()
             raise
@@ -366,20 +368,22 @@ class SQLiteCloudSaveStore:
             conn.commit()
             return {"idempotent_replay": False, "accepted_version": new_version,
                     "current_server_version": new_version, "result": result, "browser_save": saved}
-        except sqlite3.IntegrityError as exc:
+        except Exception as exc:
             conn.rollback()
-            return self._resolve_integrity_race(conn, user_id, request_id, operation, payload_hash, exc)
+            if is_integrity_error(exc):
+                return self._resolve_integrity_race(conn, user_id, request_id, operation, payload_hash, exc)
+            raise
         except Exception:
             conn.rollback()
             raise
         finally:
             conn.close()
 
-    def _resolve_integrity_race(self, conn: sqlite3.Connection, user_id: str, request_id: str,
+    def _resolve_integrity_race(self, conn: CompatConnection, user_id: str, request_id: str,
                                 operation: str, payload_hash: str, original: Exception) -> Dict[str, Any]:
         """After rollback, re-read the winning request so uniqueness races are API outcomes, not raw DB errors."""
         try:
-            conn.execute("BEGIN IMMEDIATE")
+            conn.begin_immediate()
             replay = self._replay(conn, user_id, request_id, operation, payload_hash)
             if replay:
                 conn.commit()
@@ -390,7 +394,7 @@ class SQLiteCloudSaveStore:
             raise
         except Exception:
             conn.rollback()
-        if isinstance(original, sqlite3.IntegrityError):
+        if is_integrity_error(original):
             raise CloudSaveError("CLOUD_SAVE_CONFLICT", "Concurrent cloud-save operation conflicted.") from original
         raise original
 

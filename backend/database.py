@@ -42,42 +42,43 @@ def _gen_referral_code() -> str:
     return "ROGUE-" + "".join(secrets.choice(alphabet) for _ in range(5))
 
 
+from db_backend import get_table_columns, open_connection, parse_database_target
+
+
 class Database:
-    """Transactional SQLite repository (PostgreSQL-compatible schema for Supabase/Neon)."""
+    """Transactional SQLite / PostgreSQL repository."""
 
     def __init__(self, db_path: Optional[str] = None):
-        env_url = os.getenv("DATABASE_URL", "sqlite:///./redline_rogues.db")
-        if db_path:
-            self.db_path = db_path
-        elif env_url.startswith("sqlite:///"):
-            self.db_path = env_url.replace("sqlite:///", "", 1)
-        else:
-            self.db_path = "./redline_rogues.db"
+        target = db_path if db_path is not None else os.getenv("DATABASE_URL", "sqlite:///./redline_rogues.db")
+        self.dialect, self.db_path = parse_database_target(target)
+        self._target = target
         self.init_db()
 
     @contextmanager
     def connect(self):
-        conn = sqlite3.connect(self.db_path, timeout=15.0)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode=WAL;")
-        conn.execute("PRAGMA foreign_keys=ON;")
-        conn.execute("PRAGMA busy_timeout=5000;")
-        try:
+        with open_connection(self._target) as conn:
             yield conn
-            conn.commit()
-        except Exception:
-            conn.rollback()
-            raise
-        finally:
-            conn.close()
 
     def init_db(self) -> None:
         schema_file = Path(__file__).parent / "schema.sql"
         schema_sql = schema_file.read_text(encoding="utf-8")
+        if self.dialect == "postgres":
+            schema_sql = schema_sql.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
         with self.connect() as conn:
-            conn.executescript(schema_sql)
+            if self.dialect == "sqlite":
+                conn._conn.executescript(schema_sql)
+            else:
+                statement = ""
+                for line in schema_sql.splitlines(keepends=True):
+                    statement += line
+                    if sqlite3.complete_statement(statement):
+                        if statement.strip():
+                            conn.execute(statement)
+                        statement = ""
+                if statement.strip():
+                    raise RuntimeError("Incomplete SQL statement in schema.sql.")
             # Forward migrations for older DBs
-            user_cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+            user_cols = get_table_columns(conn, "users")
             for col_name, col_def in [
                 ("equipped_weapon", "TEXT NOT NULL DEFAULT 'ghost_pistol'"),
                 ("referral_code", "TEXT"),
@@ -95,7 +96,7 @@ class Database:
             ]:
                 if col_name not in user_cols:
                     conn.execute(f"ALTER TABLE users ADD COLUMN {col_name} {col_def}")
-            g_cols = {r["name"] for r in conn.execute("PRAGMA table_info(garage_upgrades)").fetchall()}
+            g_cols = get_table_columns(conn, "garage_upgrades")
             if "unlocked_weapons_json" not in g_cols:
                 conn.execute('''ALTER TABLE garage_upgrades ADD COLUMN unlocked_weapons_json TEXT NOT NULL DEFAULT '["ghost_pistol"]' ''')
 
@@ -112,12 +113,12 @@ class Database:
             }
             for k, v in defaults.items():
                 conn.execute(
-                    "INSERT OR IGNORE INTO remote_config (key, value_json, updated_at) VALUES (?, ?, ?)",
+                    "INSERT INTO remote_config (key, value_json, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING",
                     (k, json.dumps(v), now),
                 )
-        # Ordered additive Phase 4 SQLite migration. PostgreSQL is intentionally not wired here.
+        # Ordered additive Phase 4 migration (SQLite or PostgreSQL).
         from cloud_save_sqlite import apply_sqlite_migrations
-        apply_sqlite_migrations(self.db_path)
+        apply_sqlite_migrations(self._target)
 
     def get_remote_config(self) -> Dict[str, Any]:
         with self.connect() as conn:
@@ -127,7 +128,7 @@ class Database:
     def set_remote_config(self, key: str, value: Any) -> Dict[str, Any]:
         with self.connect() as conn:
             conn.execute(
-                "INSERT OR REPLACE INTO remote_config (key, value_json, updated_at) VALUES (?, ?, ?)",
+                "INSERT INTO remote_config (key, value_json, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value_json=excluded.value_json, updated_at=excluded.updated_at",
                 (key, json.dumps(value), utc_now_iso()),
             )
         return self.get_remote_config()
@@ -180,7 +181,7 @@ class Database:
             )
             if referrer_id:
                 conn.execute(
-                    "INSERT OR IGNORE INTO referrals (referrer_id, referred_id, is_verified_active, created_at) VALUES (?, ?, 0, ?)",
+                    "INSERT INTO referrals (referrer_id, referred_id, is_verified_active, created_at) VALUES (?, ?, 0, ?) ON CONFLICT (referred_id) DO NOTHING",
                     (referrer_id, user_id, now),
                 )
         return self.get_user_bundle(user_id)
@@ -417,12 +418,12 @@ class Database:
             for prev_st in range(1, stage_id):
                 for p in range(1, stage_totals.get(prev_st, 60) + 1):
                     conn.execute(
-                        "INSERT OR IGNORE INTO stage_progress (user_id, chapter_id, stage_id, part_id, choice_id, score, completed_via, completed_at) VALUES (?, 1, ?, ?, 'a', 100, 'sudo', ?)",
+                        "INSERT INTO stage_progress (user_id, chapter_id, stage_id, part_id, choice_id, score, completed_via, completed_at) VALUES (?, 1, ?, ?, 'a', 100, 'sudo', ?) ON CONFLICT (user_id, chapter_id, stage_id, part_id) DO NOTHING",
                         (uid, prev_st, p, now),
                     )
             for p in range(1, up_to_part + 1):
                 conn.execute(
-                    "INSERT OR IGNORE INTO stage_progress (user_id, chapter_id, stage_id, part_id, choice_id, score, completed_via, completed_at) VALUES (?, 1, ?, ?, 'a', 100, 'sudo', ?)",
+                    "INSERT INTO stage_progress (user_id, chapter_id, stage_id, part_id, choice_id, score, completed_via, completed_at) VALUES (?, 1, ?, ?, 'a', 100, 'sudo', ?) ON CONFLICT (user_id, chapter_id, stage_id, part_id) DO NOTHING",
                     (uid, stage_id, p, now),
                 )
         self.log_audit(actor_tg_id, "sudo", "set_stage_progress", target_query, {"stage_id": stage_id, "up_to_part": up_to_part})
@@ -554,7 +555,7 @@ class Database:
                 )
             if flag_key:
                 conn.execute(
-                    "INSERT OR REPLACE INTO user_flags (user_id, flag_key, flag_value, created_at) VALUES (?, ?, '1', ?)",
+                    "INSERT INTO user_flags (user_id, flag_key, flag_value, created_at) VALUES (?, ?, '1', ?) ON CONFLICT (user_id, flag_key) DO UPDATE SET flag_value=excluded.flag_value, created_at=excluded.created_at",
                     (user_id, flag_key, now),
                 )
             total_done = conn.execute("SELECT COUNT(*) AS c FROM stage_progress WHERE user_id = ?", (user_id,)).fetchone()["c"]
@@ -719,7 +720,7 @@ class Database:
             total_done = conn.execute("SELECT COUNT(*) AS c FROM stage_progress WHERE user_id = ?", (user_id,)).fetchone()["c"]
             verified = 1 if total_done >= 3 else 0
             conn.execute(
-                "INSERT OR IGNORE INTO referrals (referrer_id, referred_id, is_verified_active, created_at, verified_at) VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO referrals (referrer_id, referred_id, is_verified_active, created_at, verified_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (referred_id) DO NOTHING",
                 (ref["user_id"], user_id, verified, now, now if verified else None),
             )
         applied = self.apply_rewards(user_id, {"coins": 200, "scrap": 2}, reason="referral_welcome", ref_id=ref_code)
@@ -761,7 +762,7 @@ class Database:
 
     def save_transfer_code(self, user_id: str, code: str, expires_at: str) -> None:
         with self.connect() as conn:
-            conn.execute("INSERT OR REPLACE INTO transfer_codes (code, user_id, expires_at, used_at) VALUES (?, ?, ?, NULL)", (code, user_id, expires_at))
+            conn.execute("INSERT INTO transfer_codes (code, user_id, expires_at, used_at) VALUES (?, ?, ?, NULL) ON CONFLICT (code) DO UPDATE SET user_id=excluded.user_id, expires_at=excluded.expires_at, used_at=NULL", (code, user_id, expires_at))
 
     def redeem_transfer_code(self, code: str) -> Optional[str]:
         now = utc_now_iso()
@@ -852,7 +853,7 @@ class Database:
         exp = (datetime.now(timezone.utc) + timedelta(seconds=ttl_sec)).isoformat()
         with self.connect() as conn:
             conn.execute(
-                "INSERT OR REPLACE INTO antibot_challenges (challenge_id, user_id, answer, options_json, attempts, solved, expires_at, created_at) VALUES (?, ?, ?, ?, 0, 0, ?, ?)",
+                "INSERT INTO antibot_challenges (challenge_id, user_id, answer, options_json, attempts, solved, expires_at, created_at) VALUES (?, ?, ?, ?, 0, 0, ?, ?) ON CONFLICT (challenge_id) DO UPDATE SET user_id=excluded.user_id, answer=excluded.answer, options_json=excluded.options_json, attempts=0, solved=0, expires_at=excluded.expires_at, created_at=excluded.created_at",
                 (challenge_id, user_id, answer.upper(), json.dumps(options), exp, now),
             )
 
