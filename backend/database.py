@@ -115,6 +115,9 @@ class Database:
                     "INSERT OR IGNORE INTO remote_config (key, value_json, updated_at) VALUES (?, ?, ?)",
                     (k, json.dumps(v), now),
                 )
+        # Ordered additive Phase 4 SQLite migration. PostgreSQL is intentionally not wired here.
+        from cloud_save_sqlite import apply_sqlite_migrations
+        apply_sqlite_migrations(self.db_path)
 
     def get_remote_config(self) -> Dict[str, Any]:
         with self.connect() as conn:
