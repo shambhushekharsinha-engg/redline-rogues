@@ -301,7 +301,25 @@
               <button class="btn-primary" onclick="Game.exportSave()">📋 COPY SAVE CODE</button>
               <button class="btn-accent" onclick="Game.importSave()">📥 LOAD SAVE CODE</button>
             </div>
-            <div id="backendSyncStatus" class="sync-note">Checking server sync...</div>
+            <div class="cloud-sync-box" style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(148,163,184,0.2);">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                <span style="font-size:12px;font-weight:700;">☁️ Cloud Save: <b id="cloudStatusBadge">Local Only</b></span>
+                <button id="cloudLogoutBtn" class="btn-small hidden" onclick="Game.cloudLogout()">Sign Out</button>
+              </div>
+              <div id="cloudAuthControls" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                <button class="btn-small" onclick="Game.cloudGuest()">☁️ Guest Cloud</button>
+                <input id="cloudEmail" type="email" placeholder="Email" style="flex:1;min-width:120px;padding:4px 6px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:12px;" />
+                <input id="cloudPass" type="password" placeholder="Password (6+)" style="flex:1;min-width:100px;padding:4px 6px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:12px;" />
+                <button class="btn-small" onclick="Game.cloudLogin()">Login</button>
+                <button class="btn-small" onclick="Game.cloudRegister()">Register</button>
+              </div>
+              <div id="cloudConflictBar" class="hidden" style="margin-top:6px;padding:6px;border-radius:6px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.45);display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                <span style="font-size:11px;color:#fde68a;flex:1 1 100%;">⚠️ Cloud & local saves differ. Choose which to keep:</span>
+                <button class="btn-small" onclick="Game.cloudUseCloud()">⬇️ Load Cloud Save</button>
+                <button class="btn-small" onclick="Game.cloudUploadLocal()">⬆️ Upload Local Over Cloud</button>
+              </div>
+            </div>
+            <div id="backendSyncStatus" class="sync-note">Checking server...</div>
           </div>
         </div>
       </div>
@@ -332,6 +350,7 @@
   <script src="js/entities.js"></script>
   <script src="js/controls.js"></script>
   <script src="js/missions.js"></script>
+  <script src="js/cloud_sync.js"></script>
   <script src="js/engine.js"></script>
 </body>
 </html>

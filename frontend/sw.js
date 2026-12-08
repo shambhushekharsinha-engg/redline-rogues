@@ -13,6 +13,7 @@ const ASSETS = [
   './js/entities.js',
   './js/controls.js',
   './js/missions.js',
+  './js/cloud_sync.js',
   './js/engine.js'
 ];
 self.addEventListener('install', e => {

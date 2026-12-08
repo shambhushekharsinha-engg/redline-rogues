@@ -107,6 +107,7 @@
 
     async init() {
       this.loadSave();
+      this.initCloudSync();
       this.setupTelegram();
 
       const bar = document.getElementById('bootBar');
@@ -279,7 +280,7 @@
         return;
       }
       fetch('/api/health').then(r => r.json()).then(d => {
-        el.textContent = `✅ Connected to Redline Rogues Backend (${d.version || 'live'}) • Auto-save active.`;
+        el.textContent = `Server reachable (${d.version || 'live'}) • Sign in above for Cloud Sync.`;
       }).catch(() => {
         el.textContent = 'Standalone Web Mode • Local auto-save active.';
       });
@@ -2685,6 +2686,76 @@
 
     persistSave() {
       try { localStorage.setItem('redline_rogues_v14_save', JSON.stringify(this.save)); } catch (e) {}
+      if (this.cloud) this.cloud.scheduleSync();
+    },
+
+    initCloudSync() {
+      if (typeof global.CloudSync === 'undefined') return;
+      this.cloud = global.CloudSync.createCloudSync({
+        getLocalSave: () => this.save,
+        applyCloudSave: (cs) => this.applyCloudSave(cs),
+        onStateChange: (st) => this.renderCloudSyncUI(st),
+      });
+      if (location.protocol !== 'file:') {
+        this.cloud.recoverSession();
+      }
+    },
+
+    applyCloudSave(cloudSave) {
+      this.save = this.sanitizeSave(cloudSave);
+      try { localStorage.setItem('redline_rogues_v14_save', JSON.stringify(this.save)); } catch (e) {}
+      this.updateRankBadge();
+      this.updateHUD();
+    },
+
+    renderCloudSyncUI(st) {
+      const badge = document.getElementById('cloudStatusBadge');
+      const authBox = document.getElementById('cloudAuthControls');
+      const logoutBtn = document.getElementById('cloudLogoutBtn');
+      const conflictBar = document.getElementById('cloudConflictBar');
+      if (badge) badge.textContent = st.status + (st.profile && st.profile.runner_name ? ` (${st.profile.runner_name})` : '');
+      const signedIn = !!st.accessToken;
+      if (authBox) authBox.classList.toggle('hidden', signedIn);
+      if (logoutBtn) logoutBtn.classList.toggle('hidden', !signedIn);
+      if (conflictBar) conflictBar.classList.toggle('hidden', st.status !== 'Conflict');
+    },
+
+    cloudGuest() {
+      if (this.cloud) this.cloud.loginGuest();
+    },
+
+    cloudLogin() {
+      if (!this.cloud) return;
+      const email = (document.getElementById('cloudEmail').value || '').trim();
+      const pass = document.getElementById('cloudPass').value || '';
+      this.cloud.loginEmail(email, pass).then(ok => {
+        if (!ok) this.toast('❌ ' + (this.cloud.getState().lastError || 'Login failed'));
+      });
+    },
+
+    cloudRegister() {
+      if (!this.cloud) return;
+      const email = (document.getElementById('cloudEmail').value || '').trim();
+      const pass = document.getElementById('cloudPass').value || '';
+      this.cloud.registerEmail(email, pass, 'Rogue').then(ok => {
+        if (!ok) this.toast('❌ ' + (this.cloud.getState().lastError || 'Registration failed'));
+      });
+    },
+
+    cloudLogout() {
+      if (this.cloud) this.cloud.logout().then(() => this.toast('Signed out of Cloud Sync (local save kept).'));
+    },
+
+    cloudUseCloud() {
+      if (this.cloud && this.cloud.resolveConflictUseCloud()) {
+        this.toast('☁️ Loaded Cloud Save!');
+      }
+    },
+
+    cloudUploadLocal() {
+      if (this.cloud) this.cloud.resolveConflictUploadLocal().then(ok => {
+        if (ok) this.toast('☁️ Uploaded Local Save to Cloud!');
+      });
     },
 
     exportSave() {
