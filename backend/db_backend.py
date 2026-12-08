@@ -111,12 +111,7 @@ class CompatConnection:
     def begin_immediate(self) -> None:
         if self.dialect == "sqlite":
             self._conn.execute("BEGIN IMMEDIATE")
-        else:
-            cur = self._conn.cursor()
-            try:
-                cur.execute("BEGIN")
-            finally:
-                cur.close()
+        # PostgreSQL (psycopg 3 with autocommit=False) starts transactions automatically on first statement.
 
     def commit(self) -> None:
         self._conn.commit()
