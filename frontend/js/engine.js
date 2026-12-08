@@ -2743,7 +2743,9 @@
     },
 
     cloudLogout() {
-      if (this.cloud) this.cloud.logout().then(() => this.toast('Signed out of Cloud Sync (local save kept).'));
+      if (this.cloud) this.cloud.logout().then(ok => {
+        this.toast(ok ? 'Signed out of Cloud Sync (local save kept).' : '⚠️ ' + (this.cloud.getState().lastError || 'Sign-out unconfirmed.'));
+      });
     },
 
     cloudUseCloud() {

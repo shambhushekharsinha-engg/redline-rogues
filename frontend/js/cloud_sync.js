@@ -23,6 +23,18 @@
     };
   }
 
+  function canonicalize(val) {
+    if (Array.isArray(val)) return val.map(canonicalize);
+    if (val && typeof val === 'object') {
+      const out = {};
+      for (const k of Object.keys(val).sort()) {
+        out[k] = canonicalize(val[k]);
+      }
+      return out;
+    }
+    return val;
+  }
+
   function newRequestId(cryptoObj) {
     const c = cryptoObj || (typeof crypto !== 'undefined' ? crypto : null);
     if (c && typeof c.randomUUID === 'function') return c.randomUUID();
@@ -55,7 +67,7 @@
   }
 
   function savesEqual(a, b) {
-    return JSON.stringify(toCloudPayload(a)) === JSON.stringify(toCloudPayload(b));
+    return JSON.stringify(canonicalize(toCloudPayload(a))) === JSON.stringify(canonicalize(toCloudPayload(b)));
   }
 
   function createCloudSync(opts) {
@@ -74,6 +86,7 @@
       conflictData: null,   // { serverSave, serverVersion }
       pendingDirty: false,
       inFlight: null,       // { requestId, expectedVersion, payload }
+      retainedOp: null,     // Retained operation after uncertain network outcome
       lastError: '',
     };
 
@@ -158,14 +171,14 @@
       const data = await r.json();
       state.profile = data.profile || null;
       const cloudSave = data.browser_save;
-      const localSave = getLocalSave();
+      const initialLocal = toCloudPayload(getLocalSave());
 
       if (!cloudSave) {
         const reqId = newRequestId(o.crypto);
-        const useImport = localSave && !isDefaultSave(localSave);
+        const useImport = !isDefaultSave(initialLocal);
         const url = useImport ? '/api/v15/profile/import-legacy' : '/api/v15/profile/initialize';
         const body = useImport
-          ? { request_id: reqId, browser_save: toCloudPayload(localSave) }
+          ? { request_id: reqId, browser_save: initialLocal }
           : { request_id: reqId };
         const res = await authFetch(url, {
           method: 'POST',
@@ -179,13 +192,29 @@
         const out = await res.json();
         state.serverVersion = out.accepted_version || (out.browser_save && out.browser_save.version) || 1;
         state.conflictData = null;
+
+        // If player made local progress while bootstrap was pending, do NOT overwrite it; sync it next.
+        const currentLocal = toCloudPayload(getLocalSave());
+        if (state.pendingDirty || !savesEqual(currentLocal, initialLocal)) {
+          state.pendingDirty = false;
+          setStatus('Signed In');
+          return flushSync();
+        }
         if (!useImport && out.browser_save) applyCloudSave(out.browser_save);
         setStatus('Cloud Synced');
         return true;
       }
 
       // Cloud save already exists
-      if (!localSave || isDefaultSave(localSave) || savesEqual(localSave, cloudSave)) {
+      if (isDefaultSave(initialLocal) || savesEqual(initialLocal, cloudSave)) {
+        const currentLocal = toCloudPayload(getLocalSave());
+        if (state.pendingDirty || !savesEqual(currentLocal, initialLocal)) {
+          state.serverVersion = cloudSave.version;
+          state.conflictData = null;
+          state.pendingDirty = false;
+          setStatus('Signed In');
+          return flushSync();
+        }
         applyCloudSave(cloudSave);
         state.serverVersion = cloudSave.version;
         state.conflictData = null;
@@ -243,18 +272,27 @@
 
     async function logout() {
       if (debounceTimer) { clearTimeout(debounceTimer); debounceTimer = null; }
-      state.pendingDirty = false;
-      state.inFlight = null;
       if (fetchFn) {
         try {
-          await fetchFn('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
-        } catch (_) {}
+          const r = await fetchFn('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+          if (!r.ok) {
+            setStatus('Offline Pending', `Sign-out unconfirmed (${r.status}); retry Sign Out.`);
+            return false;
+          }
+        } catch (_) {
+          setStatus('Offline Pending', 'Sign-out unconfirmed (offline); retry Sign Out.');
+          return false;
+        }
       }
+      state.pendingDirty = false;
+      state.inFlight = null;
+      state.retainedOp = null;
       state.accessToken = null;
       state.profile = null;
       state.serverVersion = null;
       state.conflictData = null;
       setStatus('Local Only');
+      return true;
     }
 
     async function flushSync() {
@@ -263,12 +301,17 @@
         state.pendingDirty = true;
         return false;
       }
-      state.pendingDirty = false;
-      const op = {
+      // If we have a retained operation from an uncertain network outcome, retry it unchanged first.
+      const op = state.retainedOp || {
         requestId: newRequestId(o.crypto),
         expectedVersion: state.serverVersion,
         payload: toCloudPayload(getLocalSave()),
       };
+      if (!state.retainedOp) {
+        state.pendingDirty = false;
+      } else if (!savesEqual(getLocalSave(), state.retainedOp.payload)) {
+        state.pendingDirty = true;
+      }
       state.inFlight = op;
       try {
         const res = await authFetch('/api/v15/profile/browser-save', {
@@ -281,7 +324,7 @@
           }),
         }, false);
         if (res.status === 409) {
-          // Pause automatic uploads and fetch latest server snapshot for explicit user choice
+          state.retainedOp = null;
           state.pendingDirty = false;
           let latest = state.conflictData;
           try {
@@ -298,27 +341,32 @@
           return false;
         }
         if (!res.ok) {
+          if (res.status >= 500) state.retainedOp = op;
           if (res.status !== 401) setStatus('Offline Pending', `Sync paused (${res.status}).`);
           return false;
         }
         const out = await res.json();
+        state.retainedOp = null;
         state.serverVersion = out.accepted_version || (out.browser_save && out.browser_save.version) || (op.expectedVersion + 1);
         setStatus('Cloud Synced');
         return true;
       } catch (_) {
+        // Uncertain network outcome: retain exact requestId, expectedVersion, and payload for idempotent retry.
+        state.retainedOp = op;
         setStatus('Offline Pending', 'Offline — saved locally.');
         return false;
       } finally {
         state.inFlight = null;
-        if (state.pendingDirty && state.status !== 'Conflict' && state.accessToken) {
+        if (!state.retainedOp && state.pendingDirty && state.status !== 'Conflict' && state.accessToken) {
           flushSync();
         }
       }
     }
 
     function scheduleSync() {
-      if (!state.accessToken || state.status === 'Conflict' || state.serverVersion == null) return;
+      if (!state.accessToken || state.status === 'Conflict') return;
       state.pendingDirty = true;
+      if (state.serverVersion == null) return; // Bootstrap will flush pendingDirty once version is known
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
         debounceTimer = null;
@@ -331,6 +379,7 @@
       applyCloudSave(state.conflictData.serverSave);
       state.serverVersion = state.conflictData.serverVersion;
       state.conflictData = null;
+      state.retainedOp = null;
       state.pendingDirty = false;
       setStatus('Cloud Synced');
       return true;
@@ -340,6 +389,7 @@
       if (!state.conflictData || !state.accessToken) return false;
       state.serverVersion = state.conflictData.serverVersion;
       state.conflictData = null;
+      state.retainedOp = null;
       setStatus('Signed In');
       return flushSync();
     }
@@ -347,6 +397,8 @@
     return {
       SAVE_FIELDS,
       toCloudPayload,
+      canonicalize,
+      savesEqual,
       newRequestId,
       isDefaultSave,
       getState: () => Object.assign({}, state),
@@ -362,7 +414,7 @@
     };
   }
 
-  const exported = { createCloudSync, toCloudPayload, newRequestId, isDefaultSave, SAVE_FIELDS };
+  const exported = { createCloudSync, toCloudPayload, canonicalize, savesEqual, newRequestId, isDefaultSave, SAVE_FIELDS };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = exported;
   } else {
