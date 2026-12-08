@@ -12,16 +12,19 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 
+MIGRATION_DIR = Path(__file__).parent / "migrations" / "sqlite"
 MIGRATION_VERSION = 1
 MIGRATION_NAME = "001_phase4_cloud_save"
-MIGRATION_FILE = Path(__file__).parent / "migrations" / "sqlite" / "001_phase4_cloud_save.sql"
-# Separate from schemaVersion (save format): catalogVersion tracks game content allowlists
-# (PAINT_IDS, DAILY_TARGETS, UPGRADE_KEYS) so future catalog updates can validate or migrate older saves.
+MIGRATION_FILE = MIGRATION_DIR / "001_phase4_cloud_save.sql"
+MIGRATIONS = (
+    (1, "001_phase4_cloud_save", MIGRATION_FILE),
+    (2, "002_phase4_catalog_version", MIGRATION_DIR / "002_phase4_catalog_version.sql"),
+)
+# Server-managed catalog version (separate from schemaVersion) for PAINT_IDS, DAILY_TARGETS, UPGRADE_KEYS.
 CATALOG_VERSION = 1
 
 DEFAULT_SAVE: Dict[str, Any] = {
     "schemaVersion": 1,
-    "catalogVersion": CATALOG_VERSION,
     "cash": 3500,
     "rep": 0,
     "paintId": "crimson",
@@ -155,27 +158,27 @@ def apply_sqlite_migrations(db_path: str) -> None:
             name TEXT NOT NULL,
             applied_at TEXT NOT NULL
         )""")
-        row = conn.execute("SELECT name FROM schema_migrations WHERE version=?", (MIGRATION_VERSION,)).fetchone()
-        if row:
-            if row["name"] != MIGRATION_NAME:
-                raise RuntimeError("SQLite migration version/name mismatch.")
-            conn.commit()
-            return
+        for version, name, path in MIGRATIONS:
+            row = conn.execute("SELECT name FROM schema_migrations WHERE version=?", (version,)).fetchone()
+            if row:
+                if row["name"] != name:
+                    raise RuntimeError("SQLite migration version/name mismatch.")
+                continue
 
-        sql = MIGRATION_FILE.read_text(encoding="utf-8")
-        statement = ""
-        for line in sql.splitlines(keepends=True):
-            statement += line
-            if sqlite3.complete_statement(statement):
-                if statement.strip():
-                    conn.execute(statement)
-                statement = ""
-        if statement.strip():
-            raise RuntimeError("Incomplete SQL statement in Phase 4 migration.")
-        conn.execute(
-            "INSERT INTO schema_migrations(version,name,applied_at) VALUES(?,?,?)",
-            (MIGRATION_VERSION, MIGRATION_NAME, _now()),
-        )
+            sql = path.read_text(encoding="utf-8")
+            statement = ""
+            for line in sql.splitlines(keepends=True):
+                statement += line
+                if sqlite3.complete_statement(statement):
+                    if statement.strip():
+                        conn.execute(statement)
+                    statement = ""
+            if statement.strip():
+                raise RuntimeError("Incomplete SQL statement in Phase 4 migration.")
+            conn.execute(
+                "INSERT INTO schema_migrations(version,name,applied_at) VALUES(?,?,?)",
+                (version, name, _now()),
+            )
         conn.commit()
     except Exception:
         conn.rollback()

@@ -277,7 +277,7 @@ class TestSQLiteCloudSaveStage1(unittest.TestCase):
                 for expected in ("browser_game_saves", "cloud_save_requests", "auth_refresh_sessions", "schema_migrations"):
                     self.assertIn(expected, tables)
                 versions = [r[0] for r in conn.execute("SELECT version FROM schema_migrations ORDER BY version")]
-                self.assertEqual(versions, [1])
+                self.assertEqual(versions, [1, 2])
             finally:
                 conn.close()
 
@@ -286,6 +286,50 @@ class TestSQLiteCloudSaveStage1(unittest.TestCase):
         save = out["browser_save"]
         self.assertEqual(save["schemaVersion"], 1)
         self.assertEqual(save["catalogVersion"], 1)
+
+    def test_import_exact_legacy_frontend_save_without_catalog_version(self):
+        legacy_payload = {
+            "schemaVersion": 1,
+            "cash": 4200,
+            "rep": 150,
+            "paintId": "cobalt",
+            "upgrades": {"engine": 2, "nitro": 1, "handling": 1, "armor": 1, "weapons": 1},
+            "completedParts": {"1_1": 3},
+            "dailyProgress": {"d_drift": 2},
+            "dailyClaimed": {},
+            "passXP": 50,
+            "endlessBest": 3,
+        }
+        out = self.store.import_legacy(self.user_id, rid("legacy-fe-import"), legacy_payload)
+        self.assertEqual(out["browser_save"]["cash"], 4200)
+        self.assertEqual(out["browser_save"]["catalogVersion"], 1)
+
+    def test_migration_001_to_002_upgrades_existing_db_with_catalog_version(self):
+        import tempfile
+        from cloud_save_sqlite import MIGRATION_FILE, apply_sqlite_migrations
+        with tempfile.TemporaryDirectory() as td:
+            db_path = Path(td) / "v001_only.db"
+            conn = sqlite3.connect(db_path)
+            try:
+                conn.executescript((Path(__file__).resolve().parent.parent / "backend" / "schema.sql").read_text(encoding="utf-8"))
+                conn.executescript(MIGRATION_FILE.read_text(encoding="utf-8"))
+                conn.execute("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)")
+                conn.execute("INSERT INTO schema_migrations(version,name,applied_at) VALUES(1,'001_phase4_cloud_save','2026-01-01T00:00:00Z')")
+                conn.commit()
+                cols_before = {r[1] for r in conn.execute("PRAGMA table_info(browser_game_saves)")}
+                self.assertNotIn("catalog_version", cols_before)
+            finally:
+                conn.close()
+
+            apply_sqlite_migrations(str(db_path))
+            conn = sqlite3.connect(db_path)
+            try:
+                cols_after = {r[1] for r in conn.execute("PRAGMA table_info(browser_game_saves)")}
+                self.assertIn("catalog_version", cols_after)
+                versions = [r[0] for r in conn.execute("SELECT version FROM schema_migrations ORDER BY version")]
+                self.assertEqual(versions, [1, 2])
+            finally:
+                conn.close()
 
 
 if __name__ == "__main__":
