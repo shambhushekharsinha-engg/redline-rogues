@@ -224,6 +224,13 @@ class SQLiteCloudSaveStore:
         row = conn.execute("SELECT * FROM browser_game_saves WHERE user_id=?", (user_id,)).fetchone()
         return self._save_dict(row) if row else None
 
+    def get_browser_save(self, user_id: str) -> Optional[Dict[str, Any]]:
+        conn = self._connect()
+        try:
+            return self._read_save(conn, user_id)
+        finally:
+            conn.close()
+
     def _replay(self, conn: sqlite3.Connection, user_id: str, request_id: str,
                 operation: str, payload_hash: str) -> Optional[Dict[str, Any]]:
         row = conn.execute(

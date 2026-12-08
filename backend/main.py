@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from anti_bot import audit_run_telemetry, generate_visual_captcha, issue_run_token, verify_run_token
+from cloud_save_sqlite import CloudSaveError, SQLiteCloudSaveStore
 from auth import (
     create_magic_link_token,
     create_token,
@@ -51,6 +52,7 @@ app.add_middleware(
 )
 
 db = Database()
+cloud_save_store = SQLiteCloudSaveStore(db._target)
 campaign = CampaignStore()
 squads = SquadRoomManager()
 world_hub = GlobalWorldHub()
@@ -924,6 +926,65 @@ def complete_endless(req: EndlessCompleteReq, user_id: str = Depends(get_current
 @app.get("/api/endless/leaderboard")
 def endless_leaderboard():
     return db.get_endless_leaderboard(15)
+
+
+class CloudSaveInitReq(BaseModel):
+    request_id: str
+
+
+class CloudSaveImportReq(BaseModel):
+    request_id: str
+    browser_save: Dict[str, Any]
+
+
+class CloudSaveUpdateReq(BaseModel):
+    request_id: str
+    expected_version: int
+    browser_save: Dict[str, Any]
+
+
+@app.get("/api/v15/profile")
+def v15_get_profile(user_id: str = Depends(get_current_user_id)):
+    with db.connect() as conn:
+        user = conn.execute(
+            "SELECT user_id, runner_name, coins, rep_points FROM users WHERE user_id=?",
+            (user_id,),
+        ).fetchone()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return {
+        "profile": {
+            "user_id": user["user_id"],
+            "runner_name": user["runner_name"],
+            "coins": user["coins"],
+            "rep_points": user["rep_points"],
+        },
+        "browser_save": cloud_save_store.get_browser_save(user_id),
+    }
+
+
+@app.post("/api/v15/profile/initialize")
+def v15_initialize_profile(req: CloudSaveInitReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        return cloud_save_store.initialize(user_id, req.request_id)
+    except CloudSaveError as exc:
+        raise HTTPException(status_code=exc.status_code, detail={"code": exc.code, "message": str(exc)})
+
+
+@app.post("/api/v15/profile/import-legacy")
+def v15_import_legacy_profile(req: CloudSaveImportReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        return cloud_save_store.import_legacy(user_id, req.request_id, req.browser_save)
+    except CloudSaveError as exc:
+        raise HTTPException(status_code=exc.status_code, detail={"code": exc.code, "message": str(exc)})
+
+
+@app.put("/api/v15/profile/browser-save")
+def v15_update_browser_save(req: CloudSaveUpdateReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        return cloud_save_store.update_snapshot(user_id, req.request_id, req.expected_version, req.browser_save)
+    except CloudSaveError as exc:
+        raise HTTPException(status_code=exc.status_code, detail={"code": exc.code, "message": str(exc)})
 
 
 if FRONTEND_DIR.exists():
