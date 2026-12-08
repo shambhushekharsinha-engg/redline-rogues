@@ -1,6 +1,6 @@
 """Shared SQLite / PostgreSQL database boundary for Redline Rogues.
 
-Explicitly routes `postgresql://` / `postgres://` to PostgreSQL (via psycopg2)
+Explicitly routes `postgresql://` / `postgres://` to PostgreSQL (via psycopg 3)
 and `sqlite://` / file paths to SQLite. Never silently falls back from
 PostgreSQL to SQLite.
 """
@@ -9,10 +9,11 @@ import sqlite3
 from typing import Any, Iterable, Optional, Set, Tuple
 
 try:
-    import psycopg2
-    import psycopg2.extras
+    import psycopg
+    from psycopg.rows import dict_row
 except ImportError:  # pragma: no cover - verified by fail-closed tests
-    psycopg2 = None  # type: ignore
+    psycopg = None  # type: ignore
+    dict_row = None  # type: ignore
 
 
 def parse_database_target(target: Optional[str] = None) -> Tuple[str, str]:
@@ -34,7 +35,7 @@ def parse_database_target(target: Optional[str] = None) -> Tuple[str, str]:
 def is_integrity_error(exc: BaseException) -> bool:
     if isinstance(exc, sqlite3.IntegrityError):
         return True
-    if psycopg2 is not None and isinstance(exc, psycopg2.IntegrityError):
+    if psycopg is not None and isinstance(exc, psycopg.IntegrityError):
         return True
     return False
 
@@ -92,7 +93,7 @@ class CompatConnection:
         if self.dialect == "sqlite":
             cur = self._conn.execute(translated, tuple(params))
             return CompatCursor(cur)
-        cur = self._conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur = self._conn.cursor()
         cur.execute(translated, tuple(params))
         return CompatCursor(cur)
 
@@ -153,11 +154,10 @@ def open_connection(target: Optional[str] = None, *, autocommit_sqlite: bool = F
         conn.execute("PRAGMA busy_timeout=5000;")
         return CompatConnection("sqlite", conn)
 
-    if psycopg2 is None:
-        raise RuntimeError("PostgreSQL selected via DATABASE_URL, but psycopg2 is not installed.")
+    if psycopg is None:
+        raise RuntimeError("PostgreSQL selected via DATABASE_URL, but psycopg is not installed.")
     try:
-        conn = psycopg2.connect(dsn_or_path, connect_timeout=5)
-        conn.autocommit = False
+        conn = psycopg.connect(dsn_or_path, connect_timeout=5, autocommit=False, row_factory=dict_row)
         return CompatConnection("postgres", conn)
     except Exception as exc:
         raise RuntimeError(f"Failed to connect to PostgreSQL: {exc}") from exc

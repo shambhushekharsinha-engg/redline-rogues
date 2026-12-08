@@ -353,7 +353,7 @@ class SQLiteCloudSaveStore:
             if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version != current["version"]:
                 raise CloudSaveError("STALE_VERSION", "Cloud save version is stale.")
             new_version = current["version"] + 1
-            conn.execute(
+            cur = conn.execute(
                 """UPDATE browser_game_saves SET version=?,cash=?,rep=?,paint_id=?,upgrades_json=?,
                    completed_parts_json=?,daily_progress_json=?,daily_claimed_json=?,pass_xp=?,endless_best=?,updated_at=?
                    WHERE user_id=? AND version=?""",
@@ -362,6 +362,8 @@ class SQLiteCloudSaveStore:
                  _canonical(save["dailyClaimed"]), save["passXP"], save["endlessBest"], _now(), user_id,
                  expected_version),
             )
+            if cur.rowcount == 0:
+                raise CloudSaveError("STALE_VERSION", "Concurrent update modified the cloud save.", 409)
             saved = self._read_save(conn, user_id)
             result = {"accepted_version": new_version, "snapshot_hash": hashlib.sha256(_canonical(save).encode()).hexdigest()}
             self._write_request(conn, user_id, request_id, operation, payload_hash, new_version, result)
