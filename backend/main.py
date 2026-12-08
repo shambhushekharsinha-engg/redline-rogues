@@ -6,7 +6,8 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from dotenv import load_dotenv
-from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Query, Response, WebSocket, WebSocketDisconnect
+from urllib.parse import urlparse
+from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -323,8 +324,46 @@ def telegram_auth(req: TelegramAuthReq, response: Response):
     return {"access_token": token, "profile": bundle}
 
 
+def _allowed_cookie_origins() -> set:
+    origins = set()
+    raw = os.getenv("ALLOWED_ORIGINS", "")
+    for item in raw.split(","):
+        s = item.strip().rstrip("/")
+        if s and s != "*":
+            origins.add(s)
+    front = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
+    if front and "your-domain" not in front:
+        origins.add(front)
+    if os.getenv("RR_ENV", "development").lower() != "production":
+        origins.update({"http://localhost:8080", "http://127.0.0.1:8080", "http://testserver"})
+    return origins
+
+
+def _validate_cookie_origin(request: Request) -> None:
+    origin = (request.headers.get("origin") or "").strip().rstrip("/")
+    if not origin:
+        ref = (request.headers.get("referer") or "").strip()
+        if ref:
+            p = urlparse(ref)
+            if p.scheme and p.netloc:
+                origin = f"{p.scheme}://{p.netloc}"
+    if not origin or origin not in _allowed_cookie_origins():
+        raise HTTPException(status_code=403, detail="Untrusted or missing Origin for cookie-authenticated request.")
+
+
+def _resolve_session_kind(user_id: str) -> str:
+    with db.connect() as conn:
+        rows = conn.execute("SELECT provider FROM auth_identities WHERE user_id=?", (user_id,)).fetchall()
+    providers = {r["provider"] for r in rows}
+    for candidate in ("email", "telegram", "guest"):
+        if candidate in providers:
+            return candidate
+    return "guest"
+
+
 @app.post("/api/auth/refresh")
-def refresh_access_token(response: Response, rr_refresh_token: Optional[str] = Cookie(default=None)):
+def refresh_access_token(request: Request, response: Response, rr_refresh_token: Optional[str] = Cookie(default=None)):
+    _validate_cookie_origin(request)
     if not rr_refresh_token:
         raise HTTPException(status_code=401, detail="Missing refresh token cookie.")
     try:
@@ -338,14 +377,22 @@ def refresh_access_token(response: Response, rr_refresh_token: Optional[str] = C
 
 
 @app.post("/api/auth/logout")
-def logout(response: Response, rr_refresh_token: Optional[str] = Cookie(default=None)):
+def logout(request: Request, response: Response, rr_refresh_token: Optional[str] = Cookie(default=None)):
+    _validate_cookie_origin(request)
     refresh_store.revoke(rr_refresh_token)
     _clear_refresh_cookie(response)
     return {"ok": True}
 
 
+@app.post("/api/auth/logout-all")
+def logout_all(response: Response, user_id: str = Depends(get_current_user_id)):
+    revoked_count = refresh_store.revoke_all_for_user(user_id)
+    _clear_refresh_cookie(response)
+    return {"ok": True, "revoked_sessions": revoked_count}
+
+
 @app.post("/api/auth/magic-link")
-def consume_magic_link(req: MagicLinkConsumeReq):
+def consume_magic_link(req: MagicLinkConsumeReq, response: Response):
     payload = verify_token(req.token)
     if not payload or payload.get("kind") != "magic_link" or not payload.get("sub"):
         raise HTTPException(status_code=401, detail="Magic link expired or invalid. Tap Play in Telegram again.")
@@ -354,6 +401,7 @@ def consume_magic_link(req: MagicLinkConsumeReq):
     if not bundle:
         raise HTTPException(status_code=404, detail="Account not found.")
     access_token = create_token({"sub": user_id, "provider": "telegram_browser_handoff"})
+    _set_refresh_cookie(response, refresh_store.issue(user_id, _resolve_session_kind(user_id))["refresh_token"])
     return {
         "access_token": access_token,
         "target_chapter": int(payload.get("chapter", 1)),
@@ -375,7 +423,7 @@ def gen_transfer_code(user_id: str = Depends(get_current_user_id)):
 
 
 @app.post("/api/auth/transfer-code/redeem")
-def redeem_transfer_code(req: TransferRedeemReq):
+def redeem_transfer_code(req: TransferRedeemReq, response: Response):
     user_id = db.redeem_transfer_code(req.code)
     if not user_id:
         raise HTTPException(status_code=400, detail="Invalid, used, or expired transfer code.")
@@ -383,6 +431,7 @@ def redeem_transfer_code(req: TransferRedeemReq):
         db.link_identity(user_id, "email", req.email.strip().lower(), hash_password(req.password))
     bundle = db.get_user_bundle(user_id)
     token = create_token({"sub": user_id, "provider": "transfer_restore"})
+    _set_refresh_cookie(response, refresh_store.issue(user_id, _resolve_session_kind(user_id))["refresh_token"])
     return {"access_token": token, "profile": bundle}
 
 
