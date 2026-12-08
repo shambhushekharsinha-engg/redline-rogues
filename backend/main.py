@@ -326,11 +326,12 @@ def telegram_auth(req: TelegramAuthReq, response: Response):
 
 def _allowed_cookie_origins() -> set:
     origins = set()
-    raw = os.getenv("ALLOWED_ORIGINS", "")
-    for item in raw.split(","):
-        s = item.strip().rstrip("/")
-        if s and s != "*":
-            origins.add(s)
+    for env_name in ("ALLOWED_ORIGINS", "CORS_ORIGINS"):
+        raw = os.getenv(env_name, "")
+        for item in raw.split(","):
+            s = item.strip().rstrip("/")
+            if s and s != "*":
+                origins.add(s)
     front = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
     if front and "your-domain" not in front:
         origins.add(front)

@@ -94,6 +94,10 @@ def _load_keyring() -> Tuple[str, Dict[str, bytes]]:
     else:
         raw = secrets.token_bytes(32)
         key_file.write_text(raw.hex(), encoding="utf-8")
+        try:
+            os.chmod(key_file, 0o600)
+        except OSError:
+            pass
         ring[active_id] = raw
     return active_id, ring
 

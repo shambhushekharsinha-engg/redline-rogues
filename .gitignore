@@ -10,6 +10,8 @@ backend/.env
 bot/.env
 *.pem
 *.key
+.refresh_key
+backend/.refresh_key
 secrets/
 private/
 *.db
