@@ -236,10 +236,7 @@ def restore_postgres(
 
             datacl_is_null = owner_row["datacl"] is None
 
-            if datacl_is_null:
-                conn.execute(f'REVOKE CONNECT ON DATABASE "{db_name_ident}" FROM PUBLIC')
-                revoked_public = True
-            else:
+            if not datacl_is_null:
                 acl_rows = conn.execute(
                     "SELECT (aclexplode(datacl)).grantor::regrole::text AS grantor, "
                     "(aclexplode(datacl)).grantee::regrole::text AS grantee, "
@@ -269,8 +266,8 @@ def restore_postgres(
                         safe_g = grantee.replace('"', '""')
                         conn.execute(f'REVOKE CONNECT ON DATABASE "{db_name_ident}" FROM "{safe_g}"')
                         revoked_entries.append((ar["grantor"], grantee, bool(ar["grantable"])))
-            conn.commit()
-            acl_committed = revoked_public or bool(revoked_entries)
+                conn.commit()
+                acl_committed = revoked_public or bool(revoked_entries)
 
             act_row = conn.execute(
                 "SELECT COUNT(*) AS c FROM pg_stat_activity "

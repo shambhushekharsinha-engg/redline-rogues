@@ -296,10 +296,39 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                 self.assertEqual(rs["integrity_report"]["counts"]["users"], 1)
                 self.assertEqual(rs["integrity_report"]["counts"]["browser_game_saves"], 1)
                 self.assertEqual(rs["integrity_report"]["applied_migrations"], [1, 2])
-                # Verify PUBLIC CONNECT privilege is preserved after restore
+                # A. NULL ACL round-trip: datacl must remain NULL after successful restore
                 with psycopg.connect(dst_url) as chk_conn:
-                    pub_ok = chk_conn.execute("SELECT has_database_privilege('public', current_database(), 'CONNECT')").fetchone()[0]
-                    self.assertTrue(pub_ok)
+                    self.assertIsNone(chk_conn.execute("SELECT datacl FROM pg_database WHERE datname = current_database()").fetchone()[0])
+
+                # B. Explicit named-role + WITH GRANT OPTION ACL round-trip
+                acl_db = f"rr_acl_dst_{suffix}"
+                acl_role = f"rr_acl_role_{suffix}"
+                acl_url = urlunparse(parsed._replace(path=f"/{acl_db}"))
+                with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
+                    admin_conn.execute(f'CREATE ROLE "{acl_role}" NOLOGIN')
+                    admin_conn.execute(f'CREATE DATABASE "{acl_db}"')
+                    admin_conn.execute(f'GRANT CONNECT ON DATABASE "{acl_db}" TO "{acl_role}" WITH GRANT OPTION')
+                    orig_acl = sorted(admin_conn.execute(
+                        "SELECT (aclexplode(datacl)).grantor::regrole::text, (aclexplode(datacl)).grantee::regrole::text, "
+                        "(aclexplode(datacl)).privilege_type, (aclexplode(datacl)).is_grantable "
+                        "FROM pg_database WHERE datname = %s", (acl_db,)
+                    ).fetchall())
+                try:
+                    with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "rr", "RESTORE_ALLOWED_DB": acl_db}):
+                        acl_tok = issue_restore_authorization(bid, acl_url)
+                        rs_acl = restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), acl_url, authorization_token=acl_tok)
+                        self.assertTrue(rs_acl["ok"])
+                    with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
+                        post_acl = sorted(admin_conn.execute(
+                            "SELECT (aclexplode(datacl)).grantor::regrole::text, (aclexplode(datacl)).grantee::regrole::text, "
+                            "(aclexplode(datacl)).privilege_type, (aclexplode(datacl)).is_grantable "
+                            "FROM pg_database WHERE datname = %s", (acl_db,)
+                        ).fetchall())
+                        self.assertEqual(post_acl, orig_acl)
+                finally:
+                    with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
+                        admin_conn.execute(f'DROP DATABASE IF EXISTS "{acl_db}" WITH (FORCE)')
+                        admin_conn.execute(f'DROP ROLE IF EXISTS "{acl_role}"')
                 # Missing/wrong RESTORE_ALLOWED_OWNER or RESTORE_ALLOWED_DB must fail closed
                 for bad_env in (
                     {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "", "RESTORE_ALLOWED_DB": dst_db},
