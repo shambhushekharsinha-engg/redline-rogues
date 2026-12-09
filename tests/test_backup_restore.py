@@ -205,6 +205,16 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
                         restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_nonempty")
                     mock_sub.assert_not_called()
 
+            # Strict pg_restore exit-code handling: only rc=0 is accepted; rc=1 and rc=2 are rejected
+            for bad_rc in (1, 2):
+                empty_conn_rc = MagicMock()
+                empty_conn_rc.execute.return_value.fetchone.side_effect = [{"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}]
+                with patch("backup.restore_manager.open_connection", return_value=empty_conn_rc), \
+                     patch("backup.restore_manager.collect_integrity_report", return_value=good_report), \
+                     patch("backup.restore_manager.subprocess.run", return_value=MagicMock(returncode=bad_rc, stderr="err")):
+                    with self.assertRaises(RuntimeError):
+                        restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_rc")
+
 
 class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
     def setUp(self):
