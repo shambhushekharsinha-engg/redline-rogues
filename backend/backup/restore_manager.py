@@ -206,26 +206,34 @@ def restore_postgres(
     # Snapshot exact pg_database.datacl + aclexplode() before any ACL mutation, and wrap
     # the entire inspection -> pg_restore -> integrity verification in a single outer cleanup boundary.
     db_name_ident = _canonical_pg_identity(dest_pg_url)[2].replace('"', '""')
-    acl_mutated = False
+    if db_name_ident.lower() in ("postgres", "template0", "template1"):
+        raise RuntimeError("Refusing to restore into system/default PostgreSQL database.")
+
+    acl_committed = False
     revoked_public = False
-    revoked_entries = []  # list of (grantee_name, is_grantable)
+    revoked_entries = []  # list of (grantor_name, grantee_name, is_grantable)
     main_exc: Optional[BaseException] = None
 
     conn = open_connection(dest_pg_url)
     try:
         try:
-            datacl_row = conn.execute(
-                "SELECT datacl::text AS datacl FROM pg_database WHERE datname = current_database()"
+            owner_row = conn.execute(
+                "SELECT d.datdba::regrole::text AS owner, current_user AS cur_user, "
+                "d.datacl::text AS datacl FROM pg_database d WHERE d.datname = current_database()"
             ).fetchone()
-            datacl_is_null = (not datacl_row) or (datacl_row["datacl"] is None)
+            allowed_owner = os.getenv("RESTORE_ALLOWED_OWNER", "").strip() or (owner_row["cur_user"] if owner_row else "")
+            if not owner_row or owner_row["owner"] != allowed_owner:
+                raise RuntimeError("Destination database owner does not satisfy dedicated restore policy.")
+
+            datacl_is_null = owner_row["datacl"] is None
 
             if datacl_is_null:
                 conn.execute(f'REVOKE CONNECT ON DATABASE "{db_name_ident}" FROM PUBLIC')
-                acl_mutated = True
                 revoked_public = True
             else:
                 acl_rows = conn.execute(
-                    "SELECT (aclexplode(datacl)).grantee::regrole::text AS grantee, "
+                    "SELECT (aclexplode(datacl)).grantor::regrole::text AS grantor, "
+                    "(aclexplode(datacl)).grantee::regrole::text AS grantee, "
                     "(aclexplode(datacl)).privilege_type AS priv, "
                     "(aclexplode(datacl)).is_grantable AS grantable "
                     "FROM pg_database WHERE datname = current_database()"
@@ -236,14 +244,13 @@ def restore_postgres(
                     grantee = ar["grantee"]
                     if grantee == "-":
                         conn.execute(f'REVOKE CONNECT ON DATABASE "{db_name_ident}" FROM PUBLIC')
-                        acl_mutated = True
                         revoked_public = True
                     else:
                         safe_g = grantee.replace('"', '""')
                         conn.execute(f'REVOKE CONNECT ON DATABASE "{db_name_ident}" FROM "{safe_g}"')
-                        acl_mutated = True
-                        revoked_entries.append((grantee, bool(ar["grantable"])))
+                        revoked_entries.append((ar["grantor"], grantee, bool(ar["grantable"])))
             conn.commit()
+            acl_committed = revoked_public or bool(revoked_entries)
 
             act_row = conn.execute(
                 "SELECT COUNT(*) AS c FROM pg_stat_activity "
@@ -309,16 +316,19 @@ def restore_postgres(
         main_exc = exc
         raise
     finally:
-        if acl_mutated:
+        if acl_committed:
             try:
                 acl_conn = open_connection(dest_pg_url)
                 try:
                     if revoked_public:
                         acl_conn.execute(f'GRANT CONNECT ON DATABASE "{db_name_ident}" TO PUBLIC')
-                    for grantee, grantable in revoked_entries:
+                    for grantor, grantee, grantable in revoked_entries:
+                        safe_grantor = grantor.replace('"', '""')
                         safe_g = grantee.replace('"', '""')
                         opt = " WITH GRANT OPTION" if grantable else ""
+                        acl_conn.execute(f'SET ROLE "{safe_grantor}"')
                         acl_conn.execute(f'GRANT CONNECT ON DATABASE "{db_name_ident}" TO "{safe_g}"{opt}')
+                        acl_conn.execute("RESET ROLE")
                     acl_conn.commit()
                 finally:
                     acl_conn.close()
