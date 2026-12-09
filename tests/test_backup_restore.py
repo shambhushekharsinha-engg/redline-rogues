@@ -399,20 +399,29 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                             ).fetchall())
                             self.assertEqual(post_amb_acl, orig_acl)
 
-                    # F. Cleanup failure preserves both primary and cleanup errors
-                    call_n = {"n": 0}
-                    def flaky_open(url):
-                        call_n["n"] += 1
-                        if call_n["n"] >= 2:
-                            raise RuntimeError("cleanup conn down")
-                        return real_open_conn(url)
-                    with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "rr", "RESTORE_ALLOWED_DB": acl_db}):
-                        with patch("backup.restore_manager.open_connection", side_effect=flaky_open), \
-                             patch("backup.restore_manager.subprocess.run", return_value=MagicMock(returncode=2, stderr="fatal")):
-                            with self.assertRaises(RuntimeError) as ctx:
-                                restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), acl_url, authorization_token=issue_restore_authorization(bid, acl_url))
-                            self.assertIn("cleanup conn down", str(ctx.exception))
-                            self.assertIn("Refusing to restore into non-empty PostgreSQL database.", str(ctx.exception))
+                    # F. Cleanup failure on fresh empty DB preserves both pg_restore failed (rc=2) and cleanup errors
+                    cf_db = f"rr_cf_dst_{suffix}"
+                    cf_url = urlunparse(parsed._replace(path=f"/{cf_db}"))
+                    with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
+                        admin_conn.execute(f'CREATE DATABASE "{cf_db}"')
+                        admin_conn.execute(f'GRANT CONNECT ON DATABASE "{cf_db}" TO PUBLIC')
+                    try:
+                        call_n = {"n": 0}
+                        def flaky_open(url):
+                            call_n["n"] += 1
+                            if call_n["n"] >= 2:
+                                raise RuntimeError("cleanup conn down")
+                            return real_open_conn(url)
+                        with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "rr", "RESTORE_ALLOWED_DB": cf_db}):
+                            with patch("backup.restore_manager.open_connection", side_effect=flaky_open), \
+                                 patch("backup.restore_manager.subprocess.run", return_value=MagicMock(returncode=2, stderr="fatal")):
+                                with self.assertRaises(RuntimeError) as ctx:
+                                    restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), cf_url, authorization_token=issue_restore_authorization(bid, cf_url))
+                                self.assertIn("cleanup conn down", str(ctx.exception))
+                                self.assertIn("pg_restore failed (rc=2)", str(ctx.exception))
+                    finally:
+                        with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
+                            admin_conn.execute(f'DROP DATABASE IF EXISTS "{cf_db}" WITH (FORCE)')
 
                     # G. Special PostgreSQL role identifier with spaces & embedded quotes
                     sp_db = f"rr_sp_dst_{suffix}"
@@ -422,7 +431,12 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                     with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
                         admin_conn.execute(f'CREATE DATABASE "{sp_db}"')
                         admin_conn.execute(f'CREATE ROLE "{sp_esc}" NOLOGIN')
+                        admin_conn.execute(f'GRANT "{sp_esc}" TO rr WITH SET TRUE')
+                        admin_conn.execute(f'GRANT ALL ON DATABASE "{sp_db}" TO "{sp_esc}" WITH GRANT OPTION')
                         admin_conn.execute(f'GRANT CONNECT ON DATABASE "{sp_db}" TO "{sp_esc}"')
+                        admin_conn.execute(f'SET ROLE "{sp_esc}"')
+                        admin_conn.execute(f'GRANT CONNECT ON DATABASE "{sp_db}" TO PUBLIC')
+                        admin_conn.execute("RESET ROLE")
                         sp_orig = sorted(admin_conn.execute(
                             "SELECT rg.rolname, CASE WHEN a.grantee = 0 THEN '-' ELSE re.rolname END, a.privilege_type, a.is_grantable "
                             "FROM pg_database d, LATERAL aclexplode(d.datacl) a "
@@ -444,6 +458,7 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                     finally:
                         with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
                             admin_conn.execute(f'DROP DATABASE IF EXISTS "{sp_db}" WITH (FORCE)')
+                            admin_conn.execute(f'REVOKE "{sp_esc}" FROM rr')
                             admin_conn.execute(f'DROP ROLE IF EXISTS "{sp_esc}"')
                 finally:
                     with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
