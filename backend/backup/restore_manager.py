@@ -1,10 +1,12 @@
 """Isolated restore workflow for SQLite and PostgreSQL backups."""
+import hashlib
+import hmac
 import os
 import sqlite3
 import subprocess
 from pathlib import Path
-from typing import Any, Dict
-from urllib.parse import urlparse
+from typing import Any, Dict, Optional, Tuple
+from urllib.parse import unquote, urlparse
 
 from backup.manifest import restrict_file_permissions, validate_manifest
 from backup.pg_utils import pg_subprocess_env
@@ -12,7 +14,25 @@ from db_backend import open_connection, parse_database_target
 from migration_integrity import collect_integrity_report
 
 
-RESTORE_TARGET_COMMENT_PREFIX = "redline_rogues_restore_target:"
+def _canonical_pg_identity(pg_url: str) -> Tuple[str, int, str]:
+    parsed = urlparse(pg_url)
+    host = (parsed.hostname or "localhost").strip().lower()
+    if host in ("127.0.0.1", "::1"):
+        host = "localhost"
+    port = parsed.port or 5432
+    dbname = unquote((parsed.path or "").lstrip("/"))
+    if not dbname:
+        raise ValueError("PostgreSQL URL must include a database name.")
+    return host, port, dbname
+
+
+def issue_restore_authorization(backup_id: str, dest_pg_url: str, key: Optional[str] = None) -> str:
+    secret = (key if key is not None else os.getenv("RESTORE_AUTHORIZATION_KEY", "")).strip()
+    if not secret:
+        raise RuntimeError("RESTORE_AUTHORIZATION_KEY must be configured to issue restore authorizations.")
+    host, port, dbname = _canonical_pg_identity(dest_pg_url)
+    msg = f"{backup_id}:{host}:{port}:{dbname}".encode("utf-8")
+    return hmac.new(secret.encode("utf-8"), msg, hashlib.sha256).hexdigest()
 
 
 def restore_sqlite(backup_path: Path, manifest_path: Path, dest_target: str) -> Dict[str, Any]:
@@ -47,7 +67,12 @@ def restore_sqlite(backup_path: Path, manifest_path: Path, dest_target: str) -> 
     return {"ok": True, "dialect": "sqlite", "manifest": manifest, "integrity_report": report}
 
 
-def restore_postgres(backup_path: Path, manifest_path: Path, dest_pg_url: str) -> Dict[str, Any]:
+def restore_postgres(
+    backup_path: Path,
+    manifest_path: Path,
+    dest_pg_url: str,
+    authorization_token: str = "",
+) -> Dict[str, Any]:
     manifest = validate_manifest(manifest_path, backup_path)
     if manifest["format"] != "pg_custom":
         raise ValueError("Manifest format is not pg_custom.")
@@ -56,26 +81,23 @@ def restore_postgres(backup_path: Path, manifest_path: Path, dest_pg_url: str) -
     if dialect != "postgres":
         raise ValueError("restore_postgres requires a PostgreSQL destination URL.")
 
-    # Reject restoring into the configured application DATABASE_URL.
+    # Verify cryptographic HMAC authorization bound to backup_id and canonical destination identity.
+    if not authorization_token:
+        raise RuntimeError("Missing restore authorization_token.")
+    expected_token = issue_restore_authorization(manifest["backup_id"], dest_pg_url)
+    if not hmac.compare_digest(authorization_token, expected_token):
+        raise RuntimeError("Invalid restore authorization_token for this backup_id or destination.")
+
+    # Reject restoring into the configured application DATABASE_URL (including host aliases).
     app_db_url = os.getenv("DATABASE_URL", "").strip()
     if app_db_url:
-        app_p, dst_p = urlparse(app_db_url), urlparse(dest_pg_url)
-        if (app_p.hostname, app_p.port or 5432, app_p.path) == (dst_p.hostname, dst_p.port or 5432, dst_p.path):
+        app_kind, _ = parse_database_target(app_db_url)
+        if app_kind == "postgres" and _canonical_pg_identity(app_db_url) == _canonical_pg_identity(dest_pg_url):
             raise RuntimeError("Refusing to restore into the configured application DATABASE_URL.")
 
-    expected_comment = f"{RESTORE_TARGET_COMMENT_PREFIX}{manifest['backup_id']}"
-
-    # Fail closed if the target database is not explicitly authorized for this backup_id,
-    # has concurrent sessions connected, or contains any user schemas/objects.
+    # Fail closed if concurrent sessions are connected or destination contains any user objects.
     conn = open_connection(dest_pg_url)
     try:
-        desc_row = conn.execute(
-            "SELECT pg_catalog.shobj_description(d.oid, 'pg_database') AS comment "
-            "FROM pg_database d WHERE d.datname = current_database()"
-        ).fetchone()
-        if not desc_row or desc_row["comment"] != expected_comment:
-            raise RuntimeError("Destination database is not authorized for this restore (missing dedicated restore comment).")
-
         act_row = conn.execute(
             "SELECT COUNT(*) AS c FROM pg_stat_activity "
             "WHERE datname = current_database() AND pid <> pg_backend_pid()"
