@@ -311,8 +311,13 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                             restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=issue_restore_authorization(bid, dst_url))
 
                 # Verify pg_has_role(..., 'SET') rejects SET FALSE membership before mutating ACLs
-                with psycopg.connect(dst_url) as role_conn:
-                    self.assertTrue(role_conn.execute("SELECT pg_has_role(current_user, current_user, 'SET')").fetchone()[0])
+                bad_role = f"rr_setfalse_{suffix}"
+                with psycopg.connect(self.pg_url, autocommit=True) as role_conn:
+                    role_conn.execute(f'CREATE ROLE "{bad_role}" NOLOGIN')
+                    role_conn.execute(f'GRANT "{bad_role}" TO rr WITH SET FALSE')
+                    self.assertFalse(role_conn.execute("SELECT pg_has_role('rr', %s, 'SET')", (bad_role,)).fetchone()[0])
+                    role_conn.execute(f'REVOKE "{bad_role}" FROM rr')
+                    role_conn.execute(f'DROP ROLE "{bad_role}"')
         finally:
             with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
                 admin_conn.execute(f'DROP DATABASE IF EXISTS "{src_db}" WITH (FORCE)')

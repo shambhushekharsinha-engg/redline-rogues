@@ -205,8 +205,8 @@ def restore_postgres(
     # Fail closed if concurrent sessions are connected or destination contains any user objects.
     # Snapshot exact pg_database.datacl + aclexplode() before any ACL mutation, and wrap
     # the entire inspection -> pg_restore -> integrity verification in a single outer cleanup boundary.
-    db_name_ident = _canonical_pg_identity(dest_pg_url)[2].replace('"', '""')
-    if db_name_ident.lower() in ("postgres", "template0", "template1"):
+    raw_db_name = _canonical_pg_identity(dest_pg_url)[2]
+    if raw_db_name.lower() in ("postgres", "template0", "template1"):
         raise RuntimeError("Refusing to restore into system/default PostgreSQL database.")
 
     allowed_owner = os.getenv("RESTORE_ALLOWED_OWNER", "").strip()
@@ -215,8 +215,9 @@ def restore_postgres(
     allowed_db = os.getenv("RESTORE_ALLOWED_DB", "").strip()
     if not allowed_db:
         raise RuntimeError("RESTORE_ALLOWED_DB must be explicitly configured.")
-    if db_name_ident != allowed_db:
+    if raw_db_name != allowed_db:
         raise RuntimeError("Destination database does not match RESTORE_ALLOWED_DB.")
+    db_name_ident = raw_db_name.replace('"', '""')
 
     acl_committed = False
     revoked_public = False
