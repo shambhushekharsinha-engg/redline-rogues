@@ -127,6 +127,27 @@ class TestCloudSaveApiStage3B(unittest.TestCase):
         self.assertEqual(prof_before["coins"], prof_after["coins"])
         self.assertEqual(prof_before["rep_points"], prof_after["rep_points"])
 
+    def test_oversized_payload_rejected_and_db_unavailable_returns_503(self):
+        from unittest import mock
+        _, headers = self._mint_guest()
+        huge = dict(DEFAULT_SAVE)
+        huge["completedParts"] = {f"1_{i}": 3 for i in range(10000)}
+        r_big = self.client.post(
+            "/api/v15/profile/import-legacy",
+            json={"request_id": str(uuid.uuid4()), "browser_save": huge},
+            headers=headers,
+        )
+        self.assertEqual(r_big.status_code, 413)
+
+        with mock.patch.object(main.cloud_save_store, "initialize", side_effect=RuntimeError("db down")):
+            r_503 = self.client.post(
+                "/api/v15/profile/initialize",
+                json={"request_id": str(uuid.uuid4())},
+                headers=headers,
+            )
+            self.assertEqual(r_503.status_code, 503)
+            self.assertNotIn("Traceback", r_503.text)
+
 
 if __name__ == "__main__":
     unittest.main()

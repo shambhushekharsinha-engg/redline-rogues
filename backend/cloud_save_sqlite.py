@@ -82,6 +82,8 @@ def _validate_request_id(request_id: str) -> str:
 def validate_save(value: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(value, dict):
         raise CloudSaveError("INVALID_SAVE", "Save must be an object.", 400)
+    if len(_canonical(value).encode("utf-8")) > 65536:
+        raise CloudSaveError("INVALID_SAVE", "Save payload exceeds 64 KB limit.", 413)
     expected = set(DEFAULT_SAVE)
     if set(value) != expected:
         raise CloudSaveError("INVALID_SAVE", "Save fields do not match schema version 1.", 400)

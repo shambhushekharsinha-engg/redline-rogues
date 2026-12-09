@@ -372,6 +372,14 @@ def refresh_access_token(request: Request, response: Response, rr_refresh_token:
     except RefreshSessionError as exc:
         _clear_refresh_cookie(response)
         raise HTTPException(status_code=exc.status_code, detail={"code": exc.code, "message": str(exc)})
+    except Exception:
+        raise HTTPException(status_code=503, detail="Database temporarily unavailable.")
+    with db.connect() as conn:
+        u = conn.execute("SELECT is_banned FROM users WHERE user_id=?", (rotated["user_id"],)).fetchone()
+    if not u or u["is_banned"]:
+        refresh_store.revoke(rotated["refresh_token"])
+        _clear_refresh_cookie(response)
+        raise HTTPException(status_code=403, detail="Account unavailable or banned.")
     _set_refresh_cookie(response, rotated["refresh_token"])
     access_token = create_token({"sub": rotated["user_id"], "provider": rotated["session_kind"]})
     return {"access_token": access_token, "token_type": "bearer", "user_id": rotated["user_id"]}
@@ -1065,6 +1073,8 @@ def v15_initialize_profile(req: CloudSaveInitReq, user_id: str = Depends(get_cur
         return cloud_save_store.initialize(user_id, req.request_id)
     except CloudSaveError as exc:
         raise HTTPException(status_code=exc.status_code, detail={"code": exc.code, "message": str(exc)})
+    except Exception:
+        raise HTTPException(status_code=503, detail="Cloud-save service temporarily unavailable.")
 
 
 @app.post("/api/v15/profile/import-legacy")
@@ -1073,6 +1083,8 @@ def v15_import_legacy_profile(req: CloudSaveImportReq, user_id: str = Depends(ge
         return cloud_save_store.import_legacy(user_id, req.request_id, req.browser_save)
     except CloudSaveError as exc:
         raise HTTPException(status_code=exc.status_code, detail={"code": exc.code, "message": str(exc)})
+    except Exception:
+        raise HTTPException(status_code=503, detail="Cloud-save service temporarily unavailable.")
 
 
 @app.put("/api/v15/profile/browser-save")
@@ -1081,6 +1093,8 @@ def v15_update_browser_save(req: CloudSaveUpdateReq, user_id: str = Depends(get_
         return cloud_save_store.update_snapshot(user_id, req.request_id, req.expected_version, req.browser_save)
     except CloudSaveError as exc:
         raise HTTPException(status_code=exc.status_code, detail={"code": exc.code, "message": str(exc)})
+    except Exception:
+        raise HTTPException(status_code=503, detail="Cloud-save service temporarily unavailable.")
 
 
 if FRONTEND_DIR.exists():
