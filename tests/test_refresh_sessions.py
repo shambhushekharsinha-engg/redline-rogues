@@ -208,6 +208,27 @@ class TestRefreshSessionsStage3C(unittest.TestCase):
         self.assertEqual(r_ok.status_code, 200)
         self.assertTrue(r_ok.json().get("access_token"))
 
+    def test_banned_user_revoke_db_outage_returns_503_with_cookie_and_retries_to_403(self):
+        client = TestClient(main.app)
+        reg = client.post("/api/auth/guest")
+        self.assertEqual(reg.status_code, 200)
+        user_id = main.verify_token(reg.json()["access_token"])["sub"]
+        with main.db.connect() as conn:
+            conn.execute("UPDATE users SET is_banned=1 WHERE user_id=?", (user_id,))
+
+        with unittest.mock.patch.object(main.refresh_store, "revoke", side_effect=RuntimeError("db down")):
+            r_503 = client.post("/api/auth/refresh", headers=TRUSTED_ORIGIN)
+        self.assertEqual(r_503.status_code, 503)
+        self.assertNotIn("access_token", r_503.json())
+        self.assertIn("rr_refresh_token=", r_503.headers.get("set-cookie", ""))
+
+        # Subsequent retry without DB outage revokes the session and rejects with 403
+        r_403 = client.post("/api/auth/refresh", headers=TRUSTED_ORIGIN)
+        self.assertEqual(r_403.status_code, 403)
+        self.assertNotIn("access_token", r_403.json())
+        r_after = client.post("/api/auth/refresh", headers=TRUSTED_ORIGIN)
+        self.assertEqual(r_after.status_code, 401)
+
 
 @unittest.skipUnless(os.getenv("TEST_POSTGRES_URL"), "TEST_POSTGRES_URL not set; skipping live PostgreSQL refresh tests")
 class TestPostgresRefreshSessions(unittest.TestCase):

@@ -383,7 +383,12 @@ def refresh_access_token(request: Request, response: Response, rr_refresh_token:
         _set_refresh_cookie(err_resp, rotated["refresh_token"])
         return err_resp
     if not u or u["is_banned"]:
-        refresh_store.revoke(rotated["refresh_token"])
+        try:
+            refresh_store.revoke(rotated["refresh_token"])
+        except Exception:
+            err_resp = JSONResponse(status_code=503, content={"detail": "Database temporarily unavailable."})
+            _set_refresh_cookie(err_resp, rotated["refresh_token"])
+            return err_resp
         err_resp = JSONResponse(status_code=403, content={"detail": "Account unavailable or banned."})
         _clear_refresh_cookie(err_resp)
         return err_resp
