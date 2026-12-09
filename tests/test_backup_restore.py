@@ -155,26 +155,19 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
             pg_url = f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_test?sslmode=require&connect_timeout=5"
 
             empty_conn = MagicMock()
-            empty_conn.execute.return_value.fetchone.side_effect = [{"pub_conn": False}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}]
-            empty_conn.execute.return_value.fetchall.return_value = []
+            empty_conn.execute.return_value.fetchone.side_effect = [{"datacl": None}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}]
             concurrent_conn = MagicMock()
-            concurrent_conn.execute.return_value.fetchone.side_effect = [{"pub_conn": False}, {"c": 1}]
-            concurrent_conn.execute.return_value.fetchall.return_value = []
+            concurrent_conn.execute.return_value.fetchone.side_effect = [{"datacl": None}, {"c": 1}]
             nonempty_schema_conn = MagicMock()
-            nonempty_schema_conn.execute.return_value.fetchone.side_effect = [{"pub_conn": False}, {"c": 0}, {"c": 1}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}]
-            nonempty_schema_conn.execute.return_value.fetchall.return_value = []
+            nonempty_schema_conn.execute.return_value.fetchone.side_effect = [{"datacl": None}, {"c": 0}, {"c": 1}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}]
             nonempty_obj_conn = MagicMock()
-            nonempty_obj_conn.execute.return_value.fetchone.side_effect = [{"pub_conn": False}, {"c": 0}, {"c": 0}, {"c": 1}, {"c": 0}, {"c": 0}, {"c": 0}]
-            nonempty_obj_conn.execute.return_value.fetchall.return_value = []
+            nonempty_obj_conn.execute.return_value.fetchone.side_effect = [{"datacl": None}, {"c": 0}, {"c": 0}, {"c": 1}, {"c": 0}, {"c": 0}, {"c": 0}]
             nonempty_proc_conn = MagicMock()
-            nonempty_proc_conn.execute.return_value.fetchone.side_effect = [{"pub_conn": False}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 1}, {"c": 0}, {"c": 0}]
-            nonempty_proc_conn.execute.return_value.fetchall.return_value = []
+            nonempty_proc_conn.execute.return_value.fetchone.side_effect = [{"datacl": None}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 1}, {"c": 0}, {"c": 0}]
             nonempty_type_conn = MagicMock()
-            nonempty_type_conn.execute.return_value.fetchone.side_effect = [{"pub_conn": False}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 1}, {"c": 0}]
-            nonempty_type_conn.execute.return_value.fetchall.return_value = []
+            nonempty_type_conn.execute.return_value.fetchone.side_effect = [{"datacl": None}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 1}, {"c": 0}]
             nonempty_ext_conn = MagicMock()
-            nonempty_ext_conn.execute.return_value.fetchone.side_effect = [{"pub_conn": False}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 1}]
-            nonempty_ext_conn.execute.return_value.fetchall.return_value = []
+            nonempty_ext_conn.execute.return_value.fetchone.side_effect = [{"datacl": None}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 1}]
             inspect_fail_conn = MagicMock()
             inspect_fail_conn.execute.side_effect = RuntimeError("inspection failed")
 
@@ -250,8 +243,7 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
                 # Strict pg_restore exit-code handling: only rc=0 is accepted; rc=1 and rc=2 are rejected
                 for bad_rc in (1, 2):
                     empty_conn_rc = MagicMock()
-                    empty_conn_rc.execute.return_value.fetchone.side_effect = [{"pub_conn": False}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}]
-                    empty_conn_rc.execute.return_value.fetchall.return_value = []
+                    empty_conn_rc.execute.return_value.fetchone.side_effect = [{"datacl": None}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}]
                     with patch("backup.restore_manager.open_connection", return_value=empty_conn_rc), \
                          patch("backup.restore_manager.collect_integrity_report", return_value=good_report), \
                          patch("backup.restore_manager.subprocess.run", return_value=MagicMock(returncode=bad_rc, stderr="err")):

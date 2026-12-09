@@ -203,83 +203,89 @@ def restore_postgres(
             raise RuntimeError("Refusing to restore into the configured application DATABASE_URL.")
 
     # Fail closed if concurrent sessions are connected or destination contains any user objects.
-    # Revoke CONNECT from PUBLIC and all other non-superuser roles for the duration of pg_restore,
-    # then restore the exact original ACLs in finally.
-    revoked_public = False
-    revoked_roles = []
+    # Snapshot exact pg_database.datacl + aclexplode() before any ACL mutation, and wrap
+    # the entire inspection -> pg_restore -> integrity verification in a single outer cleanup boundary.
     db_name_ident = _canonical_pg_identity(dest_pg_url)[2].replace('"', '""')
-
-    def _restore_acls(c) -> None:
-        if revoked_public:
-            c.execute(f'GRANT CONNECT ON DATABASE "{db_name_ident}" TO PUBLIC')
-        for rname in revoked_roles:
-            safe_r = rname.replace('"', '""')
-            c.execute(f'GRANT CONNECT ON DATABASE "{db_name_ident}" TO "{safe_r}"')
-        c.commit()
+    acl_mutated = False
+    revoked_public = False
+    revoked_entries = []  # list of (grantee_name, is_grantable)
+    main_exc: Optional[BaseException] = None
 
     conn = open_connection(dest_pg_url)
     try:
-        pub_row = conn.execute(
-            "SELECT has_database_privilege('public', current_database(), 'CONNECT') AS pub_conn"
-        ).fetchone()
-        if pub_row and pub_row["pub_conn"]:
-            conn.execute(f'REVOKE CONNECT ON DATABASE "{db_name_ident}" FROM PUBLIC')
-            revoked_public = True
+        try:
+            datacl_row = conn.execute(
+                "SELECT datacl::text AS datacl FROM pg_database WHERE datname = current_database()"
+            ).fetchone()
+            datacl_is_null = (not datacl_row) or (datacl_row["datacl"] is None)
 
-        role_rows = conn.execute(
-            "SELECT rolname FROM pg_roles "
-            "WHERE NOT rolsuper AND rolname <> current_user "
-            "AND has_database_privilege(oid, (SELECT oid FROM pg_database WHERE datname = current_database()), 'CONNECT')"
-        ).fetchall()
-        for rr in role_rows:
-            rname = rr["rolname"]
-            safe_r = rname.replace('"', '""')
-            conn.execute(f'REVOKE CONNECT ON DATABASE "{db_name_ident}" FROM "{safe_r}"')
-            revoked_roles.append(rname)
-        conn.commit()
+            if datacl_is_null:
+                conn.execute(f'REVOKE CONNECT ON DATABASE "{db_name_ident}" FROM PUBLIC')
+                acl_mutated = True
+                revoked_public = True
+            else:
+                acl_rows = conn.execute(
+                    "SELECT (aclexplode(datacl)).grantee::regrole::text AS grantee, "
+                    "(aclexplode(datacl)).privilege_type AS priv, "
+                    "(aclexplode(datacl)).is_grantable AS grantable "
+                    "FROM pg_database WHERE datname = current_database()"
+                ).fetchall()
+                for ar in acl_rows:
+                    if ar["priv"] != "CONNECT":
+                        continue
+                    grantee = ar["grantee"]
+                    if grantee == "-":
+                        conn.execute(f'REVOKE CONNECT ON DATABASE "{db_name_ident}" FROM PUBLIC')
+                        acl_mutated = True
+                        revoked_public = True
+                    else:
+                        safe_g = grantee.replace('"', '""')
+                        conn.execute(f'REVOKE CONNECT ON DATABASE "{db_name_ident}" FROM "{safe_g}"')
+                        acl_mutated = True
+                        revoked_entries.append((grantee, bool(ar["grantable"])))
+            conn.commit()
 
-        act_row = conn.execute(
-            "SELECT COUNT(*) AS c FROM pg_stat_activity "
-            "WHERE datname = current_database() AND pid <> pg_backend_pid()"
-        ).fetchone()
-        if int(act_row["c"]) > 0:
-            raise RuntimeError("Refusing restore: concurrent sessions are connected to destination database.")
+            act_row = conn.execute(
+                "SELECT COUNT(*) AS c FROM pg_stat_activity "
+                "WHERE datname = current_database() AND pid <> pg_backend_pid()"
+            ).fetchone()
+            if int(act_row["c"]) > 0:
+                raise RuntimeError("Refusing restore: concurrent sessions are connected to destination database.")
 
-        schema_row = conn.execute(
-            "SELECT COUNT(*) AS c FROM pg_namespace "
-            "WHERE nspname !~ '^pg_' AND nspname NOT IN ('information_schema', 'public')"
-        ).fetchone()
-        obj_row = conn.execute(
-            "SELECT COUNT(*) AS c FROM pg_class c "
-            "JOIN pg_namespace n ON n.oid = c.relnamespace "
-            "WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'"
-        ).fetchone()
-        proc_row = conn.execute(
-            "SELECT COUNT(*) AS c FROM pg_proc p "
-            "JOIN pg_namespace n ON n.oid = p.pronamespace "
-            "WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'"
-        ).fetchone()
-        type_row = conn.execute(
-            "SELECT COUNT(*) AS c FROM pg_type t "
-            "JOIN pg_namespace n ON n.oid = t.typnamespace "
-            "WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema' "
-            "AND t.typtype IN ('c', 'e', 'd', 'r')"
-        ).fetchone()
-        ext_row = conn.execute(
-            "SELECT COUNT(*) AS c FROM pg_extension WHERE extname <> 'plpgsql'"
-        ).fetchone()
-        if (
-            int(schema_row["c"]) > 0
-            or int(obj_row["c"]) > 0
-            or int(proc_row["c"]) > 0
-            or int(type_row["c"]) > 0
-            or int(ext_row["c"]) > 0
-        ):
-            raise RuntimeError("Refusing to restore into non-empty PostgreSQL database.")
-    finally:
-        conn.close()
+            schema_row = conn.execute(
+                "SELECT COUNT(*) AS c FROM pg_namespace "
+                "WHERE nspname !~ '^pg_' AND nspname NOT IN ('information_schema', 'public')"
+            ).fetchone()
+            obj_row = conn.execute(
+                "SELECT COUNT(*) AS c FROM pg_class c "
+                "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'"
+            ).fetchone()
+            proc_row = conn.execute(
+                "SELECT COUNT(*) AS c FROM pg_proc p "
+                "JOIN pg_namespace n ON n.oid = p.pronamespace "
+                "WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'"
+            ).fetchone()
+            type_row = conn.execute(
+                "SELECT COUNT(*) AS c FROM pg_type t "
+                "JOIN pg_namespace n ON n.oid = t.typnamespace "
+                "WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema' "
+                "AND t.typtype IN ('c', 'e', 'd', 'r')"
+            ).fetchone()
+            ext_row = conn.execute(
+                "SELECT COUNT(*) AS c FROM pg_extension WHERE extname <> 'plpgsql'"
+            ).fetchone()
+            if (
+                int(schema_row["c"]) > 0
+                or int(obj_row["c"]) > 0
+                or int(proc_row["c"]) > 0
+                or int(type_row["c"]) > 0
+                or int(ext_row["c"]) > 0
+            ):
+                raise RuntimeError("Refusing to restore into non-empty PostgreSQL database.")
+        finally:
+            conn.close()
 
-    try:
         with pg_subprocess_env(dest_pg_url) as (env, conn_args):
             try:
                 res = subprocess.run(
@@ -294,15 +300,31 @@ def restore_postgres(
         if res.returncode != 0:
             err_snippet = (res.stderr or "").strip()[:300]
             raise RuntimeError(f"pg_restore failed (rc={res.returncode}): {err_snippet}")
-    finally:
-        if revoked_public or revoked_roles:
-            acl_conn = open_connection(dest_pg_url)
-            try:
-                _restore_acls(acl_conn)
-            finally:
-                acl_conn.close()
 
-    report = collect_integrity_report(dest_pg_url)
-    if not report["ok"]:
-        raise RuntimeError("Restored PostgreSQL database failed integrity verification.")
-    return {"ok": True, "dialect": "postgres", "manifest": manifest, "integrity_report": report}
+        report = collect_integrity_report(dest_pg_url)
+        if not report["ok"]:
+            raise RuntimeError("Restored PostgreSQL database failed integrity verification.")
+        result_payload = {"ok": True, "dialect": "postgres", "manifest": manifest, "integrity_report": report}
+    except BaseException as exc:
+        main_exc = exc
+        raise
+    finally:
+        if acl_mutated:
+            try:
+                acl_conn = open_connection(dest_pg_url)
+                try:
+                    if revoked_public:
+                        acl_conn.execute(f'GRANT CONNECT ON DATABASE "{db_name_ident}" TO PUBLIC')
+                    for grantee, grantable in revoked_entries:
+                        safe_g = grantee.replace('"', '""')
+                        opt = " WITH GRANT OPTION" if grantable else ""
+                        acl_conn.execute(f'GRANT CONNECT ON DATABASE "{db_name_ident}" TO "{safe_g}"{opt}')
+                    acl_conn.commit()
+                finally:
+                    acl_conn.close()
+            except BaseException as cleanup_exc:
+                if main_exc is not None:
+                    raise RuntimeError(f"Restore failed ({main_exc}) AND ACL cleanup failed ({cleanup_exc}).") from cleanup_exc
+                raise RuntimeError(f"Restore succeeded but ACL cleanup failed: {cleanup_exc}") from cleanup_exc
+
+    return result_payload
