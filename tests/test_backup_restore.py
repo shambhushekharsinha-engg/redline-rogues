@@ -479,8 +479,10 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                             if mode == "commit_ok_err":
                                 self.assertEqual(m_post, m_orig)
                             else:
-                                # grant_fail and commit_rb_err did not commit cleanup, so CONNECT remains revoked (matching raised RuntimeError)
-                                self.assertNotEqual(m_post, m_orig)
+                                # grant_fail and commit_rb_err did not commit cleanup:
+                                # verify exact post-revocation ACL state (unrelated privileges intact, CONNECT revoked)
+                                expected_revoked = [e for e in m_orig if e[2] != "CONNECT"]
+                                self.assertEqual(m_post, expected_revoked)
                         finally:
                             with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
                                 admin_conn.execute(f'DROP DATABASE IF EXISTS "{m_db}" WITH (FORCE)')

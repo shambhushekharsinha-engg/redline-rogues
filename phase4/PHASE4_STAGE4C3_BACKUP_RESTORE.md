@@ -18,3 +18,5 @@
 - Restoring `auth_refresh_sessions` from a backup restores previously valid refresh-session state.
 - Post-restore recommendation: if restoring after a security incident or key compromise, rotate `REFRESH_ENCRYPTION_KEYS` / `APP_SECRET` and revoke active refresh families rather than automatically re-issuing access tokens.
 - `RESTORE_AUTH_DB` uses SQLite `BEGIN IMMEDIATE` for atomic single-use nonce consumption across threads/processes on the same host (requires a shared volume if multiple worker processes run restores).
+- **Operational Warning:** A destination database with incomplete ACL recovery must remain isolated from normal application traffic until its original ACL state has been verified or manually restored.
+- **Isolation & Superuser Boundary:** `RESTORE_ALLOWED_OWNER` and `RESTORE_ALLOWED_DB` constrain the destination, and `CONNECT` revocation blocks ordinary roles, but PostgreSQL superusers can bypass `CONNECT` revocations. Production/staging restores require a dedicated isolated restore database and non-superuser application roles.
