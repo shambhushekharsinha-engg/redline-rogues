@@ -247,11 +247,11 @@ def restore_postgres(
                     grantee = ar["grantee"]
                     if grantee != "-":
                         chk_g = conn.execute(
-                            "SELECT pg_has_role(current_user, ?, 'MEMBER') AS can_set",
+                            "SELECT pg_has_role(current_user, ?, 'SET') AS can_set",
                             (ar["grantor"],),
                         ).fetchone()
                         if not chk_g or not chk_g["can_set"]:
-                            raise RuntimeError("Restore role cannot assume original ACL grantor; refusing to mutate ACLs.")
+                            raise RuntimeError("Restore role cannot SET ROLE to original ACL grantor; refusing to mutate ACLs.")
                 for ar in acl_rows:
                     if ar["priv"] != "CONNECT":
                         continue

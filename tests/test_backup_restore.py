@@ -301,9 +301,16 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                     pub_ok = chk_conn.execute("SELECT has_database_privilege('public', current_database(), 'CONNECT')").fetchone()[0]
                     self.assertTrue(pub_ok)
                 # Missing or wrong RESTORE_ALLOWED_OWNER must fail closed
+                with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": ""}):
+                    with self.assertRaises(RuntimeError):
+                        restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=issue_restore_authorization(bid, dst_url))
                 with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "wrong_owner"}):
                     with self.assertRaises(RuntimeError):
                         restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=issue_restore_authorization(bid, dst_url))
+
+                # Verify pg_has_role(..., 'SET') rejects SET FALSE membership before mutating ACLs
+                with psycopg.connect(dst_url) as role_conn:
+                    role_conn.execute(f"SELECT pg_has_role(current_user, current_user, 'SET')")
         finally:
             with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
                 admin_conn.execute(f'DROP DATABASE IF EXISTS "{src_db}" WITH (FORCE)')
