@@ -315,7 +315,7 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                 grantor_role = f"rr_grantor_{suffix}"
                 grantee_role = f"rr_grantee_{suffix}"
                 setfalse_db = f"rr_sf_dst_{suffix}"
-                sf_url = urlunparse(parsed._replace(username=restore_role, password="sf_pw", path=f"/{setfalse_db}"))
+                sf_url = urlunparse(parsed._replace(netloc=f"{restore_role}:sf_pw@{parsed.hostname}:{parsed.port or 5432}", path=f"/{setfalse_db}"))
                 with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
                     admin_conn.execute(f'CREATE ROLE "{restore_role}" LOGIN PASSWORD \'sf_pw\'')
                     admin_conn.execute(f'CREATE ROLE "{grantor_role}" NOLOGIN')
