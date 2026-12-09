@@ -100,18 +100,41 @@ class TestSQLiteMigrationReadinessStage4C2(unittest.TestCase):
         good = {
             "ok": True,
             "counts": {"users": 2, "browser_game_saves": 1, "cloud_save_requests": 1, "auth_refresh_sessions": 2},
-            "integrity": {"migrations_ok": True},
+            "integrity": {
+                "orphan_saves": 0,
+                "orphan_requests": 0,
+                "orphan_sessions": 0,
+                "broken_session_replacements": 0,
+                "invalid_save_versions": 0,
+                "migrations_ok": True,
+            },
             "applied_migrations": [1, 2],
         }
+        self.assertTrue(compare_integrity_reports(good, good)["ok"])
+
         failed = {**good, "ok": False}
         mismatched = {
             **good,
             "counts": {"users": 3, "browser_game_saves": 1, "cloud_save_requests": 1, "auth_refresh_sessions": 2},
         }
-        self.assertFalse(compare_integrity_reports(failed, good)["ok"])
-        self.assertFalse(compare_integrity_reports(good, failed)["ok"])
-        self.assertFalse(compare_integrity_reports(good, mismatched)["ok"])
-        self.assertFalse(compare_integrity_reports("not-a-dict", good)["ok"])
+        ok_but_mig_false = {**good, "integrity": {**good["integrity"], "migrations_ok": False}}
+        ok_but_nonzero_orphan = {**good, "integrity": {**good["integrity"], "orphan_saves": 1}}
+        missing_integrity_field = {**good, "integrity": {"orphan_saves": 0}}
+        negative_count = {**good, "counts": {**good["counts"], "users": -1}}
+        bool_count = {**good, "counts": {**good["counts"], "users": True}}
+
+        for bad in (
+            failed,
+            mismatched,
+            "not-a-dict",
+            ok_but_mig_false,
+            ok_but_nonzero_orphan,
+            missing_integrity_field,
+            negative_count,
+            bool_count,
+        ):
+            self.assertFalse(compare_integrity_reports(bad, good)["ok"])
+            self.assertFalse(compare_integrity_reports(good, bad)["ok"])
 
     def test_sqlite_failed_migration_rolls_back(self):
         with tempfile.TemporaryDirectory() as tmp:

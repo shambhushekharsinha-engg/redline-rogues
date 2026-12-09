@@ -76,6 +76,19 @@ def collect_integrity_report(db_target: str) -> Dict[str, Any]:
     }
 
 
+def _is_nonneg_int(val: Any) -> bool:
+    return isinstance(val, int) and not isinstance(val, bool) and val >= 0
+
+
+INTEGRITY_NUMERIC_FIELDS = (
+    "orphan_saves",
+    "orphan_requests",
+    "orphan_sessions",
+    "broken_session_replacements",
+    "invalid_save_versions",
+)
+
+
 def compare_integrity_reports(pre: Any, post: Any) -> Dict[str, Any]:
     mismatches: List[str] = []
     for label, rep in (("pre", pre), ("post", post)):
@@ -84,20 +97,39 @@ def compare_integrity_reports(pre: Any, post: Any) -> Dict[str, Any]:
             continue
         if rep.get("ok") is not True:
             mismatches.append(f"{label}_report_failed")
-        if not isinstance(rep.get("counts"), dict):
-            mismatches.append(f"missing_counts:{label}")
-        if not isinstance(rep.get("integrity"), dict):
-            mismatches.append(f"missing_integrity:{label}")
         if rep.get("applied_migrations") != EXPECTED_MIGRATIONS:
             mismatches.append(f"invalid_migrations:{label}:{rep.get('applied_migrations')}")
+
+        counts = rep.get("counts")
+        if not isinstance(counts, dict):
+            mismatches.append(f"missing_counts:{label}")
+        else:
+            for tbl in TRACKED_TABLES:
+                if tbl not in counts:
+                    mismatches.append(f"missing_table_count:{label}:{tbl}")
+                elif not _is_nonneg_int(counts[tbl]):
+                    mismatches.append(f"invalid_table_count:{label}:{tbl}")
+
+        integrity = rep.get("integrity")
+        if not isinstance(integrity, dict):
+            mismatches.append(f"missing_integrity:{label}")
+        else:
+            for field in INTEGRITY_NUMERIC_FIELDS:
+                if field not in integrity:
+                    mismatches.append(f"missing_integrity_field:{label}:{field}")
+                elif not _is_nonneg_int(integrity[field]) or integrity[field] != 0:
+                    mismatches.append(f"integrity_violation:{label}:{field}")
+            if "migrations_ok" not in integrity:
+                mismatches.append(f"missing_integrity_field:{label}:migrations_ok")
+            elif integrity["migrations_ok"] is not True:
+                mismatches.append(f"integrity_violation:{label}:migrations_ok")
 
     if isinstance(pre, dict) and isinstance(post, dict):
         pre_counts = pre.get("counts") if isinstance(pre.get("counts"), dict) else {}
         post_counts = post.get("counts") if isinstance(post.get("counts"), dict) else {}
         for key in TRACKED_TABLES:
-            if key not in pre_counts or key not in post_counts:
-                mismatches.append(f"missing_table_count:{key}")
-            elif pre_counts[key] != post_counts[key]:
-                mismatches.append(f"count_mismatch:{key}:{pre_counts[key]}->{post_counts[key]}")
+            if _is_nonneg_int(pre_counts.get(key)) and _is_nonneg_int(post_counts.get(key)):
+                if pre_counts[key] != post_counts[key]:
+                    mismatches.append(f"count_mismatch:{key}:{pre_counts[key]}->{post_counts[key]}")
 
     return {"ok": len(mismatches) == 0, "mismatches": mismatches}
