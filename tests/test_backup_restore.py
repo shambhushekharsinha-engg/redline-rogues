@@ -201,7 +201,21 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
                     self.assertTrue(existed_during_call)
                     self.assertFalse(p.exists())
 
-                # Missing, forged, or replayed authorization_token must be rejected
+                # Replay of the already-consumed single-use token must be rejected
+                with patch("backup.restore_manager.subprocess.run") as mock_sub:
+                    with self.assertRaises(RuntimeError):
+                        restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=auth_tok)
+                    mock_sub.assert_not_called()
+
+                # Expired token must be rejected
+                with patch("backup.restore_manager.time.time", return_value=1000):
+                    exp_tok = issue_restore_authorization("pg-1", dst_url, ttl_seconds=10)
+                with patch("backup.restore_manager.subprocess.run") as mock_sub:
+                    with self.assertRaises(RuntimeError):
+                        restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=exp_tok)
+                    mock_sub.assert_not_called()
+
+                # Missing, forged, or wrong-backup authorization_token must be rejected
                 for bad_tok in ("", "forged-token", issue_restore_authorization("other-backup", dst_url)):
                     with patch("backup.restore_manager.subprocess.run") as mock_sub:
                         with self.assertRaises(RuntimeError):
@@ -210,10 +224,11 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
 
                 # Concurrent, non-empty schema/object/proc/type/ext, and inspection failure must be rejected
                 for bad_conn in (concurrent_conn, nonempty_schema_conn, nonempty_obj_conn, nonempty_proc_conn, nonempty_type_conn, nonempty_ext_conn, inspect_fail_conn):
+                    fresh_tok = issue_restore_authorization("pg-1", dst_url)
                     with patch("backup.restore_manager.open_connection", return_value=bad_conn), \
                          patch("backup.restore_manager.subprocess.run") as mock_sub:
                         with self.assertRaises(RuntimeError):
-                            restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=auth_tok)
+                            restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=fresh_tok)
                         mock_sub.assert_not_called()
 
                 # Configured application DATABASE_URL (even via 127.0.0.1 alias) must be rejected
@@ -221,7 +236,7 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
                 with patch.dict(os.environ, {"DATABASE_URL": alias_app_url}), \
                      patch("backup.restore_manager.subprocess.run") as mock_sub:
                     with self.assertRaises(RuntimeError):
-                        restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=auth_tok)
+                        restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=issue_restore_authorization("pg-1", dst_url))
                     mock_sub.assert_not_called()
 
                 # Strict pg_restore exit-code handling: only rc=0 is accepted; rc=1 and rc=2 are rejected
@@ -232,7 +247,7 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
                          patch("backup.restore_manager.collect_integrity_report", return_value=good_report), \
                          patch("backup.restore_manager.subprocess.run", return_value=MagicMock(returncode=bad_rc, stderr="err")):
                         with self.assertRaises(RuntimeError):
-                            restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=auth_tok)
+                            restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=issue_restore_authorization("pg-1", dst_url))
 
 
 class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):

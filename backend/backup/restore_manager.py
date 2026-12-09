@@ -2,37 +2,81 @@
 import hashlib
 import hmac
 import os
+import socket
 import sqlite3
 import subprocess
+import threading
+import time
+import uuid
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
-from urllib.parse import unquote, urlparse
+from typing import Any, Dict, Optional, Set, Tuple
+from urllib.parse import parse_qs, unquote, urlparse
 
 from backup.manifest import restrict_file_permissions, validate_manifest
 from backup.pg_utils import pg_subprocess_env
 from db_backend import open_connection, parse_database_target
 from migration_integrity import collect_integrity_report
 
+_NONCE_LOCK = threading.Lock()
+_CONSUMED_NONCES: Set[str] = set()
+
 
 def _canonical_pg_identity(pg_url: str) -> Tuple[str, int, str]:
     parsed = urlparse(pg_url)
-    host = (parsed.hostname or "localhost").strip().lower()
-    if host in ("127.0.0.1", "::1"):
-        host = "localhost"
-    port = parsed.port or 5432
-    dbname = unquote((parsed.path or "").lstrip("/"))
+    qs = parse_qs(parsed.query)
+    raw_host = (qs.get("host", [None])[0] or parsed.hostname or "localhost").strip().lower()
+    if raw_host in ("127.0.0.1", "::1", "[::1]", socket.gethostname().lower()):
+        raw_host = "localhost"
+    port = int(qs.get("port", [parsed.port or 5432])[0])
+    dbname = unquote((qs.get("dbname", [None])[0] or (parsed.path or "").lstrip("/")))
     if not dbname:
         raise ValueError("PostgreSQL URL must include a database name.")
-    return host, port, dbname
+    return raw_host, port, dbname
 
 
-def issue_restore_authorization(backup_id: str, dest_pg_url: str, key: Optional[str] = None) -> str:
+def issue_restore_authorization(
+    backup_id: str,
+    dest_pg_url: str,
+    *,
+    ttl_seconds: int = 300,
+    key: Optional[str] = None,
+) -> str:
     secret = (key if key is not None else os.getenv("RESTORE_AUTHORIZATION_KEY", "")).strip()
     if not secret:
         raise RuntimeError("RESTORE_AUTHORIZATION_KEY must be configured to issue restore authorizations.")
+    if ttl_seconds <= 0:
+        raise ValueError("ttl_seconds must be positive.")
     host, port, dbname = _canonical_pg_identity(dest_pg_url)
-    msg = f"{backup_id}:{host}:{port}:{dbname}".encode("utf-8")
-    return hmac.new(secret.encode("utf-8"), msg, hashlib.sha256).hexdigest()
+    exp_unix = int(time.time()) + ttl_seconds
+    nonce = uuid.uuid4().hex
+    msg = f"{backup_id}:{host}:{port}:{dbname}:{exp_unix}:{nonce}".encode("utf-8")
+    sig = hmac.new(secret.encode("utf-8"), msg, hashlib.sha256).hexdigest()
+    return f"{exp_unix}:{nonce}:{sig}"
+
+
+def _verify_and_consume_authorization(token: str, backup_id: str, dest_pg_url: str) -> None:
+    secret = os.getenv("RESTORE_AUTHORIZATION_KEY", "").strip()
+    if not secret:
+        raise RuntimeError("RESTORE_AUTHORIZATION_KEY must be configured.")
+    parts = token.split(":")
+    if len(parts) != 3:
+        raise RuntimeError("Malformed restore authorization_token.")
+    exp_str, nonce, sig = parts
+    try:
+        exp_unix = int(exp_str)
+    except ValueError as exc:
+        raise RuntimeError("Malformed expiration in restore authorization_token.") from exc
+    if time.time() > exp_unix:
+        raise RuntimeError("Restore authorization_token has expired.")
+    host, port, dbname = _canonical_pg_identity(dest_pg_url)
+    msg = f"{backup_id}:{host}:{port}:{dbname}:{exp_unix}:{nonce}".encode("utf-8")
+    expected_sig = hmac.new(secret.encode("utf-8"), msg, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected_sig):
+        raise RuntimeError("Invalid restore authorization_token for this backup_id or destination.")
+    with _NONCE_LOCK:
+        if nonce in _CONSUMED_NONCES:
+            raise RuntimeError("Restore authorization_token has already been consumed (replay rejected).")
+        _CONSUMED_NONCES.add(nonce)
 
 
 def restore_sqlite(backup_path: Path, manifest_path: Path, dest_target: str) -> Dict[str, Any]:
@@ -81,12 +125,10 @@ def restore_postgres(
     if dialect != "postgres":
         raise ValueError("restore_postgres requires a PostgreSQL destination URL.")
 
-    # Verify cryptographic HMAC authorization bound to backup_id and canonical destination identity.
+    # Verify single-use, non-expired cryptographic HMAC authorization.
     if not authorization_token:
         raise RuntimeError("Missing restore authorization_token.")
-    expected_token = issue_restore_authorization(manifest["backup_id"], dest_pg_url)
-    if not hmac.compare_digest(authorization_token, expected_token):
-        raise RuntimeError("Invalid restore authorization_token for this backup_id or destination.")
+    _verify_and_consume_authorization(authorization_token, manifest["backup_id"], dest_pg_url)
 
     # Reject restoring into the configured application DATABASE_URL (including host aliases).
     app_db_url = os.getenv("DATABASE_URL", "").strip()
