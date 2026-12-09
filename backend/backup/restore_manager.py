@@ -203,8 +203,41 @@ def restore_postgres(
             raise RuntimeError("Refusing to restore into the configured application DATABASE_URL.")
 
     # Fail closed if concurrent sessions are connected or destination contains any user objects.
+    # Revoke CONNECT from PUBLIC and all other non-superuser roles for the duration of pg_restore,
+    # then restore the exact original ACLs in finally.
+    revoked_public = False
+    revoked_roles = []
+    db_name_ident = _canonical_pg_identity(dest_pg_url)[2].replace('"', '""')
+
+    def _restore_acls(c) -> None:
+        if revoked_public:
+            c.execute(f'GRANT CONNECT ON DATABASE "{db_name_ident}" TO PUBLIC')
+        for rname in revoked_roles:
+            safe_r = rname.replace('"', '""')
+            c.execute(f'GRANT CONNECT ON DATABASE "{db_name_ident}" TO "{safe_r}"')
+        c.commit()
+
     conn = open_connection(dest_pg_url)
     try:
+        pub_row = conn.execute(
+            "SELECT has_database_privilege('public', current_database(), 'CONNECT') AS pub_conn"
+        ).fetchone()
+        if pub_row and pub_row["pub_conn"]:
+            conn.execute(f'REVOKE CONNECT ON DATABASE "{db_name_ident}" FROM PUBLIC')
+            revoked_public = True
+
+        role_rows = conn.execute(
+            "SELECT rolname FROM pg_roles "
+            "WHERE NOT rolsuper AND rolname <> current_user "
+            "AND has_database_privilege(oid, (SELECT oid FROM pg_database WHERE datname = current_database()), 'CONNECT')"
+        ).fetchall()
+        for rr in role_rows:
+            rname = rr["rolname"]
+            safe_r = rname.replace('"', '""')
+            conn.execute(f'REVOKE CONNECT ON DATABASE "{db_name_ident}" FROM "{safe_r}"')
+            revoked_roles.append(rname)
+        conn.commit()
+
         act_row = conn.execute(
             "SELECT COUNT(*) AS c FROM pg_stat_activity "
             "WHERE datname = current_database() AND pid <> pg_backend_pid()"
@@ -246,20 +279,28 @@ def restore_postgres(
     finally:
         conn.close()
 
-    with pg_subprocess_env(dest_pg_url) as (env, conn_args):
-        try:
-            res = subprocess.run(
-                ["pg_restore", "--single-transaction", "--no-owner", "--no-acl", *conn_args, str(backup_path)],
-                env=env,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-        except FileNotFoundError as exc:
-            raise RuntimeError("pg_restore executable not found in PATH.") from exc
-    if res.returncode != 0:
-        err_snippet = (res.stderr or "").strip()[:300]
-        raise RuntimeError(f"pg_restore failed (rc={res.returncode}): {err_snippet}")
+    try:
+        with pg_subprocess_env(dest_pg_url) as (env, conn_args):
+            try:
+                res = subprocess.run(
+                    ["pg_restore", "--single-transaction", "--no-owner", "--no-acl", *conn_args, str(backup_path)],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+            except FileNotFoundError as exc:
+                raise RuntimeError("pg_restore executable not found in PATH.") from exc
+        if res.returncode != 0:
+            err_snippet = (res.stderr or "").strip()[:300]
+            raise RuntimeError(f"pg_restore failed (rc={res.returncode}): {err_snippet}")
+    finally:
+        if revoked_public or revoked_roles:
+            acl_conn = open_connection(dest_pg_url)
+            try:
+                _restore_acls(acl_conn)
+            finally:
+                acl_conn.close()
 
     report = collect_integrity_report(dest_pg_url)
     if not report["ok"]:
