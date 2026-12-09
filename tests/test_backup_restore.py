@@ -413,32 +413,35 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                             self.assertIn("cleanup conn down", str(ctx.exception))
 
                     # G. Special PostgreSQL role identifier with spaces & embedded quotes
+                    sp_db = f"rr_sp_dst_{suffix}"
+                    sp_url = urlunparse(parsed._replace(path=f"/{sp_db}"))
                     sp_role = f'rr role "sp" {suffix}'
                     sp_esc = sp_role.replace('"', '""')
                     with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
+                        admin_conn.execute(f'CREATE DATABASE "{sp_db}"')
                         admin_conn.execute(f'CREATE ROLE "{sp_esc}" NOLOGIN')
-                        admin_conn.execute(f'GRANT CONNECT ON DATABASE "{acl_db}" TO "{sp_esc}"')
+                        admin_conn.execute(f'GRANT CONNECT ON DATABASE "{sp_db}" TO "{sp_esc}"')
                         sp_orig = sorted(admin_conn.execute(
                             "SELECT rg.rolname, CASE WHEN a.grantee = 0 THEN '-' ELSE re.rolname END, a.privilege_type, a.is_grantable "
                             "FROM pg_database d, LATERAL aclexplode(d.datacl) a "
                             "JOIN pg_roles rg ON rg.oid = a.grantor LEFT JOIN pg_roles re ON re.oid = a.grantee "
-                            "WHERE d.datname = %s", (acl_db,)
+                            "WHERE d.datname = %s", (sp_db,)
                         ).fetchall())
                     try:
-                        with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "rr", "RESTORE_ALLOWED_DB": acl_db}):
-                            rs_sp = restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), acl_url, authorization_token=issue_restore_authorization(bid, acl_url))
+                        with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "rr", "RESTORE_ALLOWED_DB": sp_db}):
+                            rs_sp = restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), sp_url, authorization_token=issue_restore_authorization(bid, sp_url))
                             self.assertTrue(rs_sp["ok"])
                         with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
                             sp_post = sorted(admin_conn.execute(
                                 "SELECT rg.rolname, CASE WHEN a.grantee = 0 THEN '-' ELSE re.rolname END, a.privilege_type, a.is_grantable "
                                 "FROM pg_database d, LATERAL aclexplode(d.datacl) a "
                                 "JOIN pg_roles rg ON rg.oid = a.grantor LEFT JOIN pg_roles re ON re.oid = a.grantee "
-                                "WHERE d.datname = %s", (acl_db,)
+                                "WHERE d.datname = %s", (sp_db,)
                             ).fetchall())
                             self.assertEqual(sp_post, sp_orig)
                     finally:
                         with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
-                            admin_conn.execute(f'REVOKE ALL ON DATABASE "{acl_db}" FROM "{sp_esc}"')
+                            admin_conn.execute(f'DROP DATABASE IF EXISTS "{sp_db}" WITH (FORCE)')
                             admin_conn.execute(f'DROP ROLE IF EXISTS "{sp_esc}"')
                 finally:
                     with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
