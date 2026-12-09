@@ -335,7 +335,7 @@ def restore_postgres(
         if not report["ok"]:
             raise RuntimeError("Restored PostgreSQL database failed integrity verification.")
         result_payload = {"ok": True, "dialect": "postgres", "manifest": manifest, "integrity_report": report}
-    except BaseException as exc:
+    except Exception as exc:
         main_exc = exc
         raise
     finally:
@@ -382,12 +382,11 @@ def restore_postgres(
                         (r["grantor"], r["grantee"], bool(r["grantable"]))
                         for r in verify_rows if r["priv"] == "CONNECT"
                     }
-                    missing = [e for e in revoked_entries if e not in post_present]
-                    if missing:
-                        raise RuntimeError(f"ACL reconciliation mismatch: {len(missing)} entries still missing.")
+                    if post_present != set(revoked_entries):
+                        raise RuntimeError("ACL reconciliation mismatch: final CONNECT ACL differs from original snapshot.")
                 finally:
                     acl_conn.close()
-            except BaseException as cleanup_exc:
+            except Exception as cleanup_exc:
                 if main_exc is not None:
                     raise RuntimeError(f"Restore failed ({main_exc}) AND ACL cleanup failed ({cleanup_exc}).") from cleanup_exc
                 raise RuntimeError(f"Restore succeeded but ACL cleanup failed: {cleanup_exc}") from cleanup_exc

@@ -388,8 +388,9 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                             return _AmbiguousCommitConn(c, _dc) if amb_n["n"] == 1 else c
                         with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "rr", "RESTORE_ALLOWED_DB": acl_db}):
                             with patch("backup.restore_manager.open_connection", side_effect=amb_open):
-                                with self.assertRaises(RuntimeError):
+                                with self.assertRaises(RuntimeError) as amb_ctx:
                                     restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), acl_url, authorization_token=issue_restore_authorization(bid, acl_url))
+                                self.assertIn("ambiguous commit error", str(amb_ctx.exception))
                         with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
                             post_amb_acl = sorted(admin_conn.execute(
                                 "SELECT (aclexplode(datacl)).grantor::regrole::text, (aclexplode(datacl)).grantee::regrole::text, "
@@ -411,6 +412,7 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                             with self.assertRaises(RuntimeError) as ctx:
                                 restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), acl_url, authorization_token=issue_restore_authorization(bid, acl_url))
                             self.assertIn("cleanup conn down", str(ctx.exception))
+                            self.assertIn("pg_restore failed (rc=2)", str(ctx.exception))
 
                     # G. Special PostgreSQL role identifier with spaces & embedded quotes
                     sp_db = f"rr_sp_dst_{suffix}"
