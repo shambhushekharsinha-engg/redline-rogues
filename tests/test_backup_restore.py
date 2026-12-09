@@ -155,11 +155,17 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
             pg_url = f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_test?sslmode=require&connect_timeout=5"
 
             empty_conn = MagicMock()
-            empty_conn.execute.return_value.fetchone.side_effect = [{"c": 0}, {"c": 0}]
+            empty_conn.execute.return_value.fetchone.side_effect = [{"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}]
             nonempty_schema_conn = MagicMock()
-            nonempty_schema_conn.execute.return_value.fetchone.side_effect = [{"c": 1}, {"c": 0}]
+            nonempty_schema_conn.execute.return_value.fetchone.side_effect = [{"c": 1}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}]
             nonempty_obj_conn = MagicMock()
-            nonempty_obj_conn.execute.return_value.fetchone.side_effect = [{"c": 0}, {"c": 1}]
+            nonempty_obj_conn.execute.return_value.fetchone.side_effect = [{"c": 0}, {"c": 1}, {"c": 0}, {"c": 0}, {"c": 0}]
+            nonempty_proc_conn = MagicMock()
+            nonempty_proc_conn.execute.return_value.fetchone.side_effect = [{"c": 0}, {"c": 0}, {"c": 1}, {"c": 0}, {"c": 0}]
+            nonempty_type_conn = MagicMock()
+            nonempty_type_conn.execute.return_value.fetchone.side_effect = [{"c": 0}, {"c": 0}, {"c": 0}, {"c": 1}, {"c": 0}]
+            nonempty_ext_conn = MagicMock()
+            nonempty_ext_conn.execute.return_value.fetchone.side_effect = [{"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 1}]
             inspect_fail_conn = MagicMock()
             inspect_fail_conn.execute.side_effect = RuntimeError("inspection failed")
 
@@ -191,10 +197,56 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
                 self.assertTrue(existed_during_call)
                 self.assertFalse(p.exists())
 
-            # Non-empty schema, non-empty object (table/view/sequence), and inspection failure must be rejected
-            for bad_conn in (nonempty_schema_conn, nonempty_obj_conn, inspect_fail_conn):
+            # Non-empty schema, object, proc, type, extension, and inspection failure must be rejected
+            for bad_conn in (nonempty_schema_conn, nonempty_obj_conn, nonempty_proc_conn, nonempty_type_conn, nonempty_ext_conn, inspect_fail_conn):
                 with patch("backup.restore_manager.open_connection", return_value=bad_conn), \
                      patch("backup.restore_manager.subprocess.run") as mock_sub:
                     with self.assertRaises(RuntimeError):
                         restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_nonempty")
                     mock_sub.assert_not_called()
+
+
+class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
+    def setUp(self):
+        self.pg_url = os.getenv("TEST_POSTGRES_URL", "").strip()
+        if not self.pg_url:
+            self.skipTest("TEST_POSTGRES_URL not set; skipping real PostgreSQL CLI backup/restore test")
+
+    def test_real_pg_dump_and_pg_restore_into_isolated_empty_db(self):
+        import psycopg
+        from urllib.parse import urlparse, urlunparse
+
+        parsed = urlparse(self.pg_url)
+        suffix = uuid.uuid4().hex[:8]
+        src_db = f"rr_bk_src_{suffix}"
+        dst_db = f"rr_bk_dst_{suffix}"
+        src_url = urlunparse(parsed._replace(path=f"/{src_db}"))
+        dst_url = urlunparse(parsed._replace(path=f"/{dst_db}"))
+
+        with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
+            admin_conn.execute(f'CREATE DATABASE "{src_db}"')
+            admin_conn.execute(f'CREATE DATABASE "{dst_db}"')
+
+        try:
+            db = Database(src_url)
+            uid = f"pg-cli-{suffix}"
+            with db.connect() as conn:
+                conn.execute(
+                    "INSERT INTO users(user_id, runner_name, coins, rep_points, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)",
+                    (uid, "PgCliRunner", 300, 90, "2026-12-09T00:00:00Z", "2026-12-09T00:00:00Z"),
+                )
+            SQLiteCloudSaveStore(src_url).initialize(uid, str(uuid.uuid4()))
+
+            with tempfile.TemporaryDirectory() as tmp:
+                bdir = Path(tmp) / "pg_cli_backups"
+                bk = backup_postgres(src_url, bdir, backup_id=f"pg-cli-{suffix}")
+                self.assertEqual(bk["manifest"]["format"], "pg_custom")
+                rs = restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url)
+                self.assertTrue(rs["ok"])
+                self.assertEqual(rs["integrity_report"]["counts"]["users"], 1)
+                self.assertEqual(rs["integrity_report"]["counts"]["browser_game_saves"], 1)
+                self.assertEqual(rs["integrity_report"]["applied_migrations"], [1, 2])
+        finally:
+            with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
+                admin_conn.execute(f'DROP DATABASE IF EXISTS "{src_db}" WITH (FORCE)')
+                admin_conn.execute(f'DROP DATABASE IF EXISTS "{dst_db}" WITH (FORCE)')

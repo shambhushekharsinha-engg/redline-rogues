@@ -51,21 +51,41 @@ def restore_postgres(backup_path: Path, manifest_path: Path, dest_pg_url: str) -
     if dialect != "postgres":
         raise ValueError("restore_postgres requires a PostgreSQL destination URL.")
 
-    # Fail closed if the target database contains any user schemas or objects
-    # (tables, partitioned tables, views, materialized views, sequences, foreign tables).
+    # Fail closed if the target database contains any user schemas, relations,
+    # functions/procedures, custom types, or non-default extensions.
+    # Uses regex !~ '^pg_' instead of LIKE 'pg_%' so 'pgfoo' is not treated as a system schema.
     conn = open_connection(dest_pg_url)
     try:
         schema_row = conn.execute(
             "SELECT COUNT(*) AS c FROM pg_namespace "
-            "WHERE nspname NOT LIKE 'pg_%' AND nspname NOT IN ('information_schema', 'public')"
+            "WHERE nspname !~ '^pg_' AND nspname NOT IN ('information_schema', 'public')"
         ).fetchone()
         obj_row = conn.execute(
             "SELECT COUNT(*) AS c FROM pg_class c "
             "JOIN pg_namespace n ON n.oid = c.relnamespace "
-            "WHERE n.nspname NOT LIKE 'pg_%' AND n.nspname <> 'information_schema' "
-            "AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')"
+            "WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'"
         ).fetchone()
-        if int(schema_row["c"]) > 0 or int(obj_row["c"]) > 0:
+        proc_row = conn.execute(
+            "SELECT COUNT(*) AS c FROM pg_proc p "
+            "JOIN pg_namespace n ON n.oid = p.pronamespace "
+            "WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'"
+        ).fetchone()
+        type_row = conn.execute(
+            "SELECT COUNT(*) AS c FROM pg_type t "
+            "JOIN pg_namespace n ON n.oid = t.typnamespace "
+            "WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema' "
+            "AND t.typtype IN ('c', 'e', 'd', 'r')"
+        ).fetchone()
+        ext_row = conn.execute(
+            "SELECT COUNT(*) AS c FROM pg_extension WHERE extname <> 'plpgsql'"
+        ).fetchone()
+        if (
+            int(schema_row["c"]) > 0
+            or int(obj_row["c"]) > 0
+            or int(proc_row["c"]) > 0
+            or int(type_row["c"]) > 0
+            or int(ext_row["c"]) > 0
+        ):
             raise RuntimeError("Refusing to restore into non-empty PostgreSQL database.")
     finally:
         conn.close()

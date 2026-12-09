@@ -83,6 +83,11 @@ def main() -> int:
     st, up_retry = _req(opener, base, "PUT", "/api/v15/profile/browser-save", update_body, token=token)
     assert st == 200 and up_retry["browser_save"]["version"] == 2, "Idempotent retry failed"
 
+    # Verify persisted save/version via profile GET
+    st, prof_after = _req(opener, base, "GET", "/api/v15/profile", token=token)
+    assert st == 200 and prof_after["browser_save"]["version"] == 2, "Profile GET version mismatch"
+    assert prof_after["browser_save"]["save"]["cash"] == 250, "Profile GET persisted cash mismatch"
+
     # Stale version conflict
     stale_body = {"request_id": str(uuid.uuid4()), "expected_version": 1, "save": save_payload}
     st, _ = _req(opener, base, "PUT", "/api/v15/profile/browser-save", stale_body, token=token)
