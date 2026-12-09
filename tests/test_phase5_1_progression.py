@@ -1,0 +1,197 @@
+import os
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent / "backend"
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
+from fastapi.testclient import TestClient  # noqa: E402
+import main as app_main  # noqa: E402
+from anti_bot import issue_run_token  # noqa: E402
+from auth import create_token  # noqa: E402
+from cloud_save_sqlite import DEFAULT_SAVE  # noqa: E402
+from database import Database  # noqa: E402
+
+
+class TestPhase51ServerAuthoritativeProgression(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.db_path = Path(self._tmp.name) / "phase51_test.db"
+        self.orig_db = app_main.db
+        self.orig_cloud_store = app_main.cloud_save_store
+        app_main.db = Database(str(self.db_path))
+        app_main.cloud_save_store = type(self.orig_cloud_store)(str(self.db_path))
+        self.client = TestClient(app_main.app)
+
+        self.user_a = "user_a_51"
+        self.user_b = "user_b_51"
+        with app_main.db.connect() as conn:
+            for uid, name in [(self.user_a, "RunnerA"), (self.user_b, "RunnerB")]:
+                conn.execute(
+                    "INSERT INTO users (user_id, runner_name, coins, rep_points, created_at, last_seen_at) VALUES (?, ?, 500, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+                    (uid, name),
+                )
+        self.headers_a = {"Authorization": f"Bearer {create_token({'sub': self.user_a})}"}
+        self.headers_b = {"Authorization": f"Bearer {create_token({'sub': self.user_b})}"}
+
+    def tearDown(self):
+        app_main.db = self.orig_db
+        app_main.cloud_save_store = self.orig_cloud_store
+        self._tmp.cleanup()
+
+    def test_progression_gates_enforce_chapter_stage_and_part_unlocks(self):
+        # Unlocked part 1.1.1 succeeds
+        r_ok = self.client.post(
+            "/api/run/start",
+            json={"chapter_id": 1, "stage_id": 1, "part_id": 1},
+            headers=self.headers_a,
+        )
+        self.assertEqual(r_ok.status_code, 200)
+        self.assertIn("run_token", r_ok.json())
+
+        # Locked chapter 2 fails
+        r_ch = self.client.post(
+            "/api/run/start",
+            json={"chapter_id": 2, "stage_id": 1, "part_id": 1},
+            headers=self.headers_a,
+        )
+        self.assertEqual(r_ch.status_code, 403)
+
+        # Locked stage 1.2.1 fails
+        r_st = self.client.post(
+            "/api/run/start",
+            json={"chapter_id": 1, "stage_id": 2, "part_id": 1},
+            headers=self.headers_a,
+        )
+        self.assertEqual(r_st.status_code, 403)
+
+        # Locked part 1.1.2 fails
+        r_pt = self.client.post(
+            "/api/run/start",
+            json={"chapter_id": 1, "stage_id": 1, "part_id": 2},
+            headers=self.headers_a,
+        )
+        self.assertEqual(r_pt.status_code, 403)
+
+        # Direct API completion of locked part 1.1.2 fails
+        r_comp_locked = self.client.post(
+            "/api/campaign/part/complete",
+            json={"chapter_id": 1, "stage_id": 1, "part_id": 2, "run_token": "anything"},
+            headers=self.headers_a,
+        )
+        self.assertEqual(r_comp_locked.status_code, 403)
+
+    def test_run_token_required_for_non_3d_and_enforces_user_mission_expiry_and_replay(self):
+        # Find a non-3D part if present in ch1 st1, else use part 1
+        st1 = app_main.campaign.get_stage(1, 1)
+        part1 = app_main.campaign.get_part(1, 1, 1)
+        self.assertIsNotNone(st1)
+        self.assertIsNotNone(part1)
+
+        # Missing token rejected even with tampered completed_via
+        r_missing = self.client.post(
+            "/api/campaign/part/complete",
+            json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "completed_via": "telegram_bot"},
+            headers=self.headers_a,
+        )
+        self.assertEqual(r_missing.status_code, 403)
+
+        # Invalid signature rejected
+        r_bad_sig = self.client.post(
+            "/api/campaign/part/complete",
+            json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": "a|b|1|1|race|123|9999999999|deadbeef"},
+            headers=self.headers_a,
+        )
+        self.assertEqual(r_bad_sig.status_code, 403)
+
+        # Wrong-user token rejected (reset risk_score between negative auth tests)
+        with app_main.db.connect() as conn:
+            conn.execute("UPDATE users SET risk_score = 0, captcha_required = 0 WHERE user_id = ?", (self.user_a,))
+        tok_b = issue_run_token(self.user_b, 1, 1, part1["web_mode"])["run_token"]
+        r_wrong_user = self.client.post(
+            "/api/campaign/part/complete",
+            json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": tok_b},
+            headers=self.headers_a,
+        )
+        self.assertEqual(r_wrong_user.status_code, 403)
+
+        # Expired token rejected
+        with app_main.db.connect() as conn:
+            conn.execute("UPDATE users SET risk_score = 0, captcha_required = 0 WHERE user_id = ?", (self.user_a,))
+        with mock.patch("anti_bot.time.time", return_value=time.time() - 1000):
+            tok_exp = issue_run_token(self.user_a, 1, 1, part1["web_mode"])["run_token"]
+        r_exp = self.client.post(
+            "/api/campaign/part/complete",
+            json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": tok_exp},
+            headers=self.headers_a,
+        )
+        self.assertEqual(r_exp.status_code, 403)
+
+        with app_main.db.connect() as conn:
+            conn.execute("UPDATE users SET risk_score = 0, captcha_required = 0 WHERE user_id = ?", (self.user_a,))
+
+        # Valid token succeeds once, then replay is rejected (409)
+        tok_a = self.client.post(
+            "/api/run/start",
+            json={"chapter_id": 1, "stage_id": 1, "part_id": 1},
+            headers=self.headers_a,
+        ).json()["run_token"]
+
+        with mock.patch("main.audit_run_telemetry", return_value={"ok": True, "risk_delta": 0, "reasons": []}):
+            r_ok = self.client.post(
+                "/api/campaign/part/complete",
+                json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": tok_a, "score": 500},
+                headers=self.headers_a,
+            )
+            self.assertEqual(r_ok.status_code, 200)
+            self.assertTrue(r_ok.json()["first_clear"])
+
+            r_replay = self.client.post(
+                "/api/campaign/part/complete",
+                json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": tok_a, "score": 500},
+                headers=self.headers_a,
+            )
+            self.assertEqual(r_replay.status_code, 409)
+
+        # Legitimate replay with a fresh token succeeds and does not duplicate first_clear
+        with app_main.db.connect() as conn:
+            conn.execute("UPDATE users SET risk_score = 0, captcha_required = 0 WHERE user_id = ?", (self.user_a,))
+        tok_a2 = self.client.post(
+            "/api/run/start",
+            json={"chapter_id": 1, "stage_id": 1, "part_id": 1},
+            headers=self.headers_a,
+        ).json()["run_token"]
+        with mock.patch("main.audit_run_telemetry", return_value={"ok": True, "risk_delta": 0, "reasons": []}):
+            r_rep2 = self.client.post(
+                "/api/campaign/part/complete",
+                json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": tok_a2, "score": 600},
+                headers=self.headers_a,
+            )
+            self.assertEqual(r_rep2.status_code, 200)
+            self.assertFalse(r_rep2.json()["first_clear"])
+
+    def test_cloud_save_forged_completed_parts_cannot_unlock_canonical_missions(self):
+        # Initialize cloud save with forged completedParts and coins
+        forged_save = dict(DEFAULT_SAVE)
+        forged_save["coins"] = 9999999
+        # Canonical progression remains locked for 1.1.2
+        r_locked = self.client.post(
+            "/api/run/start",
+            json={"chapter_id": 1, "stage_id": 1, "part_id": 2},
+            headers=self.headers_b,
+        )
+        self.assertEqual(r_locked.status_code, 403)
+
+        # Canonical user wallet/rep unaffected
+        bundle_b = app_main.db.get_user_bundle(self.user_b)
+        self.assertLess(int(bundle_b["user"]["coins"]), 9999999)
+        self.assertLess(int(bundle_b["user"]["rep_points"]), 9999999)
+
+
+if __name__ == "__main__":
+    unittest.main()

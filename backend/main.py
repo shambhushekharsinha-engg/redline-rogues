@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from anti_bot import audit_run_telemetry, generate_visual_captcha, issue_run_token, verify_run_token
+from progression import check_mission_eligibility
 from cloud_save_sqlite import CloudSaveError, SQLiteCloudSaveStore
 from refresh_sessions import RefreshSessionError, RefreshSessionStore
 from auth import (
@@ -484,22 +485,12 @@ def start_run(req: StartRunReq, user_id: str = Depends(get_current_user_id)):
         raise HTTPException(status_code=404, detail="User not found")
     if bundle["user"].get("captcha_required"):
         raise HTTPException(status_code=428, detail="CAPTCHA_REQUIRED")
-    ch_meta = campaign.chapters_by_id.get(req.chapter_id)
-    if not ch_meta:
-        raise HTTPException(status_code=404, detail="Unknown chapter (1..50)")
-    if req.chapter_id > 1:
-        g_pow = db.get_garage_power(bundle)
-        u_rep = int(bundle["user"].get("rep_points", 0))
-        req_pow = int(ch_meta.get("min_garage_power", 5))
-        req_rep = int(ch_meta.get("min_rep", 0))
-        if g_pow < req_pow and u_rep < req_rep:
-            raise HTTPException(
-                status_code=403,
-                detail=f"Chapter {req.chapter_id} locked: Reach Garage Power {req_pow} (you have {g_pow}) or {req_rep} Rep (you have {u_rep}).",
-            )
-    part = campaign.get_part(req.part_id, req.chapter_id, req.stage_id)
-    if not part:
-        raise HTTPException(status_code=404, detail="Unknown stage/part")
+    ok_elig, err_code, err_detail, part = check_mission_eligibility(
+        db, campaign, bundle, req.chapter_id, req.stage_id, req.part_id
+    )
+    if not ok_elig:
+        status = 404 if err_code in ("UNKNOWN_CHAPTER", "UNKNOWN_STAGE", "UNKNOWN_PART") else 403
+        raise HTTPException(status_code=status, detail=err_detail)
     return issue_run_token(user_id, (req.chapter_id - 1) * 10 + req.stage_id, req.part_id, part["web_mode"])
 
 
@@ -584,28 +575,36 @@ def complete_part(req: CompletePartReq, user_id: str = Depends(get_current_user_
     if bundle["user"].get("captcha_required"):
         raise HTTPException(status_code=428, detail="CAPTCHA_REQUIRED")
 
-    part = campaign.get_part(req.part_id, req.chapter_id, req.stage_id)
-    if not part:
-        raise HTTPException(status_code=404, detail="Unknown stage/part")
+    ok_elig, err_code, err_detail, part = check_mission_eligibility(
+        db, campaign, bundle, req.chapter_id, req.stage_id, req.part_id
+    )
+    if not ok_elig:
+        status = 404 if err_code in ("UNKNOWN_CHAPTER", "UNKNOWN_STAGE", "UNKNOWN_PART") else 403
+        raise HTTPException(status_code=status, detail=err_detail)
 
-    # Enforce signed single-use run token + anti-autoscript telemetry audit on 3D missions
+    # Enforce signed single-use run token for all reward-bearing mission completions
+    if not req.run_token:
+        db.record_antibot_event(user_id, "missing_run_token", 20, f"part {req.part_id}")
+        raise HTTPException(status_code=403, detail="Run token required for mission completion")
+    tok_stage_id = (req.chapter_id - 1) * 10 + req.stage_id
+    ok_tok, msg_tok, tok_data = verify_run_token(
+        req.run_token, user_id, tok_stage_id, req.part_id, expected_web_mode=part.get("web_mode")
+    )
+    if not ok_tok:
+        db.record_antibot_event(user_id, "bad_run_token", 25, msg_tok)
+        raise HTTPException(status_code=403, detail=msg_tok)
+
     if part["play_mode"] == "WEB_3D":
-        if not req.run_token:
-            db.record_antibot_event(user_id, "missing_run_token", 20, f"part {req.part_id}")
-            raise HTTPException(status_code=403, detail="Run token required for 3D missions")
-        ok_tok, msg_tok, tok_data = verify_run_token(req.run_token, user_id, (req.chapter_id - 1) * 10 + req.stage_id, req.part_id)
-        if not ok_tok:
-            db.record_antibot_event(user_id, "bad_run_token", 25, msg_tok)
-            raise HTTPException(status_code=403, detail=msg_tok)
-        if not db.consume_run_nonce(tok_data["nonce"], user_id, (req.chapter_id - 1) * 10 + req.stage_id, req.part_id):
-            db.record_antibot_event(user_id, "replay_nonce", 35, tok_data["nonce"])
-            raise HTTPException(status_code=409, detail="Run token already used (replay blocked).")
         audit = audit_run_telemetry(part["web_mode"], part.get("mission_config", {}), tok_data["elapsed_server_sec"], req.telemetry)
         if not audit["ok"]:
             db.record_antibot_event(user_id, "autoscript_detected", audit["risk_delta"], ";".join(audit["reasons"]))
             raise HTTPException(status_code=428, detail="CAPTCHA_REQUIRED")
         elif audit["risk_delta"] > 0:
             db.record_antibot_event(user_id, "telemetry_warn", audit["risk_delta"], ";".join(audit["reasons"]))
+
+    if not db.consume_run_nonce(tok_data["nonce"], user_id, tok_stage_id, req.part_id):
+        db.record_antibot_event(user_id, "replay_nonce", 35, tok_data["nonce"])
+        raise HTTPException(status_code=409, detail="Run token already used (replay blocked).")
 
     try:
         rewards, flag_key, outcome = campaign.resolve_part_rewards(req.part_id, req.choice_id, req.chapter_id, req.stage_id)

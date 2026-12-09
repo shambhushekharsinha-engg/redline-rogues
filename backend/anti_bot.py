@@ -64,7 +64,13 @@ def issue_run_token(user_id: str, stage_id: int, part_id: int, web_mode: str) ->
     }
 
 
-def verify_run_token(run_token: str, expected_user_id: str, stage_id: int, part_id: int) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
+def verify_run_token(
+    run_token: str,
+    expected_user_id: str,
+    stage_id: int,
+    part_id: int,
+    expected_web_mode: Optional[str] = None,
+) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
     try:
         parts = run_token.split("|")
         if len(parts) != 8:
@@ -78,10 +84,14 @@ def verify_run_token(run_token: str, expected_user_id: str, stage_id: int, part_
             return False, "Run token belongs to another account", None
         if int(st_s) != stage_id or int(pid_s) != part_id:
             return False, "Run token does not match stage/part", None
+        if expected_web_mode is not None and wmode != expected_web_mode:
+            return False, "Run token does not match mission mode", None
         age = time.time() - int(ts_s)
+        if age < -30:
+            return False, "Run token timestamp invalid", None
         if age > 900:
             return False, "Run token expired (>15m)", None
-        return True, "ok", {"nonce": nonce, "web_mode": wmode, "seed": int(seed_s), "elapsed_server_sec": age}
+        return True, "ok", {"nonce": nonce, "web_mode": wmode, "seed": int(seed_s), "elapsed_server_sec": max(0.0, age)}
     except Exception:
         return False, "Corrupted run token", None
 
