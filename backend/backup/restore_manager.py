@@ -120,6 +120,17 @@ def _canonical_pg_identity(pg_url: str) -> Tuple[str, int, str]:
     return raw_host, port, dbname
 
 
+def _get_restore_auth_key(key: Optional[str] = None) -> str:
+    secret = (key if key is not None else os.getenv("RESTORE_AUTHORIZATION_KEY", "")).strip()
+    if not secret:
+        raise RuntimeError("RESTORE_AUTHORIZATION_KEY must be configured.")
+    if os.getenv("RR_ENV", "development").strip().lower() == "production":
+        import re
+        if not re.fullmatch(r"[0-9a-fA-F]{64}", secret):
+            raise RuntimeError("RESTORE_AUTHORIZATION_KEY must be 64 hexadecimal characters in production.")
+    return secret
+
+
 def issue_restore_authorization(
     backup_id: str,
     dest_pg_url: str,
@@ -127,9 +138,7 @@ def issue_restore_authorization(
     ttl_seconds: int = 300,
     key: Optional[str] = None,
 ) -> str:
-    secret = (key if key is not None else os.getenv("RESTORE_AUTHORIZATION_KEY", "")).strip()
-    if not secret:
-        raise RuntimeError("RESTORE_AUTHORIZATION_KEY must be configured to issue restore authorizations.")
+    secret = _get_restore_auth_key(key)
     if ttl_seconds <= 0:
         raise ValueError("ttl_seconds must be positive.")
     host, port, dbname = _canonical_pg_identity(dest_pg_url)
@@ -141,9 +150,7 @@ def issue_restore_authorization(
 
 
 def _verify_and_consume_authorization(token: str, backup_id: str, dest_pg_url: str) -> None:
-    secret = os.getenv("RESTORE_AUTHORIZATION_KEY", "").strip()
-    if not secret:
-        raise RuntimeError("RESTORE_AUTHORIZATION_KEY must be configured.")
+    secret = _get_restore_auth_key()
     parts = token.split(":")
     if len(parts) != 3:
         raise RuntimeError("Malformed restore authorization_token.")
