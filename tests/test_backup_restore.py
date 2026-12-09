@@ -423,6 +423,65 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                         with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
                             admin_conn.execute(f'DROP DATABASE IF EXISTS "{cf_db}" WITH (FORCE)')
 
+                    # F2. Cleanup GRANT failure & cleanup commit ambiguous outcomes (server commit vs rollback)
+                    for mode in ("grant_fail", "commit_ok_err", "commit_rb_err"):
+                        m_db = f"rr_c_{mode}_{suffix}"
+                        m_url = urlunparse(parsed._replace(path=f"/{m_db}"))
+                        with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
+                            admin_conn.execute(f'CREATE DATABASE "{m_db}"')
+                            admin_conn.execute(f'GRANT CONNECT ON DATABASE "{m_db}" TO PUBLIC')
+                            m_orig = sorted(admin_conn.execute(
+                                "SELECT rg.rolname, CASE WHEN a.grantee = 0 THEN '-' ELSE re.rolname END, a.privilege_type, a.is_grantable "
+                                "FROM pg_database d, LATERAL aclexplode(d.datacl) a "
+                                "JOIN pg_roles rg ON rg.oid = a.grantor LEFT JOIN pg_roles re ON re.oid = a.grantee "
+                                "WHERE d.datname = %s", (m_db,)
+                            ).fetchall())
+                        try:
+                            class _CleanupFaultConn:
+                                def __init__(self, inner, fault_mode: str):
+                                    self._inner = inner
+                                    self._mode = fault_mode
+                                def execute(self, sql, *a, **kw):
+                                    if self._mode == "grant_fail" and "GRANT CONNECT" in sql:
+                                        raise RuntimeError("cleanup grant failed")
+                                    return self._inner.execute(sql, *a, **kw)
+                                def commit(self):
+                                    if self._mode == "commit_ok_err":
+                                        self._inner.commit()
+                                        raise RuntimeError("cleanup commit lost")
+                                    if self._mode == "commit_rb_err":
+                                        self._inner.rollback()
+                                        raise RuntimeError("cleanup commit lost")
+                                    return self._inner.commit()
+                                def close(self):
+                                    self._inner.close()
+
+                            m_n = {"n": 0}
+                            def m_open(url, _fm=mode):
+                                m_n["n"] += 1
+                                c = real_open_conn(url)
+                                return _CleanupFaultConn(c, _fm) if m_n["n"] == 2 else c
+
+                            with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "rr", "RESTORE_ALLOWED_DB": m_db}):
+                                with patch("backup.restore_manager.open_connection", side_effect=m_open):
+                                    with self.assertRaises(RuntimeError) as m_ctx:
+                                        restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), m_url, authorization_token=issue_restore_authorization(bid, m_url))
+                                    expected_msg = "cleanup grant failed" if mode == "grant_fail" else "cleanup commit lost"
+                                    self.assertIn(expected_msg, str(m_ctx.exception))
+
+                            if mode == "commit_ok_err":
+                                with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
+                                    m_post = sorted(admin_conn.execute(
+                                        "SELECT rg.rolname, CASE WHEN a.grantee = 0 THEN '-' ELSE re.rolname END, a.privilege_type, a.is_grantable "
+                                        "FROM pg_database d, LATERAL aclexplode(d.datacl) a "
+                                        "JOIN pg_roles rg ON rg.oid = a.grantor LEFT JOIN pg_roles re ON re.oid = a.grantee "
+                                        "WHERE d.datname = %s", (m_db,)
+                                    ).fetchall())
+                                    self.assertEqual(m_post, m_orig)
+                        finally:
+                            with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
+                                admin_conn.execute(f'DROP DATABASE IF EXISTS "{m_db}" WITH (FORCE)')
+
                     # G. Special PostgreSQL role identifier with spaces & embedded quotes
                     sp_db = f"rr_sp_dst_{suffix}"
                     sp_url = urlunparse(parsed._replace(path=f"/{sp_db}"))
