@@ -26,12 +26,18 @@ from auth import (
     verify_token,
 )
 from campaign_loader import CampaignStore
+from config_validation import validate_production_config
 from coop_ws import GlobalWorldHub, SquadRoomManager
 from database import Database
 
 load_dotenv()
 
 app = FastAPI(title="Redline Rogues v9.0 — 50-Chapter Dual Web + Telegram Saga API", version="9.0.0")
+
+
+@app.on_event("startup")
+def _validate_startup_config():
+    validate_production_config()
 
 def _build_cors_origins():
     raw = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]

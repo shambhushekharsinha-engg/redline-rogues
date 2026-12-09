@@ -7,7 +7,7 @@ services:
     env_file:
       - backend/.env
     environment:
-      - DATABASE_URL=sqlite:////app/data/redline_rogues.db
+      - DATABASE_URL=${DATABASE_URL:-sqlite:////app/data/redline_rogues.db}
       - PORT=8000
     ports:
       - "8000:8000"
@@ -23,7 +23,7 @@ services:
     env_file:
       - backend/.env
     environment:
-      - DATABASE_URL=sqlite:////app/data/redline_rogues.db
+      - DATABASE_URL=${DATABASE_URL:-sqlite:////app/data/redline_rogues.db}
     volumes:
       - rr_data:/app/data
     depends_on:

@@ -33,7 +33,8 @@ git push -u origin main
    cd redline-rogues
    cp backend/.env.example backend/.env
    nano backend/.env
-   # Set JWT_SECRET, TELEGRAM_BOT_TOKEN, SUDO_IDS, and FRONTEND_URL=https://yourdomain.com (or http://<EC2-IP>)
+   # Set APP_SECRET, DATABASE_URL, REFRESH_ENCRYPTION_KEY_ID, REFRESH_ENCRYPTION_KEYS,
+# TELEGRAM_BOT_TOKEN, SUDO_IDS, ALLOWED_ORIGINS, and FRONTEND_URL=https://yourdomain.com (or http://<EC2-IP>)
    ```
 5. **Launch the full production stack (Web + API + WebSockets + Telegram Bot + Caddy HTTPS):**
    ```bash
