@@ -638,3 +638,13 @@ class TestDurableNonceAndCanonicalIdentityStage4C3(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 _canonical_pg_identity(bad)
+
+    def test_production_restore_auth_key_requires_64_hex_chars(self):
+        dst = "postgresql://u:p@localhost:5432/restore_db"
+        with patch.dict(os.environ, {"RR_ENV": "production", "RESTORE_AUTHORIZATION_KEY": "a" * 64}):
+            tok = issue_restore_authorization("bk-1", dst)
+            self.assertEqual(len(tok.split(":")), 3)
+        for bad_key in ("", "too-short", "g" * 64):
+            with patch.dict(os.environ, {"RR_ENV": "production", "RESTORE_AUTHORIZATION_KEY": bad_key}):
+                with self.assertRaises(RuntimeError):
+                    issue_restore_authorization("bk-1", dst)

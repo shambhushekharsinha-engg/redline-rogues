@@ -37,6 +37,18 @@ def main() -> int:
         except RuntimeError:
             print("PASS: invalid authorization rejected")
 
+        # Wrong owner / wrong DB must fail closed
+        orig_owner = os.environ.get("RESTORE_ALLOWED_OWNER", "")
+        os.environ["RESTORE_ALLOWED_OWNER"] = "invalid_staging_owner"
+        try:
+            restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=issue_restore_authorization(bid, dst_url))
+            print("FAIL: wrong RESTORE_ALLOWED_OWNER was not rejected")
+            return 1
+        except RuntimeError:
+            print("PASS: wrong RESTORE_ALLOWED_OWNER rejected")
+        finally:
+            os.environ["RESTORE_ALLOWED_OWNER"] = orig_owner
+
         # Authorized restore into dedicated empty staging DB
         tok = issue_restore_authorization(bid, dst_url)
         rs = restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=tok)
@@ -50,6 +62,9 @@ def main() -> int:
             return 1
         except RuntimeError:
             print("PASS: replay/duplicate nonce rejected")
+
+        print("PENDING: worker-restart nonce persistence (requires live staging container restart)")
+        print("PENDING: multi-worker shared RESTORE_AUTH_DB (requires live multi-worker staging host)")
 
     return 0
 
