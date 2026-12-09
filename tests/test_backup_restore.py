@@ -300,14 +300,25 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                 with psycopg.connect(dst_url) as chk_conn:
                     self.assertIsNone(chk_conn.execute("SELECT datacl FROM pg_database WHERE datname = current_database()").fetchone()[0])
 
-                # B. Explicit named-role + WITH GRANT OPTION ACL round-trip
+                # B. Explicit PUBLIC + named-role (with & without GRANT OPTION) + multiple grantors round-trip
                 acl_db = f"rr_acl_dst_{suffix}"
                 acl_role = f"rr_acl_role_{suffix}"
+                acl_role_noopt = f"rr_acl_noopt_{suffix}"
+                grantor2 = f"rr_grantor2_{suffix}"
                 acl_url = urlunparse(parsed._replace(path=f"/{acl_db}"))
                 with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
                     admin_conn.execute(f'CREATE ROLE "{acl_role}" NOLOGIN')
+                    admin_conn.execute(f'CREATE ROLE "{acl_role_noopt}" NOLOGIN')
+                    admin_conn.execute(f'CREATE ROLE "{grantor2}" NOLOGIN')
+                    admin_conn.execute(f'GRANT "{grantor2}" TO rr WITH SET TRUE')
                     admin_conn.execute(f'CREATE DATABASE "{acl_db}"')
+                    admin_conn.execute(f'GRANT ALL ON DATABASE "{acl_db}" TO "{grantor2}" WITH GRANT OPTION')
+                    admin_conn.execute(f'GRANT CONNECT ON DATABASE "{acl_db}" TO PUBLIC')
                     admin_conn.execute(f'GRANT CONNECT ON DATABASE "{acl_db}" TO "{acl_role}" WITH GRANT OPTION')
+                    admin_conn.execute(f'GRANT CONNECT ON DATABASE "{acl_db}" TO "{acl_role_noopt}"')
+                    admin_conn.execute(f'SET ROLE "{grantor2}"')
+                    admin_conn.execute(f'GRANT CONNECT ON DATABASE "{acl_db}" TO "{acl_role_noopt}"')
+                    admin_conn.execute("RESET ROLE")
                     orig_acl = sorted(admin_conn.execute(
                         "SELECT (aclexplode(datacl)).grantor::regrole::text, (aclexplode(datacl)).grantee::regrole::text, "
                         "(aclexplode(datacl)).privilege_type, (aclexplode(datacl)).is_grantable "
@@ -338,9 +349,25 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                             "FROM pg_database WHERE datname = %s", (acl_db,)
                         ).fetchall())
                         self.assertEqual(post_fail_acl, orig_acl)
+
+                    # D. pg_restore rc=2 failure still restores exact ACL
+                    with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "rr", "RESTORE_ALLOWED_DB": acl_db}):
+                        with patch("backup.restore_manager.subprocess.run", return_value=MagicMock(returncode=2, stderr="fatal")):
+                            with self.assertRaises(RuntimeError):
+                                restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), acl_url, authorization_token=issue_restore_authorization(bid, acl_url))
+                    with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
+                        post_rc2_acl = sorted(admin_conn.execute(
+                            "SELECT (aclexplode(datacl)).grantor::regrole::text, (aclexplode(datacl)).grantee::regrole::text, "
+                            "(aclexplode(datacl)).privilege_type, (aclexplode(datacl)).is_grantable "
+                            "FROM pg_database WHERE datname = %s", (acl_db,)
+                        ).fetchall())
+                        self.assertEqual(post_rc2_acl, orig_acl)
                 finally:
                     with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
                         admin_conn.execute(f'DROP DATABASE IF EXISTS "{acl_db}" WITH (FORCE)')
+                        admin_conn.execute(f'REVOKE "{grantor2}" FROM rr')
+                        admin_conn.execute(f'DROP ROLE IF EXISTS "{grantor2}"')
+                        admin_conn.execute(f'DROP ROLE IF EXISTS "{acl_role_noopt}"')
                         admin_conn.execute(f'DROP ROLE IF EXISTS "{acl_role}"')
                 # Missing/wrong RESTORE_ALLOWED_OWNER or RESTORE_ALLOWED_DB must fail closed
                 for bad_env in (

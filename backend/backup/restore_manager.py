@@ -220,6 +220,7 @@ def restore_postgres(
     db_name_ident = raw_db_name.replace('"', '""')
 
     acl_committed = False
+    acl_commit_attempted = False
     revoked_public = False
     revoked_entries = []  # list of (grantor_name, grantee_name, is_grantable)
     main_exc: Optional[BaseException] = None
@@ -267,8 +268,10 @@ def restore_postgres(
                         conn.execute(f'REVOKE CONNECT ON DATABASE "{db_name_ident}" FROM "{safe_g}"')
                     conn.execute("RESET ROLE")
                     revoked_entries.append((grantor, grantee, bool(ar["grantable"])))
-                conn.commit()
-                acl_committed = bool(revoked_entries)
+                if revoked_entries:
+                    acl_commit_attempted = True
+                    conn.commit()
+                    acl_committed = True
 
             act_row = conn.execute(
                 "SELECT COUNT(*) AS c FROM pg_stat_activity "
@@ -334,7 +337,7 @@ def restore_postgres(
         main_exc = exc
         raise
     finally:
-        if acl_committed:
+        if acl_committed or acl_commit_attempted:
             try:
                 acl_conn = open_connection(dest_pg_url)
                 try:
