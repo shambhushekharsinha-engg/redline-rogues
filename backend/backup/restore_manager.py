@@ -369,6 +369,22 @@ def restore_postgres(
                             acl_conn.execute(f'GRANT CONNECT ON DATABASE "{db_name_ident}" TO "{safe_g}"{opt}')
                         acl_conn.execute("RESET ROLE")
                     acl_conn.commit()
+                    verify_rows = acl_conn.execute(
+                        "SELECT rg.rolname AS grantor, "
+                        "CASE WHEN a.grantee = 0 THEN '-' ELSE re.rolname END AS grantee, "
+                        "a.privilege_type AS priv, a.is_grantable AS grantable "
+                        "FROM pg_database d, LATERAL aclexplode(d.datacl) a "
+                        "JOIN pg_roles rg ON rg.oid = a.grantor "
+                        "LEFT JOIN pg_roles re ON re.oid = a.grantee "
+                        "WHERE d.datname = current_database()"
+                    ).fetchall()
+                    post_present = {
+                        (r["grantor"], r["grantee"], bool(r["grantable"]))
+                        for r in verify_rows if r["priv"] == "CONNECT"
+                    }
+                    missing = [e for e in revoked_entries if e not in post_present]
+                    if missing:
+                        raise RuntimeError(f"ACL reconciliation mismatch: {len(missing)} entries still missing.")
                 finally:
                     acl_conn.close()
             except BaseException as cleanup_exc:
