@@ -322,7 +322,7 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                     admin_conn.execute(f'CREATE ROLE "{grantee_role}" NOLOGIN')
                     admin_conn.execute(f'CREATE DATABASE "{setfalse_db}" OWNER "{restore_role}"')
                     admin_conn.execute(f'GRANT "{grantor_role}" TO "{restore_role}" WITH SET FALSE')
-                    admin_conn.execute(f'GRANT ALL ON DATABASE "{setfalse_db}" TO "{grantor_role}"')
+                    admin_conn.execute(f'GRANT ALL ON DATABASE "{setfalse_db}" TO "{grantor_role}" WITH GRANT OPTION')
                     admin_conn.execute(f'SET ROLE "{grantor_role}"')
                     admin_conn.execute(f'GRANT CONNECT ON DATABASE "{setfalse_db}" TO "{grantee_role}"')
                     admin_conn.execute("RESET ROLE")
