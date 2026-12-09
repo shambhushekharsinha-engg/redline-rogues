@@ -155,17 +155,34 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
             pg_url = f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_test?sslmode=require&connect_timeout=5"
 
             empty_conn = MagicMock()
-            empty_conn.execute.return_value.fetchone.side_effect = [{"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}]
+            empty_conn.execute.return_value.fetchone.side_effect = [
+                {"comment": "redline_rogues_restore_target:pg-1"},
+                {"c": 0},
+                {"c": 0},
+                {"c": 0},
+                {"c": 0},
+                {"c": 0},
+                {"c": 0},
+            ]
+            unauthorized_conn = MagicMock()
+            unauthorized_conn.execute.return_value.fetchone.side_effect = [
+                {"comment": None},
+            ]
+            concurrent_conn = MagicMock()
+            concurrent_conn.execute.return_value.fetchone.side_effect = [
+                {"comment": "redline_rogues_restore_target:pg-1"},
+                {"c": 1},
+            ]
             nonempty_schema_conn = MagicMock()
-            nonempty_schema_conn.execute.return_value.fetchone.side_effect = [{"c": 1}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}]
+            nonempty_schema_conn.execute.return_value.fetchone.side_effect = [{"comment": "redline_rogues_restore_target:pg-1"}, {"c": 0}, {"c": 1}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}]
             nonempty_obj_conn = MagicMock()
-            nonempty_obj_conn.execute.return_value.fetchone.side_effect = [{"c": 0}, {"c": 1}, {"c": 0}, {"c": 0}, {"c": 0}]
+            nonempty_obj_conn.execute.return_value.fetchone.side_effect = [{"comment": "redline_rogues_restore_target:pg-1"}, {"c": 0}, {"c": 0}, {"c": 1}, {"c": 0}, {"c": 0}, {"c": 0}]
             nonempty_proc_conn = MagicMock()
-            nonempty_proc_conn.execute.return_value.fetchone.side_effect = [{"c": 0}, {"c": 0}, {"c": 1}, {"c": 0}, {"c": 0}]
+            nonempty_proc_conn.execute.return_value.fetchone.side_effect = [{"comment": "redline_rogues_restore_target:pg-1"}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 1}, {"c": 0}, {"c": 0}]
             nonempty_type_conn = MagicMock()
-            nonempty_type_conn.execute.return_value.fetchone.side_effect = [{"c": 0}, {"c": 0}, {"c": 0}, {"c": 1}, {"c": 0}]
+            nonempty_type_conn.execute.return_value.fetchone.side_effect = [{"comment": "redline_rogues_restore_target:pg-1"}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 1}, {"c": 0}]
             nonempty_ext_conn = MagicMock()
-            nonempty_ext_conn.execute.return_value.fetchone.side_effect = [{"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 1}]
+            nonempty_ext_conn.execute.return_value.fetchone.side_effect = [{"comment": "redline_rogues_restore_target:pg-1"}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 1}]
             inspect_fail_conn = MagicMock()
             inspect_fail_conn.execute.side_effect = RuntimeError("inspection failed")
 
@@ -197,18 +214,33 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
                 self.assertTrue(existed_during_call)
                 self.assertFalse(p.exists())
 
-            # Non-empty schema, object, proc, type, extension, and inspection failure must be rejected
-            for bad_conn in (nonempty_schema_conn, nonempty_obj_conn, nonempty_proc_conn, nonempty_type_conn, nonempty_ext_conn, inspect_fail_conn):
+            # Unauthorized, concurrent, non-empty schema/object/proc/type/ext, and inspection failure must be rejected
+            for bad_conn in (unauthorized_conn, concurrent_conn, nonempty_schema_conn, nonempty_obj_conn, nonempty_proc_conn, nonempty_type_conn, nonempty_ext_conn, inspect_fail_conn):
                 with patch("backup.restore_manager.open_connection", return_value=bad_conn), \
                      patch("backup.restore_manager.subprocess.run") as mock_sub:
                     with self.assertRaises(RuntimeError):
                         restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_nonempty")
                     mock_sub.assert_not_called()
 
+            # Configured application DATABASE_URL must be rejected
+            with patch.dict(os.environ, {"DATABASE_URL": f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_app"}), \
+                 patch("backup.restore_manager.subprocess.run") as mock_sub:
+                with self.assertRaises(RuntimeError):
+                    restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_app")
+                mock_sub.assert_not_called()
+
             # Strict pg_restore exit-code handling: only rc=0 is accepted; rc=1 and rc=2 are rejected
             for bad_rc in (1, 2):
                 empty_conn_rc = MagicMock()
-                empty_conn_rc.execute.return_value.fetchone.side_effect = [{"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}, {"c": 0}]
+                empty_conn_rc.execute.return_value.fetchone.side_effect = [
+                    {"comment": "redline_rogues_restore_target:pg-1"},
+                    {"c": 0},
+                    {"c": 0},
+                    {"c": 0},
+                    {"c": 0},
+                    {"c": 0},
+                    {"c": 0},
+                ]
                 with patch("backup.restore_manager.open_connection", return_value=empty_conn_rc), \
                      patch("backup.restore_manager.collect_integrity_report", return_value=good_report), \
                      patch("backup.restore_manager.subprocess.run", return_value=MagicMock(returncode=bad_rc, stderr="err")):
@@ -236,6 +268,7 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
         with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
             admin_conn.execute(f'CREATE DATABASE "{src_db}"')
             admin_conn.execute(f'CREATE DATABASE "{dst_db}"')
+            admin_conn.execute(f"COMMENT ON DATABASE \"{dst_db}\" IS 'redline_rogues_restore_target:pg-cli-{suffix}'")
 
         try:
             db = Database(src_url)
