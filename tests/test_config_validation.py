@@ -8,7 +8,7 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent / "backend"
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from config_validation import validate_production_config  # noqa: E402
+from config_validation import resolve_cors_origins, validate_production_config  # noqa: E402
 from db_backend import parse_database_target  # noqa: E402
 
 
@@ -71,3 +71,44 @@ class TestConfigValidationStage4C1(unittest.TestCase):
         with patch.dict(os.environ, {**base, "ALLOWED_ORIGINS": "*"}, clear=True):
             with self.assertRaises(RuntimeError):
                 validate_production_config()
+
+    def test_compose_does_not_override_env_file_database_url_and_sqlite_remains_default(self):
+        repo_root = Path(__file__).resolve().parent.parent
+        compose_txt = (repo_root / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertIn("backend/.env", compose_txt)
+        self.assertNotIn("DATABASE_URL=sqlite://", compose_txt)
+        self.assertNotIn("DATABASE_URL=${DATABASE_URL", compose_txt)
+
+        with patch.dict(os.environ, {}, clear=True):
+            kind, _ = parse_database_target(os.getenv("DATABASE_URL"))
+            self.assertEqual(kind, "sqlite")
+
+    def test_cors_consistency_and_invalid_origins_fail_closed(self):
+        env = {
+            "RR_ENV": "production",
+            "ALLOWED_ORIGINS": "https://app.redline.net",
+            "CORS_ORIGINS": "https://admin.redline.net,https://app.redline.net",
+            "FRONTEND_URL": "https://app.redline.net/",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            self.assertEqual(
+                resolve_cors_origins(),
+                ["https://app.redline.net", "https://admin.redline.net"],
+            )
+
+        for bad in (
+            "https://app.redline.net/path",
+            "https://app.redline.net?a=1",
+            "https://app.redline.net#frag",
+            "https://user:pass@app.redline.net",
+            "*",
+        ):
+            with patch.dict(os.environ, {"RR_ENV": "production", "ALLOWED_ORIGINS": bad}, clear=True):
+                with self.assertRaises(RuntimeError):
+                    resolve_cors_origins()
+
+    def test_deploy_docs_have_no_obsolete_jwt_secret(self):
+        repo_root = Path(__file__).resolve().parent.parent
+        deploy_md = (repo_root / "deploy" / "AWS_GITHUB_DEPLOY.md").read_text(encoding="utf-8")
+        self.assertNotIn("JWT_SECRET", deploy_md)
+        self.assertIn("APP_SECRET", deploy_md)

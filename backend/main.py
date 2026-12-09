@@ -26,7 +26,7 @@ from auth import (
     verify_token,
 )
 from campaign_loader import CampaignStore
-from config_validation import validate_production_config
+from config_validation import resolve_cors_origins, validate_production_config
 from coop_ws import GlobalWorldHub, SquadRoomManager
 from database import Database
 
@@ -40,14 +40,10 @@ def _validate_startup_config():
     validate_production_config()
 
 def _build_cors_origins():
-    raw = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
-    if raw and raw != ["*"]:
-        return raw
-    front = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
-    if front and "your-domain" not in front:
-        return [front]
-    # Same-origin only in production; open only for local development.
-    return [] if os.getenv("RR_ENV", "").lower() == "production" else ["*"]
+    try:
+        return resolve_cors_origins()
+    except RuntimeError:
+        return []
 
 
 cors_origins = _build_cors_origins()
