@@ -292,14 +292,18 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                         restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token="bad-token")
                     tok = issue_restore_authorization(bid, dst_url)
                     rs = restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=tok)
-                # Missing or wrong RESTORE_ALLOWED_OWNER must fail closed
-                with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "wrong_owner"}):
-                    with self.assertRaises(RuntimeError):
-                        restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=issue_restore_authorization(bid, dst_url))
                 self.assertTrue(rs["ok"])
                 self.assertEqual(rs["integrity_report"]["counts"]["users"], 1)
                 self.assertEqual(rs["integrity_report"]["counts"]["browser_game_saves"], 1)
                 self.assertEqual(rs["integrity_report"]["applied_migrations"], [1, 2])
+                # Verify PUBLIC CONNECT privilege is preserved after restore
+                with psycopg.connect(dst_url) as chk_conn:
+                    pub_ok = chk_conn.execute("SELECT has_database_privilege('public', current_database(), 'CONNECT')").fetchone()[0]
+                    self.assertTrue(pub_ok)
+                # Missing or wrong RESTORE_ALLOWED_OWNER must fail closed
+                with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "wrong_owner"}):
+                    with self.assertRaises(RuntimeError):
+                        restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=issue_restore_authorization(bid, dst_url))
         finally:
             with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
                 admin_conn.execute(f'DROP DATABASE IF EXISTS "{src_db}" WITH (FORCE)')

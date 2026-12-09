@@ -245,6 +245,17 @@ def restore_postgres(
                     if ar["priv"] != "CONNECT":
                         continue
                     grantee = ar["grantee"]
+                    if grantee != "-":
+                        chk_g = conn.execute(
+                            "SELECT pg_has_role(current_user, ?, 'MEMBER') AS can_set",
+                            (ar["grantor"],),
+                        ).fetchone()
+                        if not chk_g or not chk_g["can_set"]:
+                            raise RuntimeError("Restore role cannot assume original ACL grantor; refusing to mutate ACLs.")
+                for ar in acl_rows:
+                    if ar["priv"] != "CONNECT":
+                        continue
+                    grantee = ar["grantee"]
                     if grantee == "-":
                         conn.execute(f'REVOKE CONNECT ON DATABASE "{db_name_ident}" FROM PUBLIC')
                         revoked_public = True
