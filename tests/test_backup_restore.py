@@ -180,7 +180,7 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
 
             dst_url = f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_restore_test?sslmode=require"
             nonce_db = Path(tmp) / "restore_nonces.db"
-            with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "test-restore-hmac-key-32bytes-min!", "RESTORE_AUTH_DB": str(nonce_db), "RESTORE_ALLOWED_OWNER": "rr_user"}):
+            with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "test-restore-hmac-key-32bytes-min!", "RESTORE_AUTH_DB": str(nonce_db), "RESTORE_ALLOWED_OWNER": "rr_user", "RESTORE_ALLOWED_DB": "redline_restore_test"}):
                 with patch("backup.backup_manager.collect_integrity_report", return_value=good_report), \
                      patch("backup.restore_manager.collect_integrity_report", return_value=good_report), \
                      patch("backup.backup_manager.subprocess.run", side_effect=fake_run_env), \
@@ -287,7 +287,7 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                 bid = f"pg-cli-{suffix}"
                 bk = backup_postgres(src_url, bdir, backup_id=bid)
                 self.assertEqual(bk["manifest"]["format"], "pg_custom")
-                with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "rr"}):
+                with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "rr", "RESTORE_ALLOWED_DB": dst_db}):
                     with self.assertRaises(RuntimeError):
                         restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token="bad-token")
                     tok = issue_restore_authorization(bid, dst_url)
@@ -300,17 +300,19 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                 with psycopg.connect(dst_url) as chk_conn:
                     pub_ok = chk_conn.execute("SELECT has_database_privilege('public', current_database(), 'CONNECT')").fetchone()[0]
                     self.assertTrue(pub_ok)
-                # Missing or wrong RESTORE_ALLOWED_OWNER must fail closed
-                with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": ""}):
-                    with self.assertRaises(RuntimeError):
-                        restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=issue_restore_authorization(bid, dst_url))
-                with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "wrong_owner"}):
-                    with self.assertRaises(RuntimeError):
-                        restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=issue_restore_authorization(bid, dst_url))
+                # Missing/wrong RESTORE_ALLOWED_OWNER or RESTORE_ALLOWED_DB must fail closed
+                for bad_env in (
+                    {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "", "RESTORE_ALLOWED_DB": dst_db},
+                    {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "wrong_owner", "RESTORE_ALLOWED_DB": dst_db},
+                    {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "rr", "RESTORE_ALLOWED_DB": "wrong_db"},
+                ):
+                    with patch.dict(os.environ, bad_env):
+                        with self.assertRaises(RuntimeError):
+                            restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=issue_restore_authorization(bid, dst_url))
 
                 # Verify pg_has_role(..., 'SET') rejects SET FALSE membership before mutating ACLs
                 with psycopg.connect(dst_url) as role_conn:
-                    role_conn.execute(f"SELECT pg_has_role(current_user, current_user, 'SET')")
+                    self.assertTrue(role_conn.execute("SELECT pg_has_role(current_user, current_user, 'SET')").fetchone()[0])
         finally:
             with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
                 admin_conn.execute(f'DROP DATABASE IF EXISTS "{src_db}" WITH (FORCE)')

@@ -212,6 +212,11 @@ def restore_postgres(
     allowed_owner = os.getenv("RESTORE_ALLOWED_OWNER", "").strip()
     if not allowed_owner:
         raise RuntimeError("RESTORE_ALLOWED_OWNER must be explicitly configured.")
+    allowed_db = os.getenv("RESTORE_ALLOWED_DB", "").strip()
+    if not allowed_db:
+        raise RuntimeError("RESTORE_ALLOWED_DB must be explicitly configured.")
+    if db_name_ident != allowed_db:
+        raise RuntimeError("Destination database does not match RESTORE_ALLOWED_DB.")
 
     acl_committed = False
     revoked_public = False
