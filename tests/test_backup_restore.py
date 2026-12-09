@@ -310,17 +310,40 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                         with self.assertRaises(RuntimeError):
                             restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=issue_restore_authorization(bid, dst_url))
 
-                # Verify pg_has_role(..., 'SET') rejects SET FALSE membership for non-superuser roles
-                bad_role = f"rr_setfalse_{suffix}"
-                non_super = f"rr_nonsuper_{suffix}"
-                with psycopg.connect(self.pg_url, autocommit=True) as role_conn:
-                    role_conn.execute(f'CREATE ROLE "{bad_role}" NOLOGIN')
-                    role_conn.execute(f'CREATE ROLE "{non_super}" NOLOGIN')
-                    role_conn.execute(f'GRANT "{bad_role}" TO "{non_super}" WITH SET FALSE')
-                    self.assertFalse(role_conn.execute("SELECT pg_has_role(%s, %s, 'SET')", (non_super, bad_role)).fetchone()[0])
-                    role_conn.execute(f'REVOKE "{bad_role}" FROM "{non_super}"')
-                    role_conn.execute(f'DROP ROLE "{non_super}"')
-                    role_conn.execute(f'DROP ROLE "{bad_role}"')
+                # Verify real restore-path SET FALSE denial using a non-superuser restore role
+                restore_role = f"rr_restore_{suffix}"
+                grantor_role = f"rr_grantor_{suffix}"
+                grantee_role = f"rr_grantee_{suffix}"
+                setfalse_db = f"rr_sf_dst_{suffix}"
+                sf_url = urlunparse(parsed._replace(username=restore_role, password="sf_pw", path=f"/{setfalse_db}"))
+                with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
+                    admin_conn.execute(f'CREATE ROLE "{restore_role}" LOGIN PASSWORD \'sf_pw\'')
+                    admin_conn.execute(f'CREATE ROLE "{grantor_role}" NOLOGIN')
+                    admin_conn.execute(f'CREATE ROLE "{grantee_role}" NOLOGIN')
+                    admin_conn.execute(f'CREATE DATABASE "{setfalse_db}" OWNER "{restore_role}"')
+                    admin_conn.execute(f'GRANT "{grantor_role}" TO "{restore_role}" WITH SET FALSE')
+                    admin_conn.execute(f'GRANT ALL ON DATABASE "{setfalse_db}" TO "{grantor_role}"')
+                    admin_conn.execute(f'SET ROLE "{grantor_role}"')
+                    admin_conn.execute(f'GRANT CONNECT ON DATABASE "{setfalse_db}" TO "{grantee_role}"')
+                    admin_conn.execute("RESET ROLE")
+                    orig_datacl = admin_conn.execute("SELECT datacl::text FROM pg_database WHERE datname = %s", (setfalse_db,)).fetchone()[0]
+                try:
+                    with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": restore_role, "RESTORE_ALLOWED_DB": setfalse_db}):
+                        sf_tok = issue_restore_authorization(bid, sf_url)
+                        with patch("backup.restore_manager.subprocess.run") as mock_sub:
+                            with self.assertRaises(RuntimeError):
+                                restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), sf_url, authorization_token=sf_tok)
+                            mock_sub.assert_not_called()
+                    with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
+                        after_datacl = admin_conn.execute("SELECT datacl::text FROM pg_database WHERE datname = %s", (setfalse_db,)).fetchone()[0]
+                        self.assertEqual(after_datacl, orig_datacl)
+                finally:
+                    with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
+                        admin_conn.execute(f'DROP DATABASE IF EXISTS "{setfalse_db}" WITH (FORCE)')
+                        admin_conn.execute(f'REVOKE "{grantor_role}" FROM "{restore_role}"')
+                        admin_conn.execute(f'DROP ROLE IF EXISTS "{grantee_role}"')
+                        admin_conn.execute(f'DROP ROLE IF EXISTS "{grantor_role}"')
+                        admin_conn.execute(f'DROP ROLE IF EXISTS "{restore_role}"')
         finally:
             with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
                 admin_conn.execute(f'DROP DATABASE IF EXISTS "{src_db}" WITH (FORCE)')
