@@ -334,8 +334,10 @@ class TestDurableNonceAndCanonicalIdentityStage4C3(unittest.TestCase):
             p2.stdout.close(); p2.stderr.close()
             self.assertEqual(sorted([rc1, rc2]).count(0), 1)
 
-            # Unwritable / missing-parent nonce store must fail closed
-            bad_env = {**env, "RESTORE_AUTH_DB": str(Path(tmp) / "nonexistent_dir_xyz" / "\0bad.db")}
+            # Unwritable / non-directory parent nonce store must fail closed
+            not_a_dir = Path(tmp) / "not_a_dir"
+            not_a_dir.write_text("file", encoding="utf-8")
+            bad_env = {**env, "RESTORE_AUTH_DB": str(not_a_dir / "nonces.db")}
             r_bad = subprocess.run([sys.executable, "-c", script, "nonce-bad"], env=bad_env, capture_output=True, text=True)
             self.assertNotEqual(r_bad.returncode, 0)
 
