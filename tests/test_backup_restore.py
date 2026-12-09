@@ -13,7 +13,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 from backup.backup_manager import apply_retention, backup_postgres, backup_sqlite, resolve_safe_backup_path  # noqa: E402
 from backup.manifest import validate_manifest  # noqa: E402
-from backup.restore_manager import _canonical_pg_identity, _consume_nonce_durably, issue_restore_authorization, restore_postgres, restore_sqlite  # noqa: E402
+from backup.restore_manager import RestoreRecoveryRequiredError, _canonical_pg_identity, _consume_nonce_durably, issue_restore_authorization, restore_postgres, restore_sqlite  # noqa: E402
 from cloud_save_sqlite import SQLiteCloudSaveStore  # noqa: E402
 from database import Database  # noqa: E402
 
@@ -415,8 +415,10 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                         with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "rr", "RESTORE_ALLOWED_DB": cf_db}):
                             with patch("backup.restore_manager.open_connection", side_effect=flaky_open), \
                                  patch("backup.restore_manager.subprocess.run", return_value=MagicMock(returncode=2, stderr="fatal")):
-                                with self.assertRaises(RuntimeError) as ctx:
+                                with self.assertRaises(RestoreRecoveryRequiredError) as ctx:
                                     restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), cf_url, authorization_token=issue_restore_authorization(bid, cf_url))
+                                self.assertTrue(ctx.exception.recovery_required)
+                                self.assertEqual(ctx.exception.database_name, cf_db)
                                 self.assertIn("cleanup conn down", str(ctx.exception))
                                 self.assertIn("pg_restore failed (rc=2)", str(ctx.exception))
                     finally:
@@ -464,8 +466,10 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
 
                             with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "rr", "RESTORE_ALLOWED_DB": m_db}):
                                 with patch("backup.restore_manager.open_connection", side_effect=m_open):
-                                    with self.assertRaises(RuntimeError) as m_ctx:
+                                    with self.assertRaises(RestoreRecoveryRequiredError) as m_ctx:
                                         restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), m_url, authorization_token=issue_restore_authorization(bid, m_url))
+                                    self.assertTrue(m_ctx.exception.recovery_required)
+                                    self.assertEqual(m_ctx.exception.database_name, m_db)
                                     expected_msg = "cleanup grant failed" if mode == "grant_fail" else "cleanup commit lost"
                                     self.assertIn(expected_msg, str(m_ctx.exception))
 

@@ -19,6 +19,24 @@ from db_backend import open_connection, parse_database_target
 from migration_integrity import collect_integrity_report
 
 
+class RestoreRecoveryRequiredError(RuntimeError):
+    """Raised when ACL recovery cannot be verified; destination must remain isolated."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        database_name: str,
+        primary_error: Optional[BaseException] = None,
+        cleanup_error: Optional[BaseException] = None,
+    ) -> None:
+        super().__init__(message)
+        self.database_name = database_name
+        self.primary_error = primary_error
+        self.cleanup_error = cleanup_error
+        self.recovery_required = True
+
+
 def _get_nonce_store_path() -> Path:
     explicit = os.getenv("RESTORE_AUTH_DB", "").strip()
     if explicit:
@@ -388,7 +406,18 @@ def restore_postgres(
                     acl_conn.close()
             except Exception as cleanup_exc:
                 if main_exc is not None:
-                    raise RuntimeError(f"Restore failed ({main_exc}) AND ACL cleanup failed ({cleanup_exc}).") from cleanup_exc
-                raise RuntimeError(f"Restore succeeded but ACL cleanup failed: {cleanup_exc}") from cleanup_exc
+                    raise RestoreRecoveryRequiredError(
+                        f"RECOVERY_REQUIRED on '{raw_db_name}': ACL recovery incomplete; keep isolated from normal traffic. "
+                        f"Restore failed ({main_exc}) AND ACL cleanup failed ({cleanup_exc}).",
+                        database_name=raw_db_name,
+                        primary_error=main_exc,
+                        cleanup_error=cleanup_exc,
+                    ) from cleanup_exc
+                raise RestoreRecoveryRequiredError(
+                    f"RECOVERY_REQUIRED on '{raw_db_name}': ACL recovery incomplete; keep isolated from normal traffic. "
+                    f"Restore succeeded but ACL cleanup failed: {cleanup_exc}",
+                    database_name=raw_db_name,
+                    cleanup_error=cleanup_exc,
+                ) from cleanup_exc
 
     return result_payload
