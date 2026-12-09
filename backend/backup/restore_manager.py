@@ -245,7 +245,7 @@ def restore_postgres(
                     "(aclexplode(datacl)).is_grantable AS grantable "
                     "FROM pg_database WHERE datname = current_database()"
                 ).fetchall()
-                for ar in acl_rows:
+                for ar in sorted(acl_rows, key=lambda r: bool(r["grantable"])):
                     if ar["priv"] != "CONNECT":
                         continue
                     chk_g = conn.execute(
@@ -254,7 +254,7 @@ def restore_postgres(
                     ).fetchone()
                     if not chk_g or not chk_g["can_set"]:
                         raise RuntimeError("Restore role cannot SET ROLE to original ACL grantor; refusing to mutate ACLs.")
-                for ar in acl_rows:
+                for ar in sorted(acl_rows, key=lambda r: bool(r["grantable"])):
                     if ar["priv"] != "CONNECT":
                         continue
                     grantor = ar["grantor"]
@@ -341,7 +341,7 @@ def restore_postgres(
             try:
                 acl_conn = open_connection(dest_pg_url)
                 try:
-                    for grantor, grantee, grantable in revoked_entries:
+                    for grantor, grantee, grantable in reversed(revoked_entries):
                         safe_grantor = grantor.replace('"', '""')
                         opt = " WITH GRANT OPTION" if grantable else ""
                         acl_conn.execute(f'SET ROLE "{safe_grantor}"')
