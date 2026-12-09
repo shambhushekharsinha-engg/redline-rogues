@@ -179,7 +179,8 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
                 return fake_run(cmd, **kwargs)
 
             dst_url = f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_restore_test?sslmode=require"
-            with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "test-restore-hmac-key-32bytes-min!"}):
+            nonce_db = Path(tmp) / "restore_nonces.db"
+            with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "test-restore-hmac-key-32bytes-min!", "RESTORE_AUTH_DB": str(nonce_db)}):
                 with patch("backup.backup_manager.collect_integrity_report", return_value=good_report), \
                      patch("backup.restore_manager.collect_integrity_report", return_value=good_report), \
                      patch("backup.backup_manager.subprocess.run", side_effect=fake_run_env), \
@@ -286,7 +287,7 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                 bid = f"pg-cli-{suffix}"
                 bk = backup_postgres(src_url, bdir, backup_id=bid)
                 self.assertEqual(bk["manifest"]["format"], "pg_custom")
-                with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key"}):
+                with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db")}):
                     with self.assertRaises(RuntimeError):
                         restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token="bad-token")
                     tok = issue_restore_authorization(bid, dst_url)

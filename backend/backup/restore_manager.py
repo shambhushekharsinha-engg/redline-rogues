@@ -8,8 +8,9 @@ import subprocess
 import threading
 import time
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Optional, Set, Tuple
+from typing import Any, Dict, Optional, Tuple
 from urllib.parse import parse_qs, unquote, urlparse
 
 from backup.manifest import restrict_file_permissions, validate_manifest
@@ -17,18 +18,63 @@ from backup.pg_utils import pg_subprocess_env
 from db_backend import open_connection, parse_database_target
 from migration_integrity import collect_integrity_report
 
-_NONCE_LOCK = threading.Lock()
-_CONSUMED_NONCES: Set[str] = set()
+
+def _get_nonce_store_path() -> Path:
+    explicit = os.getenv("RESTORE_AUTH_DB", "").strip()
+    if explicit:
+        return Path(explicit)
+    data_dir = Path(os.getenv("DATA_DIR", str(Path(__file__).resolve().parent.parent)))
+    return data_dir / ".restore_auth_nonces.db"
+
+
+def _consume_nonce_durably(nonce: str, backup_id: str, exp_unix: int) -> None:
+    store_path = _get_nonce_store_path()
+    store_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(store_path), timeout=10.0, isolation_level=None)
+    restrict_file_permissions(store_path, 0o600)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS consumed_restore_nonces ("
+            "nonce TEXT PRIMARY KEY, backup_id TEXT NOT NULL, exp_unix INTEGER NOT NULL, consumed_at TEXT NOT NULL)"
+        )
+        conn.execute(
+            "INSERT INTO consumed_restore_nonces(nonce, backup_id, exp_unix, consumed_at) VALUES (?, ?, ?, ?)",
+            (nonce, backup_id, exp_unix, datetime.now(timezone.utc).isoformat()),
+        )
+        conn.execute("COMMIT")
+    except sqlite3.IntegrityError as exc:
+        conn.execute("ROLLBACK")
+        raise RuntimeError("Restore authorization_token has already been consumed (replay rejected).") from exc
+    except Exception as exc:
+        try:
+            conn.execute("ROLLBACK")
+        except Exception:
+            pass
+        raise RuntimeError("Restore authorization store unavailable.") from exc
+    finally:
+        conn.close()
 
 
 def _canonical_pg_identity(pg_url: str) -> Tuple[str, int, str]:
     parsed = urlparse(pg_url)
     qs = parse_qs(parsed.query)
-    raw_host = (qs.get("host", [None])[0] or parsed.hostname or "localhost").strip().lower()
-    if raw_host in ("127.0.0.1", "::1", "[::1]", socket.gethostname().lower()):
+    for k in ("host", "port", "dbname"):
+        if len(qs.get(k, [])) > 1:
+            raise ValueError(f"Duplicate '{k}' query parameter in PostgreSQL URL.")
+    q_host = qs.get("host", [None])[0]
+    if q_host and parsed.hostname and q_host.strip().lower() != parsed.hostname.strip().lower():
+        raise ValueError("Conflicting host in PostgreSQL URL.")
+    raw_host = (q_host or parsed.hostname or "localhost").strip().lower()
+    local_aliases = {"127.0.0.1", "::1", "[::1]", socket.gethostname().lower(), socket.getfqdn().lower()}
+    if raw_host in local_aliases:
         raw_host = "localhost"
     port = int(qs.get("port", [parsed.port or 5432])[0])
-    dbname = unquote((qs.get("dbname", [None])[0] or (parsed.path or "").lstrip("/")))
+    q_db = qs.get("dbname", [None])[0]
+    p_db = (parsed.path or "").lstrip("/")
+    if q_db and p_db and unquote(q_db) != unquote(p_db):
+        raise ValueError("Conflicting dbname in PostgreSQL URL.")
+    dbname = unquote(q_db or p_db)
     if not dbname:
         raise ValueError("PostgreSQL URL must include a database name.")
     return raw_host, port, dbname
@@ -73,10 +119,7 @@ def _verify_and_consume_authorization(token: str, backup_id: str, dest_pg_url: s
     expected_sig = hmac.new(secret.encode("utf-8"), msg, hashlib.sha256).hexdigest()
     if not hmac.compare_digest(sig, expected_sig):
         raise RuntimeError("Invalid restore authorization_token for this backup_id or destination.")
-    with _NONCE_LOCK:
-        if nonce in _CONSUMED_NONCES:
-            raise RuntimeError("Restore authorization_token has already been consumed (replay rejected).")
-        _CONSUMED_NONCES.add(nonce)
+    _consume_nonce_durably(nonce, backup_id, exp_unix)
 
 
 def restore_sqlite(backup_path: Path, manifest_path: Path, dest_target: str) -> Dict[str, Any]:
