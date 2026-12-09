@@ -330,7 +330,14 @@ class TestDurableNonceAndCanonicalIdentityStage4C3(unittest.TestCase):
             p2 = subprocess.Popen([sys.executable, "-c", script, "nonce-race"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             rc1 = p1.wait()
             rc2 = p2.wait()
+            p1.stdout.close(); p1.stderr.close()
+            p2.stdout.close(); p2.stderr.close()
             self.assertEqual(sorted([rc1, rc2]).count(0), 1)
+
+            # Unwritable / missing-parent nonce store must fail closed
+            bad_env = {**env, "RESTORE_AUTH_DB": str(Path(tmp) / "nonexistent_dir_xyz" / "\0bad.db")}
+            r_bad = subprocess.run([sys.executable, "-c", script, "nonce-bad"], env=bad_env, capture_output=True, text=True)
+            self.assertNotEqual(r_bad.returncode, 0)
 
     def test_canonical_pg_identity_normalization_and_conflicts(self):
         base = _canonical_pg_identity("postgresql://u:p@localhost:5432/my%20db")

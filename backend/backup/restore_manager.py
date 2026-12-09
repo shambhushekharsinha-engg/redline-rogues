@@ -29,31 +29,46 @@ def _get_nonce_store_path() -> Path:
 
 def _consume_nonce_durably(nonce: str, backup_id: str, exp_unix: int) -> None:
     store_path = _get_nonce_store_path()
-    store_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(store_path), timeout=10.0, isolation_level=None)
-    restrict_file_permissions(store_path, 0o600)
+    conn = None
     try:
+        if store_path.parent.exists() and store_path.parent.is_symlink():
+            raise RuntimeError("Restore authorization store parent directory cannot be a symlink.")
+        store_path.parent.mkdir(parents=True, exist_ok=True)
+        if store_path.exists() and store_path.is_symlink():
+            raise RuntimeError("Restore authorization store cannot be a symlink.")
+        if os.name == "posix" and hasattr(os, "O_NOFOLLOW"):
+            fd = os.open(str(store_path), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+            os.close(fd)
+        conn = sqlite3.connect(str(store_path), timeout=10.0, isolation_level=None)
+        restrict_file_permissions(store_path, 0o600)
         conn.execute("BEGIN IMMEDIATE")
         conn.execute(
             "CREATE TABLE IF NOT EXISTS consumed_restore_nonces ("
             "nonce TEXT PRIMARY KEY, backup_id TEXT NOT NULL, exp_unix INTEGER NOT NULL, consumed_at TEXT NOT NULL)"
         )
+        conn.execute("DELETE FROM consumed_restore_nonces WHERE exp_unix < ?", (int(time.time()),))
         conn.execute(
             "INSERT INTO consumed_restore_nonces(nonce, backup_id, exp_unix, consumed_at) VALUES (?, ?, ?, ?)",
             (nonce, backup_id, exp_unix, datetime.now(timezone.utc).isoformat()),
         )
         conn.execute("COMMIT")
     except sqlite3.IntegrityError as exc:
-        conn.execute("ROLLBACK")
+        if conn is not None:
+            try:
+                conn.execute("ROLLBACK")
+            except Exception:
+                pass
         raise RuntimeError("Restore authorization_token has already been consumed (replay rejected).") from exc
     except Exception as exc:
-        try:
-            conn.execute("ROLLBACK")
-        except Exception:
-            pass
+        if conn is not None:
+            try:
+                conn.execute("ROLLBACK")
+            except Exception:
+                pass
         raise RuntimeError("Restore authorization store unavailable.") from exc
     finally:
-        conn.close()
+        if conn is not None:
+            conn.close()
 
 
 def _canonical_pg_identity(pg_url: str) -> Tuple[str, int, str]:
