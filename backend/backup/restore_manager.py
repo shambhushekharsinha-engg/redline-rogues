@@ -51,14 +51,21 @@ def restore_postgres(backup_path: Path, manifest_path: Path, dest_pg_url: str) -
     if dialect != "postgres":
         raise ValueError("restore_postgres requires a PostgreSQL destination URL.")
 
-    # Fail closed if the target database is not empty.
+    # Fail closed if the target database contains any user schemas or objects
+    # (tables, partitioned tables, views, materialized views, sequences, foreign tables).
     conn = open_connection(dest_pg_url)
     try:
-        row = conn.execute(
-            "SELECT COUNT(*) AS c FROM information_schema.tables "
-            "WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
+        schema_row = conn.execute(
+            "SELECT COUNT(*) AS c FROM pg_namespace "
+            "WHERE nspname NOT LIKE 'pg_%' AND nspname NOT IN ('information_schema', 'public')"
         ).fetchone()
-        if int(row["c"]) > 0:
+        obj_row = conn.execute(
+            "SELECT COUNT(*) AS c FROM pg_class c "
+            "JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname NOT LIKE 'pg_%' AND n.nspname <> 'information_schema' "
+            "AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')"
+        ).fetchone()
+        if int(schema_row["c"]) > 0 or int(obj_row["c"]) > 0:
             raise RuntimeError("Refusing to restore into non-empty PostgreSQL database.")
     finally:
         conn.close()

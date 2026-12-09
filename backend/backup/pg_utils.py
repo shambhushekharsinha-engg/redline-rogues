@@ -4,7 +4,7 @@ import os
 import tempfile
 from pathlib import Path
 from typing import Dict, Iterator, List, Tuple
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 
 def _escape_pgpass(val: str) -> str:
@@ -33,6 +33,17 @@ def pg_subprocess_env(pg_url: str) -> Iterator[Tuple[Dict[str, str], List[str]]]
 
     env = os.environ.copy()
     env.pop("PGPASSWORD", None)
+    qs = parse_qs(parsed.query)
+    _pg_param_env = {
+        "sslmode": "PGSSLMODE",
+        "sslrootcert": "PGSSLROOTCERT",
+        "sslcert": "PGSSLCERT",
+        "sslkey": "PGSSLKEY",
+        "connect_timeout": "PGCONNECT_TIMEOUT",
+    }
+    for param, env_key in _pg_param_env.items():
+        if param in qs and qs[param]:
+            env[env_key] = qs[param][0]
     pgpass_path = None
     try:
         fd, tmp_name = tempfile.mkstemp(prefix="rr_pgpass_", suffix=".conf")

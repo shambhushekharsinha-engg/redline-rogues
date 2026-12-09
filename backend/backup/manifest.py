@@ -3,7 +3,7 @@ import hashlib
 import json
 import os
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -96,8 +96,8 @@ def validate_manifest(manifest_path: Path, backup_path: Path) -> Dict[str, Any]:
         raise ValueError("Invalid created_at_utc.")
     try:
         dt = datetime.fromisoformat(data["created_at_utc"])
-        if dt.tzinfo is None:
-            raise ValueError("created_at_utc must be timezone-aware UTC.")
+        if dt.tzinfo is None or dt.utcoffset() != timedelta(0):
+            raise ValueError("created_at_utc must be UTC (offset +00:00 / Z).")
     except Exception as exc:
         raise ValueError("Invalid created_at_utc timestamp.") from exc
 

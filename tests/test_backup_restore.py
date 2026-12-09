@@ -73,6 +73,7 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
             bad_cases = [
                 {**orig, "backup_id": ""},
                 {**orig, "created_at_utc": "2026-12-09T00:00:00"},  # naive
+                {**orig, "created_at_utc": "2026-12-09T00:00:00+05:30"},  # non-UTC offset
                 {**orig, "backend": "postgres"},  # backend/format mismatch
                 {**orig, "schema_version": True},  # bool != int
                 {**orig, "applied_migrations": [True, 2]},
@@ -151,21 +152,34 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
                 return MagicMock(returncode=0, stdout="pg_dump (PostgreSQL) 16.0")
 
             secret_pw = "SuperSecretPgPass123"
-            pg_url = f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_test"
+            pg_url = f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_test?sslmode=require&connect_timeout=5"
 
             empty_conn = MagicMock()
-            empty_conn.execute.return_value.fetchone.return_value = {"c": 0}
-            nonempty_conn = MagicMock()
-            nonempty_conn.execute.return_value.fetchone.return_value = {"c": 5}
+            empty_conn.execute.return_value.fetchone.side_effect = [{"c": 0}, {"c": 0}]
+            nonempty_schema_conn = MagicMock()
+            nonempty_schema_conn.execute.return_value.fetchone.side_effect = [{"c": 1}, {"c": 0}]
+            nonempty_obj_conn = MagicMock()
+            nonempty_obj_conn.execute.return_value.fetchone.side_effect = [{"c": 0}, {"c": 1}]
+            inspect_fail_conn = MagicMock()
+            inspect_fail_conn.execute.side_effect = RuntimeError("inspection failed")
+
+            seen_envs = []
+
+            def fake_run_env(cmd, **kwargs):
+                if "env" in kwargs:
+                    seen_envs.append(dict(kwargs["env"]))
+                return fake_run(cmd, **kwargs)
 
             with patch("backup.backup_manager.collect_integrity_report", return_value=good_report), \
                  patch("backup.restore_manager.collect_integrity_report", return_value=good_report), \
-                 patch("backup.backup_manager.subprocess.run", side_effect=fake_run), \
-                 patch("backup.restore_manager.subprocess.run", side_effect=fake_run), \
+                 patch("backup.backup_manager.subprocess.run", side_effect=fake_run_env), \
+                 patch("backup.restore_manager.subprocess.run", side_effect=fake_run_env), \
                  patch("backup.restore_manager.open_connection", return_value=empty_conn):
                 bk = backup_postgres(pg_url, bdir, backup_id="pg-1")
-                rs = restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_restore_test")
+                rs = restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_restore_test?sslmode=require")
                 self.assertTrue(rs["ok"])
+
+            self.assertTrue(any(e.get("PGSSLMODE") == "require" for e in seen_envs))
 
             # Verify password never appeared in CLI args, --clean was never used, and PGPASSFILE was cleaned up
             for cmd in seen_cmds:
@@ -177,7 +191,10 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
                 self.assertTrue(existed_during_call)
                 self.assertFalse(p.exists())
 
-            # Non-empty target DB must be rejected
-            with patch("backup.restore_manager.open_connection", return_value=nonempty_conn):
-                with self.assertRaises(RuntimeError):
-                    restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_nonempty")
+            # Non-empty schema, non-empty object (table/view/sequence), and inspection failure must be rejected
+            for bad_conn in (nonempty_schema_conn, nonempty_obj_conn, inspect_fail_conn):
+                with patch("backup.restore_manager.open_connection", return_value=bad_conn), \
+                     patch("backup.restore_manager.subprocess.run") as mock_sub:
+                    with self.assertRaises(RuntimeError):
+                        restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_nonempty")
+                    mock_sub.assert_not_called()

@@ -11,7 +11,8 @@
   - `apply_retention()`: Enforces `confirm_delete=True`, path-traversal/symlink protection, and never deletes the only remaining valid backup.
 - `backend/backup/restore_manager.py`:
   - `restore_sqlite()`: Validates manifest + SHA-256, refuses to overwrite existing files, restores to an isolated destination, and verifies `PRAGMA integrity_check` + `collect_integrity_report()`.
-  - `restore_postgres()`: Validates manifest + SHA-256, runs `pg_restore --clean --if-exists --no-owner --no-acl` against an isolated target, and verifies `collect_integrity_report()`.
+  - `restore_postgres()`: Validates manifest + SHA-256, verifies the target PostgreSQL database has zero user schemas/objects (`pg_namespace` / `pg_class`) before invoking `pg_restore --no-owner --no-acl` (never `--clean` or `--if-exists`), and verifies `collect_integrity_report()`.
+  - Note: Automated SQLite backup/restore and mocked PostgreSQL `pg_dump`/`pg_restore` command-flow tests passed; live `pg_dump`/`pg_restore` against an external staging PostgreSQL host remains pending.
 
 ## 2. Authentication & Refresh-Session Recovery Security
 - Restoring `auth_refresh_sessions` from a backup restores previously valid refresh-session state.
