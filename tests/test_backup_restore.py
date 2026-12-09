@@ -362,6 +362,21 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                             "FROM pg_database WHERE datname = %s", (acl_db,)
                         ).fetchall())
                         self.assertEqual(post_rc2_acl, orig_acl)
+
+                    # E. Cleanup failure preserves both primary and cleanup errors
+                    from db_backend import open_connection as real_open_conn
+                    call_n = {"n": 0}
+                    def flaky_open(url):
+                        call_n["n"] += 1
+                        if call_n["n"] >= 2:
+                            raise RuntimeError("cleanup conn down")
+                        return real_open_conn(url)
+                    with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "rr", "RESTORE_ALLOWED_DB": acl_db}):
+                        with patch("backup.restore_manager.open_connection", side_effect=flaky_open), \
+                             patch("backup.restore_manager.subprocess.run", return_value=MagicMock(returncode=2, stderr="fatal")):
+                            with self.assertRaises(RuntimeError) as ctx:
+                                restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), acl_url, authorization_token=issue_restore_authorization(bid, acl_url))
+                            self.assertIn("cleanup conn down", str(ctx.exception))
                 finally:
                     with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
                         admin_conn.execute(f'DROP DATABASE IF EXISTS "{acl_db}" WITH (FORCE)')

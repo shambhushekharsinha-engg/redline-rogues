@@ -239,11 +239,13 @@ def restore_postgres(
 
             if not datacl_is_null:
                 acl_rows = conn.execute(
-                    "SELECT (aclexplode(datacl)).grantor::regrole::text AS grantor, "
-                    "(aclexplode(datacl)).grantee::regrole::text AS grantee, "
-                    "(aclexplode(datacl)).privilege_type AS priv, "
-                    "(aclexplode(datacl)).is_grantable AS grantable "
-                    "FROM pg_database WHERE datname = current_database()"
+                    "SELECT rg.rolname AS grantor, "
+                    "CASE WHEN a.grantee = 0 THEN '-' ELSE re.rolname END AS grantee, "
+                    "a.privilege_type AS priv, a.is_grantable AS grantable "
+                    "FROM pg_database d, LATERAL aclexplode(d.datacl) a "
+                    "JOIN pg_roles rg ON rg.oid = a.grantor "
+                    "LEFT JOIN pg_roles re ON re.oid = a.grantee "
+                    "WHERE d.datname = current_database()"
                 ).fetchall()
                 for ar in sorted(acl_rows, key=lambda r: bool(r["grantable"])):
                     if ar["priv"] != "CONNECT":
@@ -341,7 +343,22 @@ def restore_postgres(
             try:
                 acl_conn = open_connection(dest_pg_url)
                 try:
+                    cur_rows = acl_conn.execute(
+                        "SELECT rg.rolname AS grantor, "
+                        "CASE WHEN a.grantee = 0 THEN '-' ELSE re.rolname END AS grantee, "
+                        "a.privilege_type AS priv, a.is_grantable AS grantable "
+                        "FROM pg_database d, LATERAL aclexplode(d.datacl) a "
+                        "JOIN pg_roles rg ON rg.oid = a.grantor "
+                        "LEFT JOIN pg_roles re ON re.oid = a.grantee "
+                        "WHERE d.datname = current_database()"
+                    ).fetchall()
+                    present = {
+                        (r["grantor"], r["grantee"], bool(r["grantable"]))
+                        for r in cur_rows if r["priv"] == "CONNECT"
+                    }
                     for grantor, grantee, grantable in reversed(revoked_entries):
+                        if (grantor, grantee, grantable) in present:
+                            continue
                         safe_grantor = grantor.replace('"', '""')
                         opt = " WITH GRANT OPTION" if grantable else ""
                         acl_conn.execute(f'SET ROLE "{safe_grantor}"')
