@@ -553,6 +553,14 @@ class Database:
             if nonce_info is not None:
                 nonce = str(nonce_info["nonce"])
                 if conn.execute("SELECT 1 FROM run_nonces WHERE nonce = ?", (nonce,)).fetchone():
+                    rec = conn.execute(
+                        "SELECT response_json FROM completion_receipts WHERE nonce = ? AND user_id = ? AND stage_id = ? AND part_id = ?",
+                        (nonce, user_id, int(nonce_info["stage_id"]), int(nonce_info["part_id"])),
+                    ).fetchone()
+                    if rec:
+                        stored = json.loads(rec["response_json"])
+                        stored["idempotent_replay"] = True
+                        return stored
                     raise ValueError("RUN_NONCE_ALREADY_USED")
                 conn.execute(
                     "INSERT INTO run_nonces (nonce, user_id, stage_id, part_id, used_at) VALUES (?, ?, ?, ?, ?)",
@@ -619,7 +627,22 @@ class Database:
                 rep_delta=rep_gain,
                 now=now,
             )
-        return {"first_clear": first_clear, "awarded": applied, "rep_gained": rep_gain, "bundle": self.get_user_bundle(user_id)}
+            receipt_payload = {"first_clear": first_clear, "awarded": applied, "rep_gained": rep_gain}
+            if nonce_info is not None:
+                conn.execute(
+                    """INSERT INTO completion_receipts (nonce, user_id, stage_id, part_id, response_json, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
+                    (
+                        str(nonce_info["nonce"]),
+                        user_id,
+                        int(nonce_info["stage_id"]),
+                        int(nonce_info["part_id"]),
+                        json.dumps(receipt_payload, sort_keys=True),
+                        now,
+                    ),
+                )
+        receipt_payload["bundle"] = self.get_user_bundle(user_id)
+        return receipt_payload
 
     # ---------------- Garage, Cars, Weapons ----------------
     def upgrade_garage_stat(self, user_id: str, stat: str) -> Dict[str, Any]:

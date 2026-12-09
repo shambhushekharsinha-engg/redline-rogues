@@ -238,3 +238,12 @@ CREATE TABLE IF NOT EXISTS endless_runs (
     score INT NOT NULL DEFAULT 0,
     completed_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS completion_receipts (
+    nonce TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    stage_id INTEGER NOT NULL,
+    part_id INTEGER NOT NULL,
+    response_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);

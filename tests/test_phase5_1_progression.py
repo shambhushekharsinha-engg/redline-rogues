@@ -156,7 +156,8 @@ class TestPhase51ServerAuthoritativeProgression(unittest.TestCase):
                 json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": tok_a, "score": 500},
                 headers=self.headers_a,
             )
-            self.assertEqual(r_replay.status_code, 409)
+            self.assertEqual(r_replay.status_code, 200)
+            self.assertTrue(r_replay.json().get("idempotent_replay"))
 
         # Legitimate replay with a fresh token succeeds and does not duplicate first_clear
         with app_main.db.connect() as conn:
@@ -244,6 +245,46 @@ class TestPhase51ServerAuthoritativeProgression(unittest.TestCase):
             )
             self.assertEqual(r_retry.status_code, 200)
             self.assertTrue(r_retry.json()["first_clear"])
+
+    def test_post_commit_bundle_failure_recovers_idempotently_without_duplicate_ledger(self):
+        tok = self.client.post(
+            "/api/run/start",
+            json={"chapter_id": 1, "stage_id": 1, "part_id": 1},
+            headers=self.headers_a,
+        ).json()["run_token"]
+
+        with (
+            mock.patch("main.audit_run_telemetry", return_value={"ok": True, "risk_delta": 0, "reasons": []}),
+            mock.patch.object(app_main.db, "get_user_bundle", side_effect=[
+                app_main.db.get_user_bundle(self.user_a),  # initial auth/eligibility check
+                RuntimeError("post-commit read timeout"),  # post-commit response read fails
+            ]),
+        ):
+            with self.assertRaises(RuntimeError):
+                self.client.post(
+                    "/api/campaign/part/complete",
+                    json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": tok, "score": 500},
+                    headers=self.headers_a,
+                )
+
+        # Retry with the same run_token recovers the original receipt idempotently
+        with mock.patch("main.audit_run_telemetry", return_value={"ok": True, "risk_delta": 0, "reasons": []}):
+            r_rec = self.client.post(
+                "/api/campaign/part/complete",
+                json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": tok, "score": 500},
+                headers=self.headers_a,
+            )
+            self.assertEqual(r_rec.status_code, 200)
+            self.assertTrue(r_rec.json()["first_clear"])
+            self.assertTrue(r_rec.json().get("idempotent_replay"))
+
+        # Verify wallet_ledger has only 1 coins entry for this mission (no duplicate reward)
+        with app_main.db.connect() as conn:
+            rows = conn.execute(
+                "SELECT COUNT(*) AS c FROM wallet_ledger WHERE user_id = ? AND ref_id = 'ch1_st1_p1' AND currency = 'coins'",
+                (self.user_a,),
+            ).fetchone()
+            self.assertEqual(rows["c"], 1)
 
 
 if __name__ == "__main__":
