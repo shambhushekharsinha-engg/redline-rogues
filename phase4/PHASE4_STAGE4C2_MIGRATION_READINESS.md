@@ -15,21 +15,21 @@
 - **Verified:** `002_phase4_catalog_version.sql` uses `ADD COLUMN` in SQLite and `ADD COLUMN IF NOT EXISTS` in PostgreSQL.
 
 ## 3. Changes Made and Reasons
-- Added `backend/migration_integrity.py` (`collect_integrity_report`, `compare_integrity_reports`) to provide reusable pre-migration and post-migration aggregate counts and referential/constraint checks without exposing credentials, tokens, emails, or user IDs.
-- Added `tests/test_migration_readiness.py` covering SQLite and PostgreSQL 16 migration idempotency, transaction rollback, and integrity reporting.
+- Added `backend/migration_integrity.py` (`collect_integrity_report`, `compare_integrity_reports`) using `open_connection()` directly (strictly read-only: never instantiates `Database()`, never runs `init_db()`, and never modifies schema or rows).
+- Added `tests/test_migration_readiness.py` covering read-only reporting on older schemas, missing/unexpected migration versions, failed/malformed/mismatched report comparison, SQLite/PostgreSQL migration failure rollback, and integrity reporting.
 
 ## 4. Data-Integrity Validation Strategy
-- `collect_integrity_report(db_target)` verifies:
-  - Aggregate row counts for `users`, `browser_game_saves`, `cloud_save_requests`, and `auth_refresh_sessions`.
+- `collect_integrity_report(db_target)` performs read-only `SELECT` checks on the 4 tracked Phase 4/identity tables (`users`, `browser_game_saves`, `cloud_save_requests`, `auth_refresh_sessions`) and `schema_migrations`:
+  - Aggregate row counts for the 4 tracked tables.
   - Zero orphan rows in `browser_game_saves`, `cloud_save_requests`, and `auth_refresh_sessions` relative to `users`.
   - Zero broken `replaced_by_session_id` references in `auth_refresh_sessions`.
   - Zero invalid `version < 1` or `schema_version != 1` rows in `browser_game_saves`.
-  - Ordered `schema_migrations` version tracking (`[1, 2]`).
-- `compare_integrity_reports(pre, post)` asserts exact count preservation and zero integrity violations.
+  - Exact `schema_migrations` sequence validation against `EXPECTED_MIGRATIONS = [1, 2]` (missing, duplicated, or unexpected versions fail `ok: false`).
+- `compare_integrity_reports(pre, post)` rejects malformed or failed (`ok != True`) pre/post reports, verifies `applied_migrations == [1, 2]`, and asserts exact count preservation across all 4 tracked tables.
 
 ## 5. Test Scenarios and Results
-- `TestSQLiteMigrationReadinessStage4C2.test_fresh_sqlite_migration_idempotency_and_integrity_report`: Verified locally and in CI.
-- `TestPostgresMigrationReadinessStage4C2.test_postgres_migration_idempotency_rollback_and_integrity`: Executed against live PostgreSQL 16 in CI (`TEST_POSTGRES_URL`).
+- `TestSQLiteMigrationReadinessStage4C2`: 4 SQLite tests covering idempotent migration, read-only reporting on older schemas + missing/extra migration detection, `compare_integrity_reports` failure/mismatch rejection, and failed SQLite migration rollback.
+- `TestPostgresMigrationReadinessStage4C2`: Live PostgreSQL 16 test in CI (`TEST_POSTGRES_URL`) covering idempotent migration, failing migration DDL/record rollback, and integrity reporting.
 
 ## 6. Known Limitations and Unresolved Risks
 - Production SQLite-to-PostgreSQL data copy is not yet executed; `migration_integrity.py` validates schema and referential integrity on a target database, and will be used before/after any future cutover.
