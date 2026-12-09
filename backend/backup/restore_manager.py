@@ -30,16 +30,21 @@ def _get_nonce_store_path() -> Path:
 def _consume_nonce_durably(nonce: str, backup_id: str, exp_unix: int) -> None:
     store_path = _get_nonce_store_path()
     conn = None
+    fd = None
     try:
-        if store_path.parent.exists() and store_path.parent.is_symlink():
-            raise RuntimeError("Restore authorization store parent directory cannot be a symlink.")
+        for anc in store_path.parents:
+            if anc.exists() and anc.is_symlink():
+                raise RuntimeError("Restore authorization store ancestor directory cannot be a symlink.")
         store_path.parent.mkdir(parents=True, exist_ok=True)
         if store_path.exists() and store_path.is_symlink():
             raise RuntimeError("Restore authorization store cannot be a symlink.")
+        connect_target = str(store_path)
         if os.name == "posix" and hasattr(os, "O_NOFOLLOW"):
             fd = os.open(str(store_path), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
-            os.close(fd)
-        conn = sqlite3.connect(str(store_path), timeout=10.0, isolation_level=None)
+            proc_fd = Path(f"/proc/self/fd/{fd}")
+            if proc_fd.exists():
+                connect_target = str(proc_fd)
+        conn = sqlite3.connect(connect_target, timeout=10.0, isolation_level=None)
         restrict_file_permissions(store_path, 0o600)
         conn.execute("BEGIN IMMEDIATE")
         conn.execute(
@@ -69,6 +74,8 @@ def _consume_nonce_durably(nonce: str, backup_id: str, exp_unix: int) -> None:
     finally:
         if conn is not None:
             conn.close()
+        if fd is not None:
+            os.close(fd)
 
 
 def _canonical_pg_identity(pg_url: str) -> Tuple[str, int, str]:
