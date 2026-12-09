@@ -412,7 +412,7 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                             with self.assertRaises(RuntimeError) as ctx:
                                 restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), acl_url, authorization_token=issue_restore_authorization(bid, acl_url))
                             self.assertIn("cleanup conn down", str(ctx.exception))
-                            self.assertIn("pg_restore failed (rc=2)", str(ctx.exception))
+                            self.assertIn("Refusing to restore into non-empty PostgreSQL database.", str(ctx.exception))
 
                     # G. Special PostgreSQL role identifier with spaces & embedded quotes
                     sp_db = f"rr_sp_dst_{suffix}"
