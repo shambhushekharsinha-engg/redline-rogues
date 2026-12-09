@@ -192,6 +192,59 @@ class TestPhase51ServerAuthoritativeProgression(unittest.TestCase):
         self.assertLess(int(bundle_b["user"]["coins"]), 9999999)
         self.assertLess(int(bundle_b["user"]["rep_points"]), 9999999)
 
+    def test_wrong_web_mode_and_future_timestamp_rejected(self):
+        # Wrong web_mode
+        tok_bad_mode = issue_run_token(self.user_a, 1, 1, "wrong_mode_xyz")["run_token"]
+        r_mode = self.client.post(
+            "/api/campaign/part/complete",
+            json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": tok_bad_mode},
+            headers=self.headers_a,
+        )
+        self.assertEqual(r_mode.status_code, 403)
+
+        # Future timestamp (> 30s ahead)
+        with mock.patch("anti_bot.time.time", return_value=time.time() + 120):
+            tok_future = issue_run_token(self.user_a, 1, 1, app_main.campaign.get_part(1, 1, 1)["web_mode"])["run_token"]
+        r_fut = self.client.post(
+            "/api/campaign/part/complete",
+            json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": tok_future},
+            headers=self.headers_a,
+        )
+        self.assertEqual(r_fut.status_code, 403)
+
+    def test_transaction_rollback_preserves_nonce_and_allows_safe_retry(self):
+        tok = self.client.post(
+            "/api/run/start",
+            json={"chapter_id": 1, "stage_id": 1, "part_id": 1},
+            headers=self.headers_a,
+        ).json()["run_token"]
+
+        with (
+            mock.patch("main.audit_run_telemetry", return_value={"ok": True, "risk_delta": 0, "reasons": []}),
+            mock.patch.object(app_main.db, "_apply_rewards_in_tx", side_effect=RuntimeError("simulated DB failure")),
+        ):
+            with self.assertRaises(RuntimeError):
+                self.client.post(
+                    "/api/campaign/part/complete",
+                    json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": tok, "score": 500},
+                    headers=self.headers_a,
+                )
+
+        # Verify stage_progress, difficulty_clears, and run_nonces were all rolled back
+        with app_main.db.connect() as conn:
+            self.assertIsNone(conn.execute("SELECT 1 FROM stage_progress WHERE user_id = ?", (self.user_a,)).fetchone())
+            self.assertIsNone(conn.execute("SELECT 1 FROM run_nonces WHERE user_id = ?", (self.user_a,)).fetchone())
+
+        # Retry with the exact same run_token now succeeds
+        with mock.patch("main.audit_run_telemetry", return_value={"ok": True, "risk_delta": 0, "reasons": []}):
+            r_retry = self.client.post(
+                "/api/campaign/part/complete",
+                json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": tok, "score": 500},
+                headers=self.headers_a,
+            )
+            self.assertEqual(r_retry.status_code, 200)
+            self.assertTrue(r_retry.json()["first_clear"])
+
 
 if __name__ == "__main__":
     unittest.main()

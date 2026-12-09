@@ -63,19 +63,20 @@ def check_mission_eligibility(
     if part_id in completed_by_stage.get(stage_id, set()):
         return True, None, None, part
 
-    # Stage unlock gate: previous stage in the same chapter must be completed
+    # Stage unlock gate: previous stage in the same chapter must exist and be completed
     if stage_id > 1:
         prev_stage = campaign.get_stage(chapter_id, stage_id - 1)
-        if prev_stage:
-            prev_total = int(prev_stage.get("total_parts", len(prev_stage.get("parts", []))))
-            prev_done = len(completed_by_stage.get(stage_id - 1, set()))
-            if prev_done < prev_total:
-                return (
-                    False,
-                    "STAGE_LOCKED",
-                    f"Stage {chapter_id}.{stage_id} locked: complete Stage {chapter_id}.{stage_id - 1} first ({prev_done}/{prev_total} parts).",
-                    None,
-                )
+        if not prev_stage:
+            return False, "STAGE_LOCKED", f"Stage {chapter_id}.{stage_id} locked: prerequisite stage missing.", None
+        prev_total = int(prev_stage.get("total_parts", len(prev_stage.get("parts", []))))
+        prev_done = len(completed_by_stage.get(stage_id - 1, set()))
+        if prev_done < prev_total:
+            return (
+                False,
+                "STAGE_LOCKED",
+                f"Stage {chapter_id}.{stage_id} locked: complete Stage {chapter_id}.{stage_id - 1} first ({prev_done}/{prev_total} parts).",
+                None,
+            )
 
     # Part unlock gate: previous part in the same stage must be completed
     if part_id > 1:

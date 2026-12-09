@@ -602,10 +602,6 @@ def complete_part(req: CompletePartReq, user_id: str = Depends(get_current_user_
         elif audit["risk_delta"] > 0:
             db.record_antibot_event(user_id, "telemetry_warn", audit["risk_delta"], ";".join(audit["reasons"]))
 
-    if not db.consume_run_nonce(tok_data["nonce"], user_id, tok_stage_id, req.part_id):
-        db.record_antibot_event(user_id, "replay_nonce", 35, tok_data["nonce"])
-        raise HTTPException(status_code=409, detail="Run token already used (replay blocked).")
-
     try:
         rewards, flag_key, outcome = campaign.resolve_part_rewards(req.part_id, req.choice_id, req.chapter_id, req.stage_id)
         diff_spec = campaign.get_difficulty_spec(req.difficulty)
@@ -625,11 +621,15 @@ def complete_part(req: CompletePartReq, user_id: str = Depends(get_current_user_
             rep_multiplier=rep_mult,
             difficulty=diff_spec["id"],
             reward_multiplier=rew_mult,
+            nonce_info={"nonce": tok_data["nonce"], "stage_id": tok_stage_id, "part_id": req.part_id},
         )
         result["outcome"] = outcome
         result["flag_set"] = flag_key
         return result
     except ValueError as e:
+        if str(e) == "RUN_NONCE_ALREADY_USED":
+            db.record_antibot_event(user_id, "replay_nonce", 35, tok_data["nonce"])
+            raise HTTPException(status_code=409, detail="Run token already used (replay blocked).")
         raise HTTPException(status_code=400, detail=str(e))
 
 
