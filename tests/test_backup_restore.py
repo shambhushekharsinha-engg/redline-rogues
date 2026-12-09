@@ -310,13 +310,16 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                         with self.assertRaises(RuntimeError):
                             restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=issue_restore_authorization(bid, dst_url))
 
-                # Verify pg_has_role(..., 'SET') rejects SET FALSE membership before mutating ACLs
+                # Verify pg_has_role(..., 'SET') rejects SET FALSE membership for non-superuser roles
                 bad_role = f"rr_setfalse_{suffix}"
+                non_super = f"rr_nonsuper_{suffix}"
                 with psycopg.connect(self.pg_url, autocommit=True) as role_conn:
                     role_conn.execute(f'CREATE ROLE "{bad_role}" NOLOGIN')
-                    role_conn.execute(f'GRANT "{bad_role}" TO rr WITH SET FALSE')
-                    self.assertFalse(role_conn.execute("SELECT pg_has_role('rr', %s, 'SET')", (bad_role,)).fetchone()[0])
-                    role_conn.execute(f'REVOKE "{bad_role}" FROM rr')
+                    role_conn.execute(f'CREATE ROLE "{non_super}" NOLOGIN')
+                    role_conn.execute(f'GRANT "{bad_role}" TO "{non_super}" WITH SET FALSE')
+                    self.assertFalse(role_conn.execute("SELECT pg_has_role(%s, %s, 'SET')", (non_super, bad_role)).fetchone()[0])
+                    role_conn.execute(f'REVOKE "{bad_role}" FROM "{non_super}"')
+                    role_conn.execute(f'DROP ROLE "{non_super}"')
                     role_conn.execute(f'DROP ROLE "{bad_role}"')
         finally:
             with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
