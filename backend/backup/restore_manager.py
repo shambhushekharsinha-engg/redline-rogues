@@ -4,8 +4,9 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict
 
-from backup.manifest import validate_manifest
-from db_backend import parse_database_target
+from backup.manifest import restrict_file_permissions, validate_manifest
+from backup.pg_utils import pg_subprocess_env
+from db_backend import open_connection, parse_database_target
 from migration_integrity import collect_integrity_report
 
 
@@ -24,6 +25,7 @@ def restore_sqlite(backup_path: Path, manifest_path: Path, dest_target: str) -> 
 
     src_conn = sqlite3.connect(f"file:{backup_path.as_posix()}?mode=ro", uri=True)
     dst_conn = sqlite3.connect(str(dest_path))
+    restrict_file_permissions(dest_path, 0o600)
     try:
         src_conn.backup(dst_conn)
         dst_conn.commit()
@@ -49,12 +51,29 @@ def restore_postgres(backup_path: Path, manifest_path: Path, dest_pg_url: str) -
     if dialect != "postgres":
         raise ValueError("restore_postgres requires a PostgreSQL destination URL.")
 
-    res = subprocess.run(
-        ["pg_restore", "--clean", "--if-exists", "--no-owner", "--no-acl", f"--dbname={dest_pg_url}", str(backup_path)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    # Fail closed if the target database is not empty.
+    conn = open_connection(dest_pg_url)
+    try:
+        row = conn.execute(
+            "SELECT COUNT(*) AS c FROM information_schema.tables "
+            "WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
+        ).fetchone()
+        if int(row["c"]) > 0:
+            raise RuntimeError("Refusing to restore into non-empty PostgreSQL database.")
+    finally:
+        conn.close()
+
+    with pg_subprocess_env(dest_pg_url) as (env, conn_args):
+        try:
+            res = subprocess.run(
+                ["pg_restore", "--no-owner", "--no-acl", *conn_args, str(backup_path)],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except FileNotFoundError as exc:
+            raise RuntimeError("pg_restore executable not found in PATH.") from exc
     if res.returncode != 0:
         raise RuntimeError("pg_restore failed.")
 

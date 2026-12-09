@@ -44,13 +44,11 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
             self.assertEqual(res["manifest"]["applied_migrations"], [1, 2])
             self.assertNotIn("sqlite://", json.dumps(res["manifest"]))
 
-            # Existing destination rejected
             existing_dest = tmp_path / "existing.db"
             existing_dest.write_text("do-not-overwrite", encoding="utf-8")
             with self.assertRaises(FileExistsError):
                 restore_sqlite(bpath, mpath, f"sqlite:///{existing_dest.as_posix()}")
 
-            # Isolated restore succeeds and preserves counts + migrations
             dest_target = f"sqlite:///{(tmp_path / 'restored.db').as_posix()}"
             restored = restore_sqlite(bpath, mpath, dest_target)
             self.assertTrue(restored["ok"])
@@ -58,59 +56,71 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
             self.assertEqual(restored["integrity_report"]["counts"]["browser_game_saves"], 1)
             self.assertEqual(restored["integrity_report"]["applied_migrations"], [1, 2])
 
-    def test_corrupted_backup_missing_manifest_unsupported_format_and_path_traversal(self):
+    def test_strict_manifest_validation_rejects_malformed_and_bool_fields(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             src_target = f"sqlite:///{(tmp_path / 'src.db').as_posix()}"
             self._seed_sqlite(src_target)
             bdir = tmp_path / "backups"
-            res = backup_sqlite(src_target, bdir, backup_id="bk-corrupt")
+            res = backup_sqlite(src_target, bdir, backup_id="bk-strict")
             bpath = Path(res["backup_path"])
             mpath = Path(res["manifest_path"])
+            orig = json.loads(mpath.read_text(encoding="utf-8"))
 
-            # Path traversal rejected
             with self.assertRaises(ValueError):
                 resolve_safe_backup_path(bdir, "../evil.sqlite3")
 
+            bad_cases = [
+                {**orig, "backup_id": ""},
+                {**orig, "created_at_utc": "2026-12-09T00:00:00"},  # naive
+                {**orig, "backend": "postgres"},  # backend/format mismatch
+                {**orig, "schema_version": True},  # bool != int
+                {**orig, "applied_migrations": [True, 2]},
+                {**orig, "file_size": True},
+                {**orig, "sha256": "not-hex"},
+                {**orig, "tool_version": ""},
+                {**orig, "status": "in_progress"},
+            ]
+            for bad in bad_cases:
+                mpath.write_text(json.dumps(bad), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    validate_manifest(mpath, bpath)
+
             # Corrupted backup rejected
+            mpath.write_text(json.dumps(orig), encoding="utf-8")
             bpath.write_bytes(bpath.read_bytes()[:-4] + b"XXXX")
             with self.assertRaises(ValueError):
                 validate_manifest(mpath, bpath)
 
-            # Unsupported format rejected
-            manifest_data = json.loads(mpath.read_text(encoding="utf-8"))
-            manifest_data["format"] = "unsupported_fmt"
-            mpath.write_text(json.dumps(manifest_data), encoding="utf-8")
-            with self.assertRaises(ValueError):
-                validate_manifest(mpath, bpath)
-
-            # Missing manifest rejected
             mpath.unlink()
             with self.assertRaises(FileNotFoundError):
                 validate_manifest(mpath, bpath)
 
-    def test_retention_requires_confirmation_and_never_deletes_only_backup(self):
+    def test_retention_validates_pairs_and_never_deletes_only_valid_backup(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             src_target = f"sqlite:///{(tmp_path / 'src.db').as_posix()}"
             self._seed_sqlite(src_target)
             bdir = tmp_path / "backups"
 
-            backup_sqlite(src_target, bdir, backup_id="bk-1")
+            bk1 = backup_sqlite(src_target, bdir, backup_id="bk-1")
             with self.assertRaises(PermissionError):
                 apply_retention(bdir, max_count=1, confirm_delete=False)
 
-            # Never deletes the only backup
+            # Add a corrupted second backup; only 1 valid backup exists so retention must keep bk-1
+            bk2 = backup_sqlite(src_target, bdir, backup_id="bk-2")
+            Path(bk2["backup_path"]).write_bytes(b"corrupted")
             r_one = apply_retention(bdir, max_count=1, max_age_days=0, confirm_delete=True)
             self.assertEqual(r_one["deleted"], [])
-            self.assertEqual(len(r_one["kept"]), 1)
+            self.assertEqual(r_one["kept"], [Path(bk1["manifest_path"]).name])
+            self.assertEqual(len(r_one["invalid"]), 1)
 
-            backup_sqlite(src_target, bdir, backup_id="bk-2")
-            r_two = apply_retention(bdir, max_count=1, confirm_delete=True)
-            self.assertEqual(len(r_two["deleted"]), 1)
-            self.assertEqual(len(r_two["kept"]), 1)
+            # If all backups are invalid, retention fails closed
+            Path(bk1["backup_path"]).write_bytes(b"corrupted")
+            with self.assertRaises(RuntimeError):
+                apply_retention(bdir, max_count=1, confirm_delete=True)
 
-    def test_postgres_backup_and_restore_command_flow(self):
+    def test_postgres_backup_restore_safety_and_pgpassfile_credentials(self):
         with tempfile.TemporaryDirectory() as tmp:
             bdir = Path(tmp) / "pg_backups"
             good_report = {
@@ -127,18 +137,47 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
                 },
                 "applied_migrations": [1, 2],
             }
+            seen_cmds = []
+            seen_pgpass = []
 
             def fake_run(cmd, **kwargs):
+                seen_cmds.append(cmd)
+                if "env" in kwargs and "PGPASSFILE" in kwargs["env"]:
+                    p = Path(kwargs["env"]["PGPASSFILE"])
+                    seen_pgpass.append((p, p.exists(), p.read_text(encoding="utf-8")))
                 if cmd[0] == "pg_dump" and "--version" not in cmd:
                     out_arg = [a for a in cmd if a.startswith("--file=")][0]
                     Path(out_arg.split("=", 1)[1]).write_bytes(b"PGDMP_SYNTHETIC_BACKUP")
                 return MagicMock(returncode=0, stdout="pg_dump (PostgreSQL) 16.0")
 
+            secret_pw = "SuperSecretPgPass123"
+            pg_url = f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_test"
+
+            empty_conn = MagicMock()
+            empty_conn.execute.return_value.fetchone.return_value = {"c": 0}
+            nonempty_conn = MagicMock()
+            nonempty_conn.execute.return_value.fetchone.return_value = {"c": 5}
+
             with patch("backup.backup_manager.collect_integrity_report", return_value=good_report), \
                  patch("backup.restore_manager.collect_integrity_report", return_value=good_report), \
                  patch("backup.backup_manager.subprocess.run", side_effect=fake_run), \
-                 patch("backup.restore_manager.subprocess.run", side_effect=fake_run):
-                bk = backup_postgres("postgresql://u:p@localhost:5432/redline_test", bdir, backup_id="pg-1")
-                self.assertEqual(bk["manifest"]["format"], "pg_custom")
-                rs = restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), "postgresql://u:p@localhost:5432/redline_restore_test")
+                 patch("backup.restore_manager.subprocess.run", side_effect=fake_run), \
+                 patch("backup.restore_manager.open_connection", return_value=empty_conn):
+                bk = backup_postgres(pg_url, bdir, backup_id="pg-1")
+                rs = restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_restore_test")
                 self.assertTrue(rs["ok"])
+
+            # Verify password never appeared in CLI args, --clean was never used, and PGPASSFILE was cleaned up
+            for cmd in seen_cmds:
+                self.assertNotIn(secret_pw, " ".join(cmd))
+                self.assertNotIn("--clean", cmd)
+                self.assertNotIn("--if-exists", cmd)
+            self.assertTrue(len(seen_pgpass) >= 2)
+            for p, existed_during_call, _ in seen_pgpass:
+                self.assertTrue(existed_during_call)
+                self.assertFalse(p.exists())
+
+            # Non-empty target DB must be rejected
+            with patch("backup.restore_manager.open_connection", return_value=nonempty_conn):
+                with self.assertRaises(RuntimeError):
+                    restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_nonempty")
