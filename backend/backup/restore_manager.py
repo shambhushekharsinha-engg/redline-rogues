@@ -247,27 +247,28 @@ def restore_postgres(
                 for ar in acl_rows:
                     if ar["priv"] != "CONNECT":
                         continue
-                    grantee = ar["grantee"]
-                    if grantee != "-":
-                        chk_g = conn.execute(
-                            "SELECT pg_has_role(current_user, ?, 'SET') AS can_set",
-                            (ar["grantor"],),
-                        ).fetchone()
-                        if not chk_g or not chk_g["can_set"]:
-                            raise RuntimeError("Restore role cannot SET ROLE to original ACL grantor; refusing to mutate ACLs.")
+                    chk_g = conn.execute(
+                        "SELECT pg_has_role(current_user, ?, 'SET') AS can_set",
+                        (ar["grantor"],),
+                    ).fetchone()
+                    if not chk_g or not chk_g["can_set"]:
+                        raise RuntimeError("Restore role cannot SET ROLE to original ACL grantor; refusing to mutate ACLs.")
                 for ar in acl_rows:
                     if ar["priv"] != "CONNECT":
                         continue
+                    grantor = ar["grantor"]
+                    safe_grantor = grantor.replace('"', '""')
                     grantee = ar["grantee"]
+                    conn.execute(f'SET ROLE "{safe_grantor}"')
                     if grantee == "-":
                         conn.execute(f'REVOKE CONNECT ON DATABASE "{db_name_ident}" FROM PUBLIC')
-                        revoked_public = True
                     else:
                         safe_g = grantee.replace('"', '""')
                         conn.execute(f'REVOKE CONNECT ON DATABASE "{db_name_ident}" FROM "{safe_g}"')
-                        revoked_entries.append((ar["grantor"], grantee, bool(ar["grantable"])))
+                    conn.execute("RESET ROLE")
+                    revoked_entries.append((grantor, grantee, bool(ar["grantable"])))
                 conn.commit()
-                acl_committed = revoked_public or bool(revoked_entries)
+                acl_committed = bool(revoked_entries)
 
             act_row = conn.execute(
                 "SELECT COUNT(*) AS c FROM pg_stat_activity "
@@ -337,14 +338,15 @@ def restore_postgres(
             try:
                 acl_conn = open_connection(dest_pg_url)
                 try:
-                    if revoked_public:
-                        acl_conn.execute(f'GRANT CONNECT ON DATABASE "{db_name_ident}" TO PUBLIC')
                     for grantor, grantee, grantable in revoked_entries:
                         safe_grantor = grantor.replace('"', '""')
-                        safe_g = grantee.replace('"', '""')
                         opt = " WITH GRANT OPTION" if grantable else ""
                         acl_conn.execute(f'SET ROLE "{safe_grantor}"')
-                        acl_conn.execute(f'GRANT CONNECT ON DATABASE "{db_name_ident}" TO "{safe_g}"{opt}')
+                        if grantee == "-":
+                            acl_conn.execute(f'GRANT CONNECT ON DATABASE "{db_name_ident}" TO PUBLIC{opt}')
+                        else:
+                            safe_g = grantee.replace('"', '""')
+                            acl_conn.execute(f'GRANT CONNECT ON DATABASE "{db_name_ident}" TO "{safe_g}"{opt}')
                         acl_conn.execute("RESET ROLE")
                     acl_conn.commit()
                 finally:

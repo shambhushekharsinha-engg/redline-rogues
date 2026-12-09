@@ -325,6 +325,19 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                             "FROM pg_database WHERE datname = %s", (acl_db,)
                         ).fetchall())
                         self.assertEqual(post_acl, orig_acl)
+
+                    # C. Integrity verification failure after pg_restore still restores exact ACL
+                    with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "rr", "RESTORE_ALLOWED_DB": acl_db}):
+                        with patch("backup.restore_manager.collect_integrity_report", return_value={"ok": False}):
+                            with self.assertRaises(RuntimeError):
+                                restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), acl_url, authorization_token=issue_restore_authorization(bid, acl_url))
+                    with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
+                        post_fail_acl = sorted(admin_conn.execute(
+                            "SELECT (aclexplode(datacl)).grantor::regrole::text, (aclexplode(datacl)).grantee::regrole::text, "
+                            "(aclexplode(datacl)).privilege_type, (aclexplode(datacl)).is_grantable "
+                            "FROM pg_database WHERE datname = %s", (acl_db,)
+                        ).fetchall())
+                        self.assertEqual(post_fail_acl, orig_acl)
                 finally:
                     with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
                         admin_conn.execute(f'DROP DATABASE IF EXISTS "{acl_db}" WITH (FORCE)')
