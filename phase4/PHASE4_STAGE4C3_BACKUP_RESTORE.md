@@ -17,3 +17,4 @@
 ## 2. Authentication & Refresh-Session Recovery Security
 - Restoring `auth_refresh_sessions` from a backup restores previously valid refresh-session state.
 - Post-restore recommendation: if restoring after a security incident or key compromise, rotate `REFRESH_ENCRYPTION_KEYS` / `APP_SECRET` and revoke active refresh families rather than automatically re-issuing access tokens.
+- `RESTORE_AUTH_DB` uses SQLite `BEGIN IMMEDIATE` for atomic single-use nonce consumption across threads/processes on the same host (requires a shared volume if multiple worker processes run restores).

@@ -13,7 +13,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 from backup.backup_manager import apply_retention, backup_postgres, backup_sqlite, resolve_safe_backup_path  # noqa: E402
 from backup.manifest import validate_manifest  # noqa: E402
-from backup.restore_manager import issue_restore_authorization, restore_postgres, restore_sqlite  # noqa: E402
+from backup.restore_manager import _canonical_pg_identity, _consume_nonce_durably, issue_restore_authorization, restore_postgres, restore_sqlite  # noqa: E402
 from cloud_save_sqlite import SQLiteCloudSaveStore  # noqa: E402
 from database import Database  # noqa: E402
 
@@ -300,3 +300,49 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
             with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
                 admin_conn.execute(f'DROP DATABASE IF EXISTS "{src_db}" WITH (FORCE)')
                 admin_conn.execute(f'DROP DATABASE IF EXISTS "{dst_db}" WITH (FORCE)')
+
+
+class TestDurableNonceAndCanonicalIdentityStage4C3(unittest.TestCase):
+    def test_cross_process_nonce_durability_and_atomic_race(self):
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as tmp:
+            nonce_db = Path(tmp) / "shared_nonces.db"
+            env = os.environ.copy()
+            env["RESTORE_AUTH_DB"] = str(nonce_db)
+            env["PYTHONPATH"] = str(BACKEND_DIR)
+
+            script = (
+                "import sys; "
+                "from backup.restore_manager import _consume_nonce_durably; "
+                "_consume_nonce_durably(sys.argv[1], 'bk-1', 9999999999)"
+            )
+            # First process consumes nonce
+            r1 = subprocess.run([sys.executable, "-c", script, "nonce-abc"], env=env, capture_output=True, text=True)
+            self.assertEqual(r1.returncode, 0)
+
+            # Separate fresh Python process must reject replay
+            r2 = subprocess.run([sys.executable, "-c", script, "nonce-abc"], env=env, capture_output=True, text=True)
+            self.assertNotEqual(r2.returncode, 0)
+
+            # Two independent processes racing on the same nonce: exactly one succeeds
+            p1 = subprocess.Popen([sys.executable, "-c", script, "nonce-race"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            p2 = subprocess.Popen([sys.executable, "-c", script, "nonce-race"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            rc1 = p1.wait()
+            rc2 = p2.wait()
+            self.assertEqual(sorted([rc1, rc2]).count(0), 1)
+
+    def test_canonical_pg_identity_normalization_and_conflicts(self):
+        base = _canonical_pg_identity("postgresql://u:p@localhost:5432/my%20db")
+        self.assertEqual(base, ("localhost", 5432, "my db"))
+        self.assertEqual(_canonical_pg_identity("postgresql://u:p@127.0.0.1/my%20db"), base)
+        self.assertEqual(_canonical_pg_identity("postgresql://u:p@[::1]:5432/my%20db"), base)
+        self.assertEqual(_canonical_pg_identity("postgresql://u:p@localhost:5432?dbname=my%20db"), base)
+
+        for bad in (
+            "postgresql://u:p@localhost:5432/db1?host=h1&host=h2",
+            "postgresql://u:p@hostA:5432/db1?host=hostB",
+            "postgresql://u:p@localhost:5432/db1?dbname=db2",
+        ):
+            with self.assertRaises(ValueError):
+                _canonical_pg_identity(bad)
