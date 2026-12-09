@@ -132,6 +132,11 @@ class TestSQLiteMigrationReadinessStage4C2(unittest.TestCase):
             missing_integrity_field,
             negative_count,
             bool_count,
+            {**good, "applied_migrations": [True, 2]},
+            {**good, "applied_migrations": [1.0, 2]},
+            {**good, "applied_migrations": [1]},
+            {**good, "applied_migrations": [1, 2, 3]},
+            {**good, "applied_migrations": [2, 1]},
         ):
             self.assertFalse(compare_integrity_reports(bad, good)["ok"])
             self.assertFalse(compare_integrity_reports(good, bad)["ok"])

@@ -80,6 +80,15 @@ def _is_nonneg_int(val: Any) -> bool:
     return isinstance(val, int) and not isinstance(val, bool) and val >= 0
 
 
+def _is_valid_applied_migrations(val: Any) -> bool:
+    return (
+        isinstance(val, list)
+        and len(val) == len(EXPECTED_MIGRATIONS)
+        and all(type(item) is int for item in val)
+        and val == EXPECTED_MIGRATIONS
+    )
+
+
 INTEGRITY_NUMERIC_FIELDS = (
     "orphan_saves",
     "orphan_requests",
@@ -97,7 +106,7 @@ def compare_integrity_reports(pre: Any, post: Any) -> Dict[str, Any]:
             continue
         if rep.get("ok") is not True:
             mismatches.append(f"{label}_report_failed")
-        if rep.get("applied_migrations") != EXPECTED_MIGRATIONS:
+        if not _is_valid_applied_migrations(rep.get("applied_migrations")):
             mismatches.append(f"invalid_migrations:{label}:{rep.get('applied_migrations')}")
 
         counts = rep.get("counts")
