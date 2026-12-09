@@ -469,15 +469,18 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                                     expected_msg = "cleanup grant failed" if mode == "grant_fail" else "cleanup commit lost"
                                     self.assertIn(expected_msg, str(m_ctx.exception))
 
+                            with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
+                                m_post = sorted(admin_conn.execute(
+                                    "SELECT rg.rolname, CASE WHEN a.grantee = 0 THEN '-' ELSE re.rolname END, a.privilege_type, a.is_grantable "
+                                    "FROM pg_database d, LATERAL aclexplode(d.datacl) a "
+                                    "JOIN pg_roles rg ON rg.oid = a.grantor LEFT JOIN pg_roles re ON re.oid = a.grantee "
+                                    "WHERE d.datname = %s", (m_db,)
+                                ).fetchall())
                             if mode == "commit_ok_err":
-                                with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
-                                    m_post = sorted(admin_conn.execute(
-                                        "SELECT rg.rolname, CASE WHEN a.grantee = 0 THEN '-' ELSE re.rolname END, a.privilege_type, a.is_grantable "
-                                        "FROM pg_database d, LATERAL aclexplode(d.datacl) a "
-                                        "JOIN pg_roles rg ON rg.oid = a.grantor LEFT JOIN pg_roles re ON re.oid = a.grantee "
-                                        "WHERE d.datname = %s", (m_db,)
-                                    ).fetchall())
-                                    self.assertEqual(m_post, m_orig)
+                                self.assertEqual(m_post, m_orig)
+                            else:
+                                # grant_fail and commit_rb_err did not commit cleanup, so CONNECT remains revoked (matching raised RuntimeError)
+                                self.assertNotEqual(m_post, m_orig)
                         finally:
                             with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
                                 admin_conn.execute(f'DROP DATABASE IF EXISTS "{m_db}" WITH (FORCE)')
