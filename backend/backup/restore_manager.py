@@ -102,7 +102,8 @@ def restore_postgres(backup_path: Path, manifest_path: Path, dest_pg_url: str) -
         except FileNotFoundError as exc:
             raise RuntimeError("pg_restore executable not found in PATH.") from exc
     if res.returncode != 0:
-        raise RuntimeError("pg_restore failed.")
+        err_snippet = (res.stderr or "").strip()[:300]
+        raise RuntimeError(f"pg_restore failed (rc={res.returncode}): {err_snippet}")
 
     report = collect_integrity_report(dest_pg_url)
     if not report["ok"]:
