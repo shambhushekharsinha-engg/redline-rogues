@@ -90,7 +90,13 @@ def verify_run_token(
         if age < -30:
             return False, "Run token timestamp invalid", None
         if age > 900:
-            return False, "Run token expired (>15m)", None
+            return False, "Run token expired (>15m)", {
+                "nonce": nonce,
+                "web_mode": wmode,
+                "seed": int(seed_s),
+                "elapsed_server_sec": age,
+                "expired": True,
+            }
         return True, "ok", {"nonce": nonce, "web_mode": wmode, "seed": int(seed_s), "elapsed_server_sec": max(0.0, age)}
     except Exception:
         return False, "Corrupted run token", None

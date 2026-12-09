@@ -591,6 +591,13 @@ def complete_part(req: CompletePartReq, user_id: str = Depends(get_current_user_
         req.run_token, user_id, tok_stage_id, req.part_id, expected_web_mode=part.get("web_mode")
     )
     if not ok_tok:
+        if tok_data and tok_data.get("expired"):
+            receipt = db.get_completion_receipt(tok_data["nonce"], user_id, tok_stage_id, req.part_id)
+            if receipt is not None:
+                _, flag_key, outcome = campaign.resolve_part_rewards(req.part_id, req.choice_id, req.chapter_id, req.stage_id)
+                receipt["outcome"] = outcome
+                receipt["flag_set"] = flag_key
+                return receipt
         db.record_antibot_event(user_id, "bad_run_token", 25, msg_tok)
         raise HTTPException(status_code=403, detail=msg_tok)
 

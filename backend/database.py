@@ -531,6 +531,19 @@ class Database:
             return self._apply_rewards_in_tx(conn, user_id, deltas, reason, ref_id, rep_delta)
 
     # ---------------- Campaign Progress & Referral Verification ----------------
+    def get_completion_receipt(self, nonce: str, user_id: str, stage_id: int, part_id: int) -> Optional[Dict[str, Any]]:
+        with self.connect() as conn:
+            rec = conn.execute(
+                "SELECT response_json FROM completion_receipts WHERE nonce = ? AND user_id = ? AND stage_id = ? AND part_id = ?",
+                (nonce, user_id, stage_id, part_id),
+            ).fetchone()
+        if not rec:
+            return None
+        stored = json.loads(rec["response_json"])
+        stored["idempotent_replay"] = True
+        stored["bundle"] = self.get_user_bundle(user_id)
+        return stored
+
     def record_part_completion(
         self,
         user_id: str,
@@ -560,6 +573,7 @@ class Database:
                     if rec:
                         stored = json.loads(rec["response_json"])
                         stored["idempotent_replay"] = True
+                        stored["bundle"] = self.get_user_bundle(user_id)
                         return stored
                     raise ValueError("RUN_NONCE_ALREADY_USED")
                 conn.execute(

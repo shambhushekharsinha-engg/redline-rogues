@@ -275,8 +275,12 @@ class TestPhase51ServerAuthoritativeProgression(unittest.TestCase):
                 headers=self.headers_a,
             )
             self.assertEqual(r_rec.status_code, 200)
-            self.assertTrue(r_rec.json()["first_clear"])
-            self.assertTrue(r_rec.json().get("idempotent_replay"))
+            body = r_rec.json()
+            self.assertTrue(body["first_clear"])
+            self.assertTrue(body.get("idempotent_replay"))
+            self.assertIn("bundle", body)
+            self.assertIn("outcome", body)
+            self.assertIn("flag_set", body)
 
         # Verify wallet_ledger has only 1 coins entry for this mission (no duplicate reward)
         with app_main.db.connect() as conn:
@@ -285,6 +289,53 @@ class TestPhase51ServerAuthoritativeProgression(unittest.TestCase):
                 (self.user_a,),
             ).fetchone()
             self.assertEqual(rows["c"], 1)
+
+    def test_expired_token_recovers_existing_receipt_but_rejects_without_receipt(self):
+        with mock.patch("anti_bot.time.time", return_value=time.time() - 100):
+            tok = self.client.post(
+                "/api/run/start",
+                json={"chapter_id": 1, "stage_id": 1, "part_id": 1},
+                headers=self.headers_a,
+            ).json()["run_token"]
+
+        with mock.patch("main.audit_run_telemetry", return_value={"ok": True, "risk_delta": 0, "reasons": []}):
+            r_ok = self.client.post(
+                "/api/campaign/part/complete",
+                json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": tok, "score": 500},
+                headers=self.headers_a,
+            )
+            self.assertEqual(r_ok.status_code, 200)
+
+        # Advance time so token is now expired (> 900s), recovery must still succeed with full contract
+        with mock.patch("anti_bot.time.time", return_value=time.time() + 1000):
+            r_exp_rec = self.client.post(
+                "/api/campaign/part/complete",
+                json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": tok, "score": 500},
+                headers=self.headers_a,
+            )
+            self.assertEqual(r_exp_rec.status_code, 200)
+            body = r_exp_rec.json()
+            self.assertTrue(body.get("idempotent_replay"))
+            self.assertIn("bundle", body)
+            self.assertIn("outcome", body)
+
+            # Wrong user cannot recover user_a's expired receipt
+            r_wrong_u = self.client.post(
+                "/api/campaign/part/complete",
+                json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": tok, "score": 500},
+                headers=self.headers_b,
+            )
+            self.assertEqual(r_wrong_u.status_code, 403)
+
+            # Expired token without a receipt is rejected
+            tok_no_rec = issue_run_token(self.user_a, 1, 1, app_main.campaign.get_part(1, 1, 1)["web_mode"])["run_token"]
+        with mock.patch("anti_bot.time.time", return_value=time.time() + 2000):
+            r_no_rec = self.client.post(
+                "/api/campaign/part/complete",
+                json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": tok_no_rec, "score": 500},
+                headers=self.headers_a,
+            )
+            self.assertEqual(r_no_rec.status_code, 403)
 
 
 if __name__ == "__main__":
