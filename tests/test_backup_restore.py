@@ -180,7 +180,7 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
 
             dst_url = f"postgresql://rr_user:{secret_pw}@localhost:5432/redline_restore_test?sslmode=require"
             nonce_db = Path(tmp) / "restore_nonces.db"
-            with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "test-restore-hmac-key-32bytes-min!", "RESTORE_AUTH_DB": str(nonce_db)}):
+            with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "test-restore-hmac-key-32bytes-min!", "RESTORE_AUTH_DB": str(nonce_db), "RESTORE_ALLOWED_OWNER": "rr_user"}):
                 with patch("backup.backup_manager.collect_integrity_report", return_value=good_report), \
                      patch("backup.restore_manager.collect_integrity_report", return_value=good_report), \
                      patch("backup.backup_manager.subprocess.run", side_effect=fake_run_env), \
@@ -287,11 +287,15 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                 bid = f"pg-cli-{suffix}"
                 bk = backup_postgres(src_url, bdir, backup_id=bid)
                 self.assertEqual(bk["manifest"]["format"], "pg_custom")
-                with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db")}):
+                with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "rr"}):
                     with self.assertRaises(RuntimeError):
                         restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token="bad-token")
                     tok = issue_restore_authorization(bid, dst_url)
                     rs = restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=tok)
+                # Missing or wrong RESTORE_ALLOWED_OWNER must fail closed
+                with patch.dict(os.environ, {"RESTORE_AUTHORIZATION_KEY": "ci-pg17-restore-auth-key", "RESTORE_AUTH_DB": str(Path(tmp) / "cli_nonces.db"), "RESTORE_ALLOWED_OWNER": "wrong_owner"}):
+                    with self.assertRaises(RuntimeError):
+                        restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), dst_url, authorization_token=issue_restore_authorization(bid, dst_url))
                 self.assertTrue(rs["ok"])
                 self.assertEqual(rs["integrity_report"]["counts"]["users"], 1)
                 self.assertEqual(rs["integrity_report"]["counts"]["browser_game_saves"], 1)

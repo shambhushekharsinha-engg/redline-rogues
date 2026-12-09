@@ -209,6 +209,10 @@ def restore_postgres(
     if db_name_ident.lower() in ("postgres", "template0", "template1"):
         raise RuntimeError("Refusing to restore into system/default PostgreSQL database.")
 
+    allowed_owner = os.getenv("RESTORE_ALLOWED_OWNER", "").strip()
+    if not allowed_owner:
+        raise RuntimeError("RESTORE_ALLOWED_OWNER must be explicitly configured.")
+
     acl_committed = False
     revoked_public = False
     revoked_entries = []  # list of (grantor_name, grantee_name, is_grantable)
@@ -221,7 +225,6 @@ def restore_postgres(
                 "SELECT d.datdba::regrole::text AS owner, current_user AS cur_user, "
                 "d.datacl::text AS datacl FROM pg_database d WHERE d.datname = current_database()"
             ).fetchone()
-            allowed_owner = os.getenv("RESTORE_ALLOWED_OWNER", "").strip() or (owner_row["cur_user"] if owner_row else "")
             if not owner_row or owner_row["owner"] != allowed_owner:
                 raise RuntimeError("Destination database owner does not satisfy dedicated restore policy.")
 
