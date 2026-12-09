@@ -148,6 +148,24 @@ class TestCloudSaveApiStage3B(unittest.TestCase):
             self.assertEqual(r_503.status_code, 503)
             self.assertNotIn("Traceback", r_503.text)
 
+        with mock.patch.object(main.cloud_save_store, "import_legacy", side_effect=RuntimeError("db down")):
+            r_imp_503 = self.client.post(
+                "/api/v15/profile/import-legacy",
+                json={"request_id": str(uuid.uuid4()), "browser_save": dict(DEFAULT_SAVE)},
+                headers=headers,
+            )
+            self.assertEqual(r_imp_503.status_code, 503)
+            self.assertNotIn("Traceback", r_imp_503.text)
+
+        with mock.patch.object(main.cloud_save_store, "update_snapshot", side_effect=RuntimeError("db down")):
+            r_upd_503 = self.client.put(
+                "/api/v15/profile/browser-save",
+                json={"request_id": str(uuid.uuid4()), "expected_version": 1, "browser_save": dict(DEFAULT_SAVE)},
+                headers=headers,
+            )
+            self.assertEqual(r_upd_503.status_code, 503)
+            self.assertNotIn("Traceback", r_upd_503.text)
+
 
 if __name__ == "__main__":
     unittest.main()

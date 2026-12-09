@@ -161,6 +161,53 @@ class TestRefreshSessionsStage3C(unittest.TestCase):
         self.assertEqual(r_tc.status_code, 200)
         self.assertTrue(c_tc.cookies.get("rr_refresh_token"))
 
+    def test_banned_and_deleted_user_refresh_returns_403_and_revokes_family(self):
+        # Banned user
+        c1 = TestClient(main.app)
+        r1 = c1.post("/api/auth/guest")
+        uid1 = main.verify_token(r1.json()["access_token"])["sub"]
+        t1 = c1.cookies.get("rr_refresh_token")
+        with main.db.connect() as conn:
+            conn.execute("UPDATE users SET is_banned=1 WHERE user_id=?", (uid1,))
+        r_ban = c1.post("/api/auth/refresh", headers=TRUSTED_ORIGIN)
+        self.assertEqual(r_ban.status_code, 403)
+        with self.assertRaises(RefreshSessionError) as ctx1:
+            main.refresh_store.rotate(t1)
+        self.assertEqual(ctx1.exception.code, "REFRESH_TOKEN_REVOKED")
+
+        # Deleted user
+        c2 = TestClient(main.app)
+        r2 = c2.post("/api/auth/guest")
+        uid2 = main.verify_token(r2.json()["access_token"])["sub"]
+        t2 = c2.cookies.get("rr_refresh_token")
+        with main.db.connect() as conn:
+            conn.execute("DELETE FROM users WHERE user_id=?", (uid2,))
+        r_del = c2.post("/api/auth/refresh", headers=TRUSTED_ORIGIN)
+        self.assertIn(r_del.status_code, (401, 403))
+        with self.assertRaises(RefreshSessionError):
+            main.refresh_store.rotate(t2)
+
+    def test_refresh_db_outage_during_rotate_and_lookup_returns_503_and_recovers(self):
+        client = TestClient(main.app)
+        client.post("/api/auth/guest")
+
+        with mock.patch.object(main.refresh_store, "rotate", side_effect=RuntimeError("db down")):
+            r_503 = client.post("/api/auth/refresh", headers=TRUSTED_ORIGIN)
+            self.assertEqual(r_503.status_code, 503)
+            self.assertNotIn("Traceback", r_503.text)
+
+        # DB failure during account-status lookup after rotation -> 503, but rotated cookie is delivered & recoverable
+        with mock.patch.object(main.db, "connect", side_effect=RuntimeError("lookup down")):
+            r_lookup_503 = client.post("/api/auth/refresh", headers=TRUSTED_ORIGIN)
+            self.assertEqual(r_lookup_503.status_code, 503)
+            self.assertNotIn("access_token", r_lookup_503.text)
+            self.assertIn("rr_refresh_token=", r_lookup_503.headers.get("set-cookie", ""))
+
+        # Subsequent refresh with the delivered rotated cookie succeeds
+        r_ok = client.post("/api/auth/refresh", headers=TRUSTED_ORIGIN)
+        self.assertEqual(r_ok.status_code, 200)
+        self.assertTrue(r_ok.json().get("access_token"))
+
 
 @unittest.skipUnless(os.getenv("TEST_POSTGRES_URL"), "TEST_POSTGRES_URL not set; skipping live PostgreSQL refresh tests")
 class TestPostgresRefreshSessions(unittest.TestCase):

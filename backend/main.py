@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 from urllib.parse import urlparse
 from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -374,12 +374,19 @@ def refresh_access_token(request: Request, response: Response, rr_refresh_token:
         raise HTTPException(status_code=exc.status_code, detail={"code": exc.code, "message": str(exc)})
     except Exception:
         raise HTTPException(status_code=503, detail="Database temporarily unavailable.")
-    with db.connect() as conn:
-        u = conn.execute("SELECT is_banned FROM users WHERE user_id=?", (rotated["user_id"],)).fetchone()
+    try:
+        with db.connect() as conn:
+            u = conn.execute("SELECT is_banned FROM users WHERE user_id=?", (rotated["user_id"],)).fetchone()
+    except Exception:
+        # Preserve session recoverability: deliver the rotated refresh cookie on 503 without issuing an access token.
+        err_resp = JSONResponse(status_code=503, content={"detail": "Database temporarily unavailable."})
+        _set_refresh_cookie(err_resp, rotated["refresh_token"])
+        return err_resp
     if not u or u["is_banned"]:
         refresh_store.revoke(rotated["refresh_token"])
-        _clear_refresh_cookie(response)
-        raise HTTPException(status_code=403, detail="Account unavailable or banned.")
+        err_resp = JSONResponse(status_code=403, content={"detail": "Account unavailable or banned."})
+        _clear_refresh_cookie(err_resp)
+        return err_resp
     _set_refresh_cookie(response, rotated["refresh_token"])
     access_token = create_token({"sub": rotated["user_id"], "provider": rotated["session_kind"]})
     return {"access_token": access_token, "token_type": "bearer", "user_id": rotated["user_id"]}
