@@ -377,6 +377,14 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                             with self.assertRaises(RuntimeError) as ctx:
                                 restore_postgres(Path(bk["backup_path"]), Path(bk["manifest_path"]), acl_url, authorization_token=issue_restore_authorization(bid, acl_url))
                             self.assertIn("cleanup conn down", str(ctx.exception))
+                    # Restore ACLs after intentional cleanup-failure test before Scenario F
+                    with psycopg.connect(self.pg_url, autocommit=True) as admin_conn:
+                        admin_conn.execute(f'GRANT CONNECT ON DATABASE "{acl_db}" TO PUBLIC')
+                        admin_conn.execute(f'GRANT CONNECT ON DATABASE "{acl_db}" TO "{acl_role}" WITH GRANT OPTION')
+                        admin_conn.execute(f'GRANT CONNECT ON DATABASE "{acl_db}" TO "{acl_role_noopt}"')
+                        admin_conn.execute(f'SET ROLE "{grantor2}"')
+                        admin_conn.execute(f'GRANT CONNECT ON DATABASE "{acl_db}" TO "{acl_role_noopt}"')
+                        admin_conn.execute("RESET ROLE")
 
                     # F. Ambiguous commit (server committed, client raised) reconciles exact ACL
                     class _AmbiguousCommitConn:
