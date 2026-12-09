@@ -233,6 +233,24 @@ def health():
     }
 
 
+@app.get("/api/ready")
+def readiness():
+    try:
+        validate_production_config()
+        from db_backend import open_connection
+        conn = open_connection(db._target)
+        try:
+            rows = conn.execute("SELECT version FROM schema_migrations ORDER BY version ASC").fetchall()
+            versions = [int(r["version"]) for r in rows]
+        finally:
+            conn.close()
+        if versions != [1, 2]:
+            return JSONResponse(status_code=503, content={"status": "not_ready", "reason": "migrations_incomplete"})
+        return {"status": "ready", "dialect": db.dialect, "migrations": versions}
+    except Exception:
+        return JSONResponse(status_code=503, content={"status": "not_ready", "reason": "dependency_unavailable"})
+
+
 @app.get("/api/config")
 def get_config():
     cfg = db.get_remote_config()

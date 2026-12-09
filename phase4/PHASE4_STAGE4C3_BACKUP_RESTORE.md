@@ -1,0 +1,18 @@
+# Phase 4 Stage 4C.3 — Backup & Restore System
+
+**Branch:** `feature/v15-foundation`  
+**Status:** PASS (SQLite online backup/restore & manifest/retention verified; PostgreSQL `pg_dump`/`pg_restore` command flow tested with mocks)
+
+## 1. Architecture
+- `backend/backup/manifest.py`: Generates and validates atomic JSON manifests (UTC timestamp, backend, `applied_migrations`, format, size, SHA-256 checksum, `status: "completed"`). Never stores credentials or connection strings.
+- `backend/backup/backup_manager.py`:
+  - `backup_sqlite()`: Uses `sqlite3.Connection.backup()` (handles WAL mode cleanly), runs `PRAGMA integrity_check` and `collect_integrity_report()`, atomically renames, and writes manifest.
+  - `backup_postgres()`: Uses `pg_dump --format=custom --no-owner --no-acl` without shell interpolation, verifies non-empty output, and writes manifest.
+  - `apply_retention()`: Enforces `confirm_delete=True`, path-traversal/symlink protection, and never deletes the only remaining valid backup.
+- `backend/backup/restore_manager.py`:
+  - `restore_sqlite()`: Validates manifest + SHA-256, refuses to overwrite existing files, restores to an isolated destination, and verifies `PRAGMA integrity_check` + `collect_integrity_report()`.
+  - `restore_postgres()`: Validates manifest + SHA-256, runs `pg_restore --clean --if-exists --no-owner --no-acl` against an isolated target, and verifies `collect_integrity_report()`.
+
+## 2. Authentication & Refresh-Session Recovery Security
+- Restoring `auth_refresh_sessions` from a backup restores previously valid refresh-session state.
+- Post-restore recommendation: if restoring after a security incident or key compromise, rotate `REFRESH_ENCRYPTION_KEYS` / `APP_SECRET` and revoke active refresh families rather than automatically re-issuing access tokens.
