@@ -54,13 +54,13 @@ class TrustedEventVerifier:
         raise NotImplementedError
 
 
-class CompletionReceiptEventVerifier(TrustedEventVerifier):
-    """Verifies event_id against durable completion_receipts owned by user_id."""
+class TypedGameplayEventVerifier(TrustedEventVerifier):
+    """Verifies event_id against typed gameplay_events owned by user_id."""
 
     def verify_event(self, conn: Any, user_id: str, event_type: str, event_id: str) -> bool:
         row = conn.execute(
-            "SELECT 1 FROM completion_receipts WHERE nonce = ? AND user_id = ?",
-            (event_id, user_id),
+            "SELECT 1 FROM gameplay_events WHERE event_id = ? AND user_id = ? AND event_type = ?",
+            (event_id, user_id, event_type),
         ).fetchone()
         return row is not None
 
@@ -91,7 +91,7 @@ def _compute_wanted_state(heat: int) -> tuple[int, int, str]:
 class SyndicateService:
     def __init__(self, db: Any, event_verifier: Optional[TrustedEventVerifier] = None):
         self.db = db
-        self.event_verifier = event_verifier or CompletionReceiptEventVerifier()
+        self.event_verifier = event_verifier or TypedGameplayEventVerifier()
 
     def create_syndicate(self, user_id: str, name: str, description: str = "") -> Dict[str, Any]:
         clean_name = " ".join(name.strip().split())
@@ -380,6 +380,10 @@ class SyndicateService:
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 (f"act_{secrets.token_hex(8)}", syn_id, user_id, event_type, int(rep_delta), "", event_id, now),
             )
+            conn.execute(
+                "UPDATE gameplay_events SET consumed_for_syndicate = 1 WHERE event_id = ? AND user_id = ?",
+                (event_id, user_id),
+            )
         return {"syndicate_id": syn_id, "reputation": new_rep, "level": new_lvl}
 
     def list_activity(self, syndicate_id: str, actor_user_id: str, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
@@ -401,7 +405,7 @@ class SyndicateService:
 class WantedService:
     def __init__(self, db: Any, event_verifier: Optional[TrustedEventVerifier] = None):
         self.db = db
-        self.event_verifier = event_verifier or CompletionReceiptEventVerifier()
+        self.event_verifier = event_verifier or TypedGameplayEventVerifier()
 
     def record_incident(self, user_id: str, incident_type: str, ref_id: str) -> Dict[str, Any]:
         rule = INCIDENT_RULES.get(incident_type)
@@ -419,6 +423,10 @@ class WantedService:
                 """INSERT INTO crime_incidents (incident_id, user_id, incident_type, severity, bounty_delta, ref_id, created_at)
                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
                 (f"inc_{secrets.token_hex(8)}", user_id, incident_type, rule["severity"], rule["bounty_delta"], ref_id, now),
+            )
+            conn.execute(
+                "UPDATE gameplay_events SET consumed_for_wanted = 1 WHERE event_id = ? AND user_id = ?",
+                (ref_id, user_id),
             )
             cur = conn.execute("SELECT heat_points FROM wanted_records WHERE user_id = ?", (user_id,)).fetchone()
             new_heat = (int(cur["heat_points"]) if cur else 0) + rule["severity"]

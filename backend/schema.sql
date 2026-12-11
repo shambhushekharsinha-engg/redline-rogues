@@ -354,3 +354,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_syndicate_invites_pending
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_bounty_contracts_active
     ON bounty_contracts(hunter_user_id, target_user_id) WHERE status = 'active';
+
+-- Phase 5.2.2A: Durable typed gameplay event ledger
+CREATE TABLE IF NOT EXISTS gameplay_events (
+    event_id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    source_ref TEXT NOT NULL,
+    consumed_for_syndicate INTEGER NOT NULL DEFAULT 0,
+    consumed_for_wanted INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);

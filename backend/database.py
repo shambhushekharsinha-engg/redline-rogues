@@ -669,6 +669,11 @@ class Database:
                         now,
                     ),
                 )
+                conn.execute(
+                    """INSERT INTO gameplay_events (event_id, user_id, event_type, source_ref, created_at)
+                       VALUES (?, ?, 'campaign_clear', ?, ?)""",
+                    (str(nonce_info["nonce"]), user_id, f"ch{chapter_id}_st{stage_id}_p{part_id}", now),
+                )
         receipt_payload["bundle"] = self.get_user_bundle(user_id)
         return receipt_payload
 

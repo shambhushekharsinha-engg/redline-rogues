@@ -106,12 +106,18 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
             app_main.syndicate_service.record_trusted_contribution(self.u2, "syndicate_op", "forged_event_id")
         with app_main.db.connect() as conn:
             conn.execute(
-                "INSERT INTO completion_receipts (nonce, user_id, stage_id, part_id, response_json, created_at) VALUES (?, ?, 1, 1, '{}', '2026-01-01T00:00:00Z')",
+                "INSERT INTO gameplay_events (event_id, user_id, event_type, source_ref, created_at) VALUES (?, ?, 'campaign_clear', 'ch1_st1_p1', '2026-01-01T00:00:00Z')",
                 ("idem_1", self.u2),
             )
-        c1 = app_main.syndicate_service.record_trusted_contribution(self.u2, "syndicate_op", "idem_1")
-        self.assertEqual(c1["reputation"], 200)
-        c_dup = app_main.syndicate_service.record_trusted_contribution(self.u2, "syndicate_op", "idem_1")
+        # Reusing a 'campaign_clear' event as 'syndicate_op' or by another user must be rejected
+        with self.assertRaises(PermissionError):
+            app_main.syndicate_service.record_trusted_contribution(self.u2, "syndicate_op", "idem_1")
+        with self.assertRaises(PermissionError):
+            app_main.syndicate_service.record_trusted_contribution(self.u1, "campaign_clear", "idem_1")
+
+        c1 = app_main.syndicate_service.record_trusted_contribution(self.u2, "campaign_clear", "idem_1")
+        self.assertEqual(c1["reputation"], 50)
+        c_dup = app_main.syndicate_service.record_trusted_contribution(self.u2, "campaign_clear", "idem_1")
         self.assertIsNone(c_dup)
 
     def test_wanted_incidents_decay_and_bounty_settlement(self):
@@ -119,16 +125,25 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
         with self.assertRaises(PermissionError):
             app_main.wanted_service.record_incident(self.u1, "heist_completed", "forged_inc_1")
 
-        # Seed genuine completion_receipts for u1 and u2
+        # Seed genuine typed gameplay_events for u1 and u2, plus a campaign_clear event that must NOT authorize heist_completed
         with app_main.db.connect() as conn:
             conn.execute(
-                "INSERT INTO completion_receipts (nonce, user_id, stage_id, part_id, response_json, created_at) VALUES (?, ?, 1, 1, '{}', '2026-01-01T00:00:00Z')",
+                "INSERT INTO gameplay_events (event_id, user_id, event_type, source_ref, created_at) VALUES (?, ?, 'campaign_clear', 'ch1_st1_p1', '2026-01-01T00:00:00Z')",
+                ("camp_only_1", self.u1),
+            )
+            conn.execute(
+                "INSERT INTO gameplay_events (event_id, user_id, event_type, source_ref, created_at) VALUES (?, ?, 'heist_completed', 'heist_1', '2026-01-01T00:00:00Z')",
                 ("inc_ref_1", self.u1),
             )
             conn.execute(
-                "INSERT INTO completion_receipts (nonce, user_id, stage_id, part_id, response_json, created_at) VALUES (?, ?, 1, 1, '{}', '2026-01-01T00:00:00Z')",
+                "INSERT INTO gameplay_events (event_id, user_id, event_type, source_ref, created_at) VALUES (?, ?, 'pvp_takedown', 'pvp_1', '2026-01-01T00:00:00Z')",
                 ("inc_ref_decay", self.u2),
             )
+
+        with self.assertRaises(PermissionError):
+            app_main.wanted_service.record_incident(self.u1, "heist_completed", "camp_only_1")
+        with self.assertRaises(PermissionError):
+            app_main.wanted_service.record_incident(self.u1, "pvp_takedown", "camp_only_1")
 
         # Record server-authoritative incident
         st = app_main.wanted_service.record_incident(self.u1, "heist_completed", "inc_ref_1")
