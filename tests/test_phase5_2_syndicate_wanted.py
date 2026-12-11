@@ -1,5 +1,6 @@
 import sys
 import tempfile
+import threading
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -101,12 +102,34 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
         # Trusted contribution & level calculation + idempotency + unknown event rejection
         with self.assertRaises(ValueError):
             app_main.syndicate_service.record_trusted_contribution(self.u2, "arbitrary_client_event", "idem_bad")
+        with self.assertRaises(PermissionError):
+            app_main.syndicate_service.record_trusted_contribution(self.u2, "syndicate_op", "forged_event_id")
+        with app_main.db.connect() as conn:
+            conn.execute(
+                "INSERT INTO completion_receipts (nonce, user_id, stage_id, part_id, response_json, created_at) VALUES (?, ?, 1, 1, '{}', '2026-01-01T00:00:00Z')",
+                ("idem_1", self.u2),
+            )
         c1 = app_main.syndicate_service.record_trusted_contribution(self.u2, "syndicate_op", "idem_1")
         self.assertEqual(c1["reputation"], 200)
         c_dup = app_main.syndicate_service.record_trusted_contribution(self.u2, "syndicate_op", "idem_1")
         self.assertIsNone(c_dup)
 
     def test_wanted_incidents_decay_and_bounty_settlement(self):
+        # Fabricated incident ref_id rejected
+        with self.assertRaises(PermissionError):
+            app_main.wanted_service.record_incident(self.u1, "heist_completed", "forged_inc_1")
+
+        # Seed genuine completion_receipts for u1 and u2
+        with app_main.db.connect() as conn:
+            conn.execute(
+                "INSERT INTO completion_receipts (nonce, user_id, stage_id, part_id, response_json, created_at) VALUES (?, ?, 1, 1, '{}', '2026-01-01T00:00:00Z')",
+                ("inc_ref_1", self.u1),
+            )
+            conn.execute(
+                "INSERT INTO completion_receipts (nonce, user_id, stage_id, part_id, response_json, created_at) VALUES (?, ?, 1, 1, '{}', '2026-01-01T00:00:00Z')",
+                ("inc_ref_decay", self.u2),
+            )
+
         # Record server-authoritative incident
         st = app_main.wanted_service.record_incident(self.u1, "heist_completed", "inc_ref_1")
         self.assertGreaterEqual(st["wanted_level"], 1)
@@ -153,6 +176,48 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
         with mock.patch("syndicate_wanted._utc_now", return_value=future):
             w_decayed = app_main.wanted_service.get_wanted_status(self.u2)
             self.assertEqual(w_decayed["wanted_level"], 0)
+
+    def test_expiry_persists_and_capacity_race_is_serialized(self):
+        syn = app_main.syndicate_service.create_syndicate(self.u1, "Cap Race", "Test")
+        syn_id = syn["syndicate_id"]
+        with app_main.db.connect() as conn:
+            conn.execute("UPDATE syndicates SET member_capacity = 2 WHERE syndicate_id = ?", (syn_id,))
+
+        inv2 = app_main.syndicate_service.invite_member(syn_id, self.u1, self.u2)
+        inv3 = app_main.syndicate_service.invite_member(syn_id, self.u1, self.u3)
+
+        results = []
+        barrier = threading.Barrier(2)
+
+        def _try_accept(inv_id, uid):
+            barrier.wait()
+            try:
+                app_main.syndicate_service.accept_invite(inv_id, uid)
+                results.append("ok")
+            except ValueError:
+                results.append("full")
+
+        t1 = threading.Thread(target=_try_accept, args=(inv2["invite_id"], self.u2))
+        t2 = threading.Thread(target=_try_accept, args=(inv3["invite_id"], self.u3))
+        t1.start()
+        t2.start()
+        t1.join()
+        t2.join()
+        self.assertEqual(sorted(results), ["full", "ok"])
+
+        # Expired invitation persists as 'expired'
+        with app_main.db.connect() as conn:
+            conn.execute(
+                "INSERT INTO users (user_id, runner_name, coins, rep_points, created_at, last_seen_at) VALUES ('u52_exp', 'Exp52', 500, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')"
+            )
+            conn.execute("UPDATE syndicates SET member_capacity = 5 WHERE syndicate_id = ?", (syn_id,))
+        inv_exp = app_main.syndicate_service.invite_member(syn_id, self.u1, "u52_exp", ttl_hours=1)
+        with mock.patch("syndicate_wanted._utc_now", return_value=datetime.now(timezone.utc) + timedelta(hours=5)):
+            with self.assertRaises(ValueError):
+                app_main.syndicate_service.accept_invite(inv_exp["invite_id"], "u52_exp")
+        with app_main.db.connect() as conn:
+            row = conn.execute("SELECT status FROM syndicate_invites WHERE invite_id = ?", (inv_exp["invite_id"],)).fetchone()
+            self.assertEqual(row["status"], "expired")
 
 
 if __name__ == "__main__":

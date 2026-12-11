@@ -47,6 +47,24 @@ class DisabledCombatEvidenceVerifier(CombatEvidenceVerifier):
         return False
 
 
+class TrustedEventVerifier:
+    """Verifies that a gameplay event_id was genuinely emitted for user_id."""
+
+    def verify_event(self, conn: Any, user_id: str, event_type: str, event_id: str) -> bool:
+        raise NotImplementedError
+
+
+class CompletionReceiptEventVerifier(TrustedEventVerifier):
+    """Verifies event_id against durable completion_receipts owned by user_id."""
+
+    def verify_event(self, conn: Any, user_id: str, event_type: str, event_id: str) -> bool:
+        row = conn.execute(
+            "SELECT 1 FROM completion_receipts WHERE nonce = ? AND user_id = ?",
+            (event_id, user_id),
+        ).fetchone()
+        return row is not None
+
+
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -71,8 +89,9 @@ def _compute_wanted_state(heat: int) -> tuple[int, int, str]:
 
 
 class SyndicateService:
-    def __init__(self, db: Any):
+    def __init__(self, db: Any, event_verifier: Optional[TrustedEventVerifier] = None):
         self.db = db
+        self.event_verifier = event_verifier or CompletionReceiptEventVerifier()
 
     def create_syndicate(self, user_id: str, name: str, description: str = "") -> Dict[str, Any]:
         clean_name = " ".join(name.strip().split())
@@ -187,13 +206,23 @@ class SyndicateService:
                 raise ValueError(f"Invitation is already {inv['status']}.")
             exp_dt = _parse_iso(inv["expires_at"])
             if exp_dt and now_dt > exp_dt:
-                conn.execute("UPDATE syndicate_invites SET status = 'expired', responded_at = ? WHERE invite_id = ?", (now, invite_id))
-                raise ValueError("Invitation has expired.")
+                expired = True
+            else:
+                expired = False
+        if expired:
+            with self.db.connect() as conn:
+                conn.execute("UPDATE syndicate_invites SET status = 'expired', responded_at = ? WHERE invite_id = ? AND status = 'pending'", (now, invite_id))
+            raise ValueError("Invitation has expired.")
+        with self.db.connect() as conn:
+            inv = conn.execute("SELECT * FROM syndicate_invites WHERE invite_id = ?", (invite_id,)).fetchone()
+            if inv["status"] != "pending":
+                raise ValueError(f"Invitation is already {inv['status']}.")
             if conn.execute("SELECT 1 FROM syndicate_members WHERE user_id = ? AND status = 'active'", (user_id,)).fetchone():
                 raise ValueError("Already an active member of a syndicate.")
             syn = conn.execute("SELECT member_capacity, status FROM syndicates WHERE syndicate_id = ?", (inv["syndicate_id"],)).fetchone()
             if not syn or syn["status"] != "active":
                 raise ValueError("Syndicate is not active.")
+            conn.execute("UPDATE syndicates SET updated_at = ? WHERE syndicate_id = ?", (now, inv["syndicate_id"]))
             cnt = conn.execute(
                 "SELECT COUNT(*) AS c FROM syndicate_members WHERE syndicate_id = ? AND status = 'active'",
                 (inv["syndicate_id"],),
@@ -324,6 +353,8 @@ class SyndicateService:
             raise ValueError("Trusted gameplay event_id is required.")
         now = _utc_iso()
         with self.db.connect() as conn:
+            if not self.event_verifier.verify_event(conn, user_id, event_type, event_id):
+                raise PermissionError("Unverified or unknown gameplay event.")
             if conn.execute("SELECT 1 FROM syndicate_activity WHERE idempotency_key = ?", (event_id,)).fetchone():
                 return None
             mem = conn.execute(
@@ -368,8 +399,9 @@ class SyndicateService:
 
 
 class WantedService:
-    def __init__(self, db: Any):
+    def __init__(self, db: Any, event_verifier: Optional[TrustedEventVerifier] = None):
         self.db = db
+        self.event_verifier = event_verifier or CompletionReceiptEventVerifier()
 
     def record_incident(self, user_id: str, incident_type: str, ref_id: str) -> Dict[str, Any]:
         rule = INCIDENT_RULES.get(incident_type)
@@ -379,6 +411,8 @@ class WantedService:
         now = _utc_iso(now_dt)
         exp = _utc_iso(now_dt + timedelta(hours=24))
         with self.db.connect() as conn:
+            if not self.event_verifier.verify_event(conn, user_id, incident_type, ref_id):
+                raise PermissionError("Unverified or unknown gameplay event.")
             if conn.execute("SELECT 1 FROM crime_incidents WHERE ref_id = ?", (ref_id,)).fetchone():
                 return self.get_wanted_status(user_id)
             conn.execute(
@@ -492,9 +526,13 @@ class BountyService:
             if c["status"] != "active":
                 raise ValueError(f"Contract is {c['status']}.")
             exp_dt = _parse_iso(c["expires_at"])
-            if exp_dt and now_dt > exp_dt:
-                conn.execute("UPDATE bounty_contracts SET status = 'expired' WHERE contract_id = ?", (contract_id,))
-                raise ValueError("Bounty contract has expired.")
+            contract_expired = bool(exp_dt and now_dt > exp_dt)
+        if contract_expired:
+            with self.db.connect() as conn:
+                conn.execute("UPDATE bounty_contracts SET status = 'expired' WHERE contract_id = ? AND status = 'active'", (contract_id,))
+            raise ValueError("Bounty contract has expired.")
+        with self.db.connect() as conn:
+            c = conn.execute("SELECT * FROM bounty_contracts WHERE contract_id = ?", (contract_id,)).fetchone()
             if not self.combat_verifier.verify(combat_evidence, hunter_user_id, c["target_user_id"], contract_id):
                 raise PermissionError("Bounty settlement disabled or combat evidence could not be verified.")
             if conn.execute("SELECT 1 FROM bounty_contracts WHERE evidence_ref = ?", (combat_evidence,)).fetchone():
