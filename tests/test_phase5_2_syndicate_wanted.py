@@ -121,38 +121,32 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
         self.assertIsNone(c_dup)
 
     def test_wanted_incidents_decay_and_bounty_settlement(self):
-        # Fabricated incident ref_id rejected
-        with self.assertRaises(PermissionError):
-            app_main.wanted_service.record_incident(self.u1, "heist_completed", "forged_inc_1")
-
-        # Seed genuine typed gameplay_events for u1 and u2, plus a campaign_clear event that must NOT authorize heist_completed
+        # Unsupported incident types must fail closed without consuming gameplay_events
         with app_main.db.connect() as conn:
             conn.execute(
                 "INSERT INTO gameplay_events (event_id, user_id, event_type, source_ref, created_at) VALUES (?, ?, 'campaign_clear', 'ch1_st1_p1', '2026-01-01T00:00:00Z')",
                 ("camp_only_1", self.u1),
             )
-            conn.execute(
-                "INSERT INTO gameplay_events (event_id, user_id, event_type, source_ref, created_at) VALUES (?, ?, 'heist_completed', 'heist_1', '2026-01-01T00:00:00Z')",
-                ("inc_ref_1", self.u1),
-            )
-            conn.execute(
-                "INSERT INTO gameplay_events (event_id, user_id, event_type, source_ref, created_at) VALUES (?, ?, 'pvp_takedown', 'pvp_1', '2026-01-01T00:00:00Z')",
-                ("inc_ref_decay", self.u2),
-            )
 
-        with self.assertRaises(PermissionError):
+        with self.assertRaises(ValueError):
             app_main.wanted_service.record_incident(self.u1, "heist_completed", "camp_only_1")
-        with self.assertRaises(PermissionError):
+        with self.assertRaises(ValueError):
             app_main.wanted_service.record_incident(self.u1, "pvp_takedown", "camp_only_1")
 
-        # Record server-authoritative incident
-        st = app_main.wanted_service.record_incident(self.u1, "heist_completed", "inc_ref_1")
-        self.assertGreaterEqual(st["wanted_level"], 1)
-        self.assertGreater(st["bounty_amount"], 0)
-
-        # Duplicate incident ref_id is ignored safely
-        st2 = app_main.wanted_service.record_incident(self.u1, "heist_completed", "inc_ref_1")
-        self.assertEqual(st2["heat_points"], st["heat_points"])
+        # Event remains unconsumed
+        with app_main.db.connect() as conn:
+            ev = conn.execute("SELECT consumed_for_wanted FROM gameplay_events WHERE event_id = 'camp_only_1'").fetchone()
+            self.assertEqual(ev["consumed_for_wanted"], 0)
+            # Seed wanted_records directly for decay & bounty contract tests
+            now_iso = datetime.now(timezone.utc).isoformat()
+            conn.execute(
+                "INSERT INTO wanted_records (user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at) VALUES (?, 1, 35, 600, 'noticed', NULL, ?)",
+                (self.u1, now_iso),
+            )
+            conn.execute(
+                "INSERT INTO wanted_records (user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at) VALUES (?, 2, 45, 900, 'wanted', NULL, ?)",
+                (self.u2, now_iso),
+            )
 
         # Self-bounty rejected
         r_self = self.client.post("/api/bounties/accept", json={"target_user_id": self.u1}, headers=self.h1)
@@ -186,13 +180,12 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
         self.assertEqual(w_after["wanted_level"], 0)
 
         # Deterministic gradual UTC decay: +1h -> -10 heat, repeated call in same hour does not accelerate, +30h -> 0
-        st_u2 = app_main.wanted_service.record_incident(self.u2, "pvp_takedown", "inc_ref_decay")
         one_hour = datetime.now(timezone.utc) + timedelta(hours=1, minutes=5)
         with mock.patch("syndicate_wanted._utc_now", return_value=one_hour):
             w_1h = app_main.wanted_service.get_wanted_status(self.u2)
-            self.assertEqual(w_1h["heat_points"], st_u2["heat_points"] - 10)
+            self.assertEqual(w_1h["heat_points"], 35)
             w_1h_repeat = app_main.wanted_service.get_wanted_status(self.u2)
-            self.assertEqual(w_1h_repeat["heat_points"], st_u2["heat_points"] - 10)
+            self.assertEqual(w_1h_repeat["heat_points"], 35)
 
         future = datetime.now(timezone.utc) + timedelta(hours=30)
         with mock.patch("syndicate_wanted._utc_now", return_value=future):

@@ -17,12 +17,8 @@ WANTED_THRESHOLDS = [
     (5, 300, 6500, "most_wanted"),
 ]
 
-INCIDENT_RULES = {
-    "heist_completed": {"severity": 35, "bounty_delta": 400},
-    "heist_failed_alarm": {"severity": 20, "bounty_delta": 200},
-    "pvp_takedown": {"severity": 45, "bounty_delta": 550},
-    "police_evasion": {"severity": 25, "bounty_delta": 250},
-}
+# Only event types with genuine server-authoritative producers may be enabled here.
+INCIDENT_RULES: Dict[str, Dict[str, int]] = {}
 
 SYNDICATE_LEVEL_STEP = 500
 
@@ -464,30 +460,35 @@ class WantedService:
             if not row:
                 return {"user_id": user_id, "wanted_level": 0, "heat_points": 0, "bounty_amount": 0, "status": "clean", "expires_at": None}
             heat = int(row["heat_points"])
-            updated_dt = _parse_iso(row["updated_at"]) or now_dt
+            try:
+                updated_dt = _parse_iso(row["updated_at"]) or now_dt
+            except ValueError:
+                updated_dt = now_dt
             elapsed_sec = max(0.0, (now_dt - updated_dt).total_seconds())
             intervals = int(elapsed_sec // WANTED_DECAY_INTERVAL_SEC)
             if intervals > 0 and heat > 0:
                 new_heat = max(0, heat - intervals * WANTED_DECAY_AMOUNT)
                 lvl, bounty, status_lbl = _compute_wanted_state(new_heat)
                 new_updated = _utc_iso(updated_dt + timedelta(seconds=intervals * WANTED_DECAY_INTERVAL_SEC))
-                conn.execute(
+                cur = conn.execute(
                     """UPDATE wanted_records
                        SET wanted_level = ?, heat_points = ?, bounty_amount = ?, status = ?, updated_at = ?
                        WHERE user_id = ? AND updated_at = ?""",
                     (lvl, new_heat, bounty, status_lbl, new_updated, user_id, row["updated_at"]),
                 )
-                return {"user_id": user_id, "wanted_level": lvl, "heat_points": new_heat, "bounty_amount": bounty, "status": status_lbl, "expires_at": row["expires_at"]}
+                if cur.rowcount == 1:
+                    return {"user_id": user_id, "wanted_level": lvl, "heat_points": new_heat, "bounty_amount": bounty, "status": status_lbl, "expires_at": row["expires_at"]}
+                reread = conn.execute("SELECT * FROM wanted_records WHERE user_id = ?", (user_id,)).fetchone()
+                return dict(reread) if reread else {"user_id": user_id, "wanted_level": 0, "heat_points": 0, "bounty_amount": 0, "status": "clean", "expires_at": None}
             return dict(row)
 
     def list_wanted(self, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
-        now = _utc_iso()
         with self.db.connect() as conn:
             rows = conn.execute(
                 """SELECT user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at
-                   FROM wanted_records WHERE wanted_level > 0 AND (expires_at IS NULL OR expires_at > ?)
+                   FROM wanted_records WHERE wanted_level > 0
                    ORDER BY bounty_amount DESC, wanted_level DESC LIMIT ? OFFSET ?""",
-                (now, max(1, min(100, limit)), max(0, offset)),
+                (max(1, min(100, limit)), max(0, offset)),
             ).fetchall()
         return [dict(r) for r in rows]
 
