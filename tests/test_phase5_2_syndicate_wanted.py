@@ -338,6 +338,18 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
         self.assertEqual(page1, ["fresh_top", "fresh_a"])
         self.assertEqual(page2, ["fresh_b"])
 
+    def test_leaderboard_multi_batch_over_200_records_and_offset_beyond_end(self):
+        fresh_iso = datetime.now(timezone.utc).isoformat()
+        with app_main.db.connect() as conn:
+            for i in range(230):
+                conn.execute(
+                    "INSERT INTO wanted_records (user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at) VALUES (?, 1, 25, ?, 'noticed', NULL, ?)",
+                    (f"mb_{i:03d}", 500 + i, fresh_iso),
+                )
+        top5 = [t["user_id"] for t in app_main.wanted_service.list_wanted(limit=5, offset=0)]
+        self.assertEqual(top5, ["mb_229", "mb_228", "mb_227", "mb_226", "mb_225"])
+        self.assertEqual(app_main.wanted_service.list_wanted(limit=10, offset=300), [])
+
 
 if __name__ == "__main__":
     unittest.main()

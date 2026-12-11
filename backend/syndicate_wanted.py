@@ -526,6 +526,8 @@ class WantedService:
         top_entries: List[tuple[tuple[int, int, str], Dict[str, Any]]] = []
         last_uid = ""
         with self.db.connect() as conn:
+            if getattr(self.db, "dialect", "sqlite") == "postgres":
+                conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             while True:
                 batch = conn.execute(
                     """SELECT user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at
