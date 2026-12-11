@@ -337,6 +337,64 @@ class TestPhase51ServerAuthoritativeProgression(unittest.TestCase):
             )
             self.assertEqual(r_no_rec.status_code, 403)
 
+    def test_idempotent_replay_and_expired_recovery_preserve_original_choice_outcome_and_flag(self):
+        with mock.patch("anti_bot.time.time", return_value=time.time() - 100):
+            tok = self.client.post(
+                "/api/run/start",
+                json={"chapter_id": 1, "stage_id": 1, "part_id": 1},
+                headers=self.headers_a,
+            ).json()["run_token"]
+
+        with (
+            mock.patch("main.audit_run_telemetry", return_value={"ok": True, "risk_delta": 0, "reasons": []}),
+            mock.patch.object(
+                app_main.campaign,
+                "resolve_part_rewards",
+                side_effect=[
+                    ({"coins": 120}, "flag_choice_a", "Outcome A"),
+                    ({"coins": 999}, "flag_choice_b", "Outcome B"),
+                ],
+            ),
+        ):
+            r_first = self.client.post(
+                "/api/campaign/part/complete",
+                json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": tok, "choice_id": "A", "score": 500},
+                headers=self.headers_a,
+            )
+            self.assertEqual(r_first.status_code, 200)
+            self.assertEqual(r_first.json()["outcome"], "Outcome A")
+            self.assertEqual(r_first.json()["flag_set"], "flag_choice_a")
+
+            # Retry with choice B must return original Outcome A and flag_choice_a
+            r_replay = self.client.post(
+                "/api/campaign/part/complete",
+                json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": tok, "choice_id": "B", "score": 500},
+                headers=self.headers_a,
+            )
+            self.assertEqual(r_replay.status_code, 200)
+            self.assertTrue(r_replay.json().get("idempotent_replay"))
+            self.assertEqual(r_replay.json()["outcome"], "Outcome A")
+            self.assertEqual(r_replay.json()["flag_set"], "flag_choice_a")
+
+        # Expired-token recovery with choice B must also return original Outcome A and flag_choice_a
+        with (
+            mock.patch("anti_bot.time.time", return_value=time.time() + 1000),
+            mock.patch.object(
+                app_main.campaign,
+                "resolve_part_rewards",
+                return_value=({"coins": 999}, "flag_choice_b", "Outcome B"),
+            ),
+        ):
+            r_exp = self.client.post(
+                "/api/campaign/part/complete",
+                json={"chapter_id": 1, "stage_id": 1, "part_id": 1, "run_token": tok, "choice_id": "B", "score": 500},
+                headers=self.headers_a,
+            )
+            self.assertEqual(r_exp.status_code, 200)
+            self.assertTrue(r_exp.json().get("idempotent_replay"))
+            self.assertEqual(r_exp.json()["outcome"], "Outcome A")
+            self.assertEqual(r_exp.json()["flag_set"], "flag_choice_a")
+
 
 if __name__ == "__main__":
     unittest.main()

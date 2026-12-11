@@ -541,6 +541,9 @@ class Database:
             return None
         stored = json.loads(rec["response_json"])
         stored["idempotent_replay"] = True
+        stored.setdefault("choice_id", None)
+        stored.setdefault("outcome", None)
+        stored.setdefault("flag_set", None)
         stored["bundle"] = self.get_user_bundle(user_id)
         return stored
 
@@ -559,6 +562,7 @@ class Database:
         difficulty: str = "standard",
         reward_multiplier: float = 1.0,
         nonce_info: Optional[Dict[str, Any]] = None,
+        outcome: Optional[str] = None,
     ) -> Dict[str, Any]:
         now = utc_now_iso()
         diff_clean = difficulty if difficulty in ("standard", "blacklist", "sovereign") else "standard"
@@ -573,6 +577,9 @@ class Database:
                     if rec:
                         stored = json.loads(rec["response_json"])
                         stored["idempotent_replay"] = True
+                        stored.setdefault("choice_id", None)
+                        stored.setdefault("outcome", None)
+                        stored.setdefault("flag_set", None)
                         stored["bundle"] = self.get_user_bundle(user_id)
                         return stored
                     raise ValueError("RUN_NONCE_ALREADY_USED")
@@ -641,7 +648,14 @@ class Database:
                 rep_delta=rep_gain,
                 now=now,
             )
-            receipt_payload = {"first_clear": first_clear, "awarded": applied, "rep_gained": rep_gain}
+            receipt_payload = {
+                "first_clear": first_clear,
+                "awarded": applied,
+                "rep_gained": rep_gain,
+                "choice_id": choice_id,
+                "outcome": outcome,
+                "flag_set": flag_key,
+            }
             if nonce_info is not None:
                 conn.execute(
                     """INSERT INTO completion_receipts (nonce, user_id, stage_id, part_id, response_json, created_at)
