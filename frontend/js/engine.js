@@ -401,8 +401,12 @@
         pooled.missionTag = false;
         if (pooled.mesh) {
           pooled.mesh.position.set(x, y || 0, z);
+          pooled.mesh.rotation.set(0, 0, 0);
           pooled.mesh.visible = true;
           if (!pooled.mesh.parent) this.scene.add(pooled.mesh);
+        }
+        if (pooled.parts && pooled.parts.visionCone) {
+          pooled.parts.visionCone.visible = (role === 'guard' || role === 'swat');
         }
         this.npcs.push(pooled);
         return pooled;
@@ -697,7 +701,13 @@
         npc.mesh.rotation.x = Math.PI / 2;
         npc.mesh.position.y = npc.y + 0.25;
         if (npc.parts.visionCone) npc.parts.visionCone.visible = false;
-        setTimeout(() => { if (npc.mesh.parent) this.scene.remove(npc.mesh); }, 7000);
+        setTimeout(() => {
+          if (npc.mesh.parent) this.scene.remove(npc.mesh);
+          const idx = this.npcs.indexOf(npc);
+          if (idx !== -1) this.npcs.splice(idx, 1);
+          if (npc.mesh) npc.mesh.rotation.set(0, 0, 0);
+          if (global.WorldStreamer && WorldStreamer.npcPool) WorldStreamer.npcPool.release(npc);
+        }, 7000);
 
         const cashBonus = npc.role === 'boss' ? 950 : (npc.role === 'swat' ? 280 : (npc.role === 'guard' ? 180 : 60));
         this.reward(cashBonus, isHead ? 45 : 25);
@@ -710,7 +720,7 @@
 
     performMelee() {
       this.player.fireCd = 0.38;
-      AudioFX.playSpatialGunshot({ x: npc.x, y: npc.y + 1.4, z: npc.z }, 0);
+      AudioFX.playSpatialGunshot({ x: this.player.x, y: this.player.y + 1.4, z: this.player.z }, 0);
       let hitAny = false;
       for (const npc of this.npcs) {
         if (!npc.alive) continue;
@@ -751,10 +761,12 @@
       this.player.grenades--;
       this.updateWeaponHUD();
       const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.22, 8, 8),
-        new THREE.MeshStandardMaterial({ color: 0x365314, emissive: 0xef4444, emissiveIntensity: 0.7 })
-      );
+      const mesh = (global.WorldStreamer && WorldStreamer.projectilePool)
+        ? WorldStreamer.projectilePool.acquire(THREE, 0x365314)
+        : new THREE.Mesh(
+            new THREE.SphereGeometry(0.22, 8, 8),
+            new THREE.MeshStandardMaterial({ color: 0x365314, emissive: 0xef4444, emissiveIntensity: 0.7 })
+          );
       mesh.position.set(this.player.x, this.player.y + 1.5, this.player.z);
       this.scene.add(mesh);
       this.grenades.push({
@@ -1893,9 +1905,13 @@
         g.fuse -= dt;
         if (g.fuse <= 0) {
           this.createExplosion(g.mesh.position.x, g.mesh.position.y, g.mesh.position.z, 14, 210);
-          this.scene.remove(g.mesh);
-          if (g.mesh.geometry) g.mesh.geometry.dispose();
-          if (g.mesh.material) g.mesh.material.dispose();
+          if (global.WorldStreamer && WorldStreamer.projectilePool) {
+            WorldStreamer.projectilePool.release(g.mesh);
+          } else {
+            this.scene.remove(g.mesh);
+            if (g.mesh.geometry) g.mesh.geometry.dispose();
+            if (g.mesh.material) g.mesh.material.dispose();
+          }
           this.grenades.splice(i, 1);
         }
       }
@@ -2840,9 +2856,10 @@
             ? this.cloud.getConflictDiffPreview()
             : null;
           if (diff) {
+            const esc = (s) => String(s == null ? '' : s).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;');
             diffEl.innerHTML =
-              `<div style="background:rgba(15,23,42,0.65);padding:4px 6px;border-radius:4px;"><b>📱 Local</b><br>Cash: $${diff.local.cash.toLocaleString()} · Lv.${diff.local.level}<br>Parts: ${diff.local.completedParts} · Garage: Lv.${diff.local.garageLevel}<br><span style="opacity:0.75">${diff.local.updatedAt}</span></div>` +
-              `<div style="background:rgba(15,23,42,0.65);padding:4px 6px;border-radius:4px;"><b>☁️ Cloud</b><br>Cash: $${diff.cloud.cash.toLocaleString()} · Lv.${diff.cloud.level}<br>Parts: ${diff.cloud.completedParts} · Garage: Lv.${diff.cloud.garageLevel}<br><span style="opacity:0.75">${diff.cloud.updatedAt}</span></div>`;
+              `<div style="background:rgba(15,23,42,0.65);padding:4px 6px;border-radius:4px;"><b>📱 Local</b><br>Cash: $${Number(diff.local.cash || 0).toLocaleString()} · Lv.${Number(diff.local.level || 1)}<br>Parts: ${Number(diff.local.completedParts || 0)} · Garage: Lv.${Number(diff.local.garageLevel || 1)}<br><span style="opacity:0.75">${esc(diff.local.updatedAt)}</span></div>` +
+              `<div style="background:rgba(15,23,42,0.65);padding:4px 6px;border-radius:4px;"><b>☁️ Cloud</b><br>Cash: $${Number(diff.cloud.cash || 0).toLocaleString()} · Lv.${Number(diff.cloud.level || 1)}<br>Parts: ${Number(diff.cloud.completedParts || 0)} · Garage: Lv.${Number(diff.cloud.garageLevel || 1)}<br><span style="opacity:0.75">${esc(diff.cloud.updatedAt)}</span></div>`;
           } else {
             diffEl.innerHTML = '';
           }

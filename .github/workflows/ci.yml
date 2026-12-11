@@ -35,7 +35,8 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install -r backend/requirements-dev.txt -r bot/requirements.txt
+          pip install -r backend/requirements-dev.txt -r bot/requirements.txt playwright
+          playwright install chromium
 
       - name: Run Phase 0 frontend static & regression checks
         run: |

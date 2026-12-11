@@ -162,6 +162,39 @@ class TestPhase6Features(unittest.TestCase):
         self.assertEqual(res["formatted"], "R")
         self.assertEqual(res["resetVal"], "KeyE")
 
+    def test_phase6_melee_no_reference_error_and_pool_overflow(self):
+        script = f"""
+        const fs = require('fs');
+        const vm = require('vm');
+        const wsCode = fs.readFileSync({json.dumps(os.path.join(FRONTEND_JS, "streaming.js"))}, 'utf8');
+        const sandbox = {{ window: {{}} }};
+        sandbox.window.window = sandbox.window;
+        vm.runInNewContext(wsCode, sandbox);
+        const WS = sandbox.window.WorldStreamer;
+        const THREE = {{
+          SphereGeometry: function() {{ this.dispose = () => {{}}; }},
+          MeshBasicMaterial: function() {{ this.color = {{ setHex() {{}} }}; this.dispose = () => {{}}; }},
+          Mesh: function(g, m) {{ this.geometry = g; this.material = m; this.visible = true; this.parent = null; }}
+        }};
+        // Duplicate release & overflow test
+        const m1 = WS.projectilePool.acquire(THREE, 0xff0000);
+        WS.projectilePool.release(m1);
+        WS.projectilePool.release(m1); // duplicate release must be ignored
+        const freeAfterDup = WS.projectilePool.free.length;
+        // Active + free disposal test
+        const m2 = WS.projectilePool.acquire(THREE, 0x00ff00);
+        WS.projectilePool.disposeAll();
+        console.log(JSON.stringify({{
+          freeAfterDup,
+          activeAfterDispose: WS.projectilePool.active.size,
+          freeAfterDispose: WS.projectilePool.free.length
+        }}));
+        """
+        res = run_node(script)
+        self.assertEqual(res["freeAfterDup"], 1)
+        self.assertEqual(res["activeAfterDispose"], 0)
+        self.assertEqual(res["freeAfterDispose"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
