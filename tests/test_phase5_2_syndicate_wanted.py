@@ -254,6 +254,29 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
         # Replay does not award duplicate reputation
         self.assertIsNone(app_main.syndicate_service.record_trusted_contribution(self.u3, "campaign_clear", "ev_nomem_1"))
 
+    def test_leaderboard_and_malformed_timestamp_consistency(self):
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with app_main.db.connect() as conn:
+            conn.execute(
+                "INSERT INTO wanted_records (user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at) VALUES (?, 1, 25, 500, 'noticed', NULL, ?)",
+                (self.u1, now_iso),
+            )
+            conn.execute(
+                "INSERT INTO wanted_records (user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at) VALUES (?, 1, 25, 500, 'noticed', NULL, 'not-a-timestamp')",
+                (self.u2,),
+            )
+
+        # Malformed timestamp recovers safely
+        w_mal = app_main.wanted_service.get_wanted_status(self.u2)
+        self.assertEqual(w_mal["wanted_level"], 1)
+
+        # After 2h (-20 heat -> 5 heat -> wanted_level 0), both status and leaderboard exclude u1
+        two_hours = datetime.now(timezone.utc) + timedelta(hours=2)
+        with mock.patch("syndicate_wanted._utc_now", return_value=two_hours):
+            self.assertEqual(app_main.wanted_service.get_wanted_status(self.u1)["wanted_level"], 0)
+            lb_ids = [t["user_id"] for t in app_main.wanted_service.list_wanted()]
+            self.assertNotIn(self.u1, lb_ids)
+
 
 if __name__ == "__main__":
     unittest.main()

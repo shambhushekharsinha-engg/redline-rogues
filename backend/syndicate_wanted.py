@@ -453,44 +453,71 @@ class WantedService:
         logger.info("wanted_incident_recorded user_id=%s type=%s level=%s", user_id, incident_type, lvl)
         return {"user_id": user_id, "wanted_level": lvl, "heat_points": new_heat, "bounty_amount": bounty, "status": status_lbl, "expires_at": exp}
 
+    def _compute_decayed_row(self, row: Any, now_dt: datetime) -> tuple[Dict[str, Any], bool, str]:
+        heat = int(row["heat_points"])
+        malformed = False
+        try:
+            updated_dt = _parse_iso(row["updated_at"]) or now_dt
+        except ValueError:
+            logger.warning("wanted_malformed_timestamp user_id=%s", row["user_id"])
+            updated_dt = now_dt
+            malformed = True
+        elapsed_sec = max(0.0, (now_dt - updated_dt).total_seconds())
+        intervals = int(elapsed_sec // WANTED_DECAY_INTERVAL_SEC)
+        if (intervals > 0 and heat > 0) or malformed:
+            new_heat = max(0, heat - intervals * WANTED_DECAY_AMOUNT) if not malformed else heat
+            lvl, bounty, status_lbl = _compute_wanted_state(new_heat)
+            new_updated = _utc_iso(now_dt if malformed else updated_dt + timedelta(seconds=intervals * WANTED_DECAY_INTERVAL_SEC))
+            return (
+                {
+                    "user_id": row["user_id"],
+                    "wanted_level": lvl,
+                    "heat_points": new_heat,
+                    "bounty_amount": bounty,
+                    "status": status_lbl,
+                    "expires_at": row["expires_at"],
+                },
+                True,
+                new_updated,
+            )
+        return dict(row), False, row["updated_at"]
+
     def get_wanted_status(self, user_id: str) -> Dict[str, Any]:
         now_dt = _utc_now()
         with self.db.connect() as conn:
             row = conn.execute("SELECT * FROM wanted_records WHERE user_id = ?", (user_id,)).fetchone()
             if not row:
                 return {"user_id": user_id, "wanted_level": 0, "heat_points": 0, "bounty_amount": 0, "status": "clean", "expires_at": None}
-            heat = int(row["heat_points"])
-            try:
-                updated_dt = _parse_iso(row["updated_at"]) or now_dt
-            except ValueError:
-                updated_dt = now_dt
-            elapsed_sec = max(0.0, (now_dt - updated_dt).total_seconds())
-            intervals = int(elapsed_sec // WANTED_DECAY_INTERVAL_SEC)
-            if intervals > 0 and heat > 0:
-                new_heat = max(0, heat - intervals * WANTED_DECAY_AMOUNT)
-                lvl, bounty, status_lbl = _compute_wanted_state(new_heat)
-                new_updated = _utc_iso(updated_dt + timedelta(seconds=intervals * WANTED_DECAY_INTERVAL_SEC))
+            decayed, changed, new_updated = self._compute_decayed_row(row, now_dt)
+            if changed:
                 cur = conn.execute(
                     """UPDATE wanted_records
                        SET wanted_level = ?, heat_points = ?, bounty_amount = ?, status = ?, updated_at = ?
                        WHERE user_id = ? AND updated_at = ?""",
-                    (lvl, new_heat, bounty, status_lbl, new_updated, user_id, row["updated_at"]),
+                    (decayed["wanted_level"], decayed["heat_points"], decayed["bounty_amount"], decayed["status"], new_updated, user_id, row["updated_at"]),
                 )
                 if cur.rowcount == 1:
-                    return {"user_id": user_id, "wanted_level": lvl, "heat_points": new_heat, "bounty_amount": bounty, "status": status_lbl, "expires_at": row["expires_at"]}
+                    return decayed
                 reread = conn.execute("SELECT * FROM wanted_records WHERE user_id = ?", (user_id,)).fetchone()
                 return dict(reread) if reread else {"user_id": user_id, "wanted_level": 0, "heat_points": 0, "bounty_amount": 0, "status": "clean", "expires_at": None}
-            return dict(row)
+            return decayed
 
     def list_wanted(self, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
+        now_dt = _utc_now()
         with self.db.connect() as conn:
             rows = conn.execute(
                 """SELECT user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at
-                   FROM wanted_records WHERE wanted_level > 0
-                   ORDER BY bounty_amount DESC, wanted_level DESC LIMIT ? OFFSET ?""",
-                (max(1, min(100, limit)), max(0, offset)),
+                   FROM wanted_records WHERE wanted_level > 0"""
             ).fetchall()
-        return [dict(r) for r in rows]
+        active = []
+        for r in rows:
+            decayed, _, _ = self._compute_decayed_row(r, now_dt)
+            if int(decayed["wanted_level"]) > 0:
+                active.append(decayed)
+        active.sort(key=lambda x: (int(x["bounty_amount"]), int(x["wanted_level"])), reverse=True)
+        off = max(0, offset)
+        lim = max(1, min(100, limit))
+        return active[off : off + lim]
 
 
 class BountyService:
