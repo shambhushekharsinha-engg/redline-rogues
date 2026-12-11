@@ -528,6 +528,8 @@ class WantedService:
         with self.db.connect() as conn:
             if getattr(self.db, "dialect", "sqlite") == "postgres":
                 conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            elif not getattr(getattr(conn, "_conn", None), "in_transaction", False):
+                conn.execute("BEGIN DEFERRED")
             while True:
                 batch = conn.execute(
                     """SELECT user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at
