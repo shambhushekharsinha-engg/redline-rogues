@@ -445,6 +445,16 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
         self.assertFalse(rep["ok"])
         self.assertIn("inconsistent_leader:syn_broken", rep["violations"])
 
+        # Simulate legacy orphaned wanted_records row (with FK temporarily off) and verify detection without mutating
+        with app_main.db.connect() as conn:
+            conn.execute("PRAGMA foreign_keys = OFF")
+            conn.execute(
+                "INSERT INTO wanted_records (user_id, wanted_level, heat_points, bounty_amount, status, updated_at) VALUES ('ghost_user', 1, 20, 250, 'noticed', '2026-01-01T00:00:00Z')"
+            )
+            conn.execute("PRAGMA foreign_keys = ON")
+        rep2 = validate_phase52_integrity(app_main.db)
+        self.assertIn("orphaned_wanted:1", rep2["violations"])
+
 
 if __name__ == "__main__":
     unittest.main()

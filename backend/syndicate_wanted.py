@@ -667,17 +667,28 @@ def validate_phase52_integrity(db: Any) -> Dict[str, Any]:
         bad_leaders = conn.execute(
             """SELECT s.syndicate_id FROM syndicates s
                WHERE s.status = 'active' AND (
-                 SELECT COUNT(*) FROM syndicate_members m
-                 WHERE m.syndicate_id = s.syndicate_id AND m.role = 'leader' AND m.status = 'active' AND m.user_id = s.leader_id
-               ) <> 1"""
+                 (SELECT COUNT(*) FROM syndicate_members m
+                  WHERE m.syndicate_id = s.syndicate_id AND m.role = 'leader' AND m.status = 'active') <> 1
+                 OR
+                 (SELECT COUNT(*) FROM syndicate_members m
+                  WHERE m.syndicate_id = s.syndicate_id AND m.role = 'leader' AND m.status = 'active' AND m.user_id = s.leader_id) <> 1
+               )"""
         ).fetchall()
         for r in bad_leaders:
             violations.append(f"inconsistent_leader:{r['syndicate_id']}")
-        orphans = conn.execute(
-            """SELECT COUNT(*) AS c FROM syndicate_members m
-               WHERE NOT EXISTS (SELECT 1 FROM syndicates s WHERE s.syndicate_id = m.syndicate_id)
-                  OR NOT EXISTS (SELECT 1 FROM users u WHERE u.user_id = m.user_id)"""
-        ).fetchone()["c"]
-        if int(orphans) > 0:
-            violations.append(f"orphaned_members:{int(orphans)}")
+
+        orphan_checks = [
+            ("orphaned_members", "SELECT COUNT(*) AS c FROM syndicate_members m WHERE NOT EXISTS (SELECT 1 FROM syndicates s WHERE s.syndicate_id = m.syndicate_id) OR NOT EXISTS (SELECT 1 FROM users u WHERE u.user_id = m.user_id)"),
+            ("orphaned_invites", "SELECT COUNT(*) AS c FROM syndicate_invites i WHERE NOT EXISTS (SELECT 1 FROM syndicates s WHERE s.syndicate_id = i.syndicate_id) OR NOT EXISTS (SELECT 1 FROM users u WHERE u.user_id = i.target_user_id) OR NOT EXISTS (SELECT 1 FROM users u WHERE u.user_id = i.invited_by)"),
+            ("orphaned_activity", "SELECT COUNT(*) AS c FROM syndicate_activity a WHERE NOT EXISTS (SELECT 1 FROM syndicates s WHERE s.syndicate_id = a.syndicate_id) OR NOT EXISTS (SELECT 1 FROM users u WHERE u.user_id = a.actor_user_id)"),
+            ("orphaned_wanted", "SELECT COUNT(*) AS c FROM wanted_records w WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.user_id = w.user_id)"),
+            ("orphaned_incidents", "SELECT COUNT(*) AS c FROM crime_incidents c WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.user_id = c.user_id)"),
+            ("orphaned_contracts", "SELECT COUNT(*) AS c FROM bounty_contracts b WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.user_id = b.target_user_id) OR NOT EXISTS (SELECT 1 FROM users u WHERE u.user_id = b.hunter_user_id)"),
+            ("orphaned_receipts", "SELECT COUNT(*) AS c FROM bounty_claim_receipts r WHERE NOT EXISTS (SELECT 1 FROM bounty_contracts b WHERE b.contract_id = r.contract_id) OR NOT EXISTS (SELECT 1 FROM users u WHERE u.user_id = r.hunter_user_id) OR NOT EXISTS (SELECT 1 FROM users u WHERE u.user_id = r.target_user_id)"),
+            ("orphaned_events", "SELECT COUNT(*) AS c FROM gameplay_events e WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.user_id = e.user_id)"),
+        ]
+        for label, sql in orphan_checks:
+            cnt = int(conn.execute(sql).fetchone()["c"])
+            if cnt > 0:
+                violations.append(f"{label}:{cnt}")
     return {"ok": len(violations) == 0, "violations": violations}
