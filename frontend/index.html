@@ -126,6 +126,7 @@
           <button class="pill" id="nvgBtn" onclick="Game.toggleNVG()">🟢 NVG</button>
           <button class="pill desktop-only" id="lockMouseBtn" onclick="Game.togglePointerLock()">🔓 LOCK AIM [L]</button>
           <button class="pill" id="audioBtn" onclick="Game.toggleAudio()">🔊 SFX</button>
+          <button class="pill" id="settingsBtn" onclick="Game.toggleSettingsModal()">⚙️ SETTINGS</button>
         </div>
       </div>
       <div id="killfeed"></div>
@@ -347,6 +348,39 @@
   <script src="js/data.js"></script>
   <script src="js/streaming.js"></script>
   <script src="js/world.js"></script>
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-card settings-card">
+      <div class="modal-head">
+        <h2 id="settingsModalTitle">⚙️ SETTINGS &amp; KEYBINDS</h2>
+        <button class="pill" id="closeSettingsBtn" onclick="Game.toggleSettingsModal()">✕</button>
+      </div>
+      <div class="settings-section">
+        <h3>🔊 Audio Channels</h3>
+        <label class="slider-row"><span>Master Volume</span><input type="range" id="volMaster" min="0" max="100" value="85" oninput="Game.onAudioSlider('master', this.value)" /><span id="volMasterVal">85%</span></label>
+        <label class="slider-row"><span>SFX &amp; Weapons</span><input type="range" id="volSfx" min="0" max="100" value="90" oninput="Game.onAudioSlider('sfx', this.value)" /><span id="volSfxVal">90%</span></label>
+        <label class="slider-row"><span>Vehicle Engine</span><input type="range" id="volEngine" min="0" max="100" value="75" oninput="Game.onAudioSlider('engine', this.value)" /><span id="volEngineVal">75%</span></label>
+        <label class="slider-row"><span>Ambient &amp; Sirens</span><input type="range" id="volAmbient" min="0" max="100" value="65" oninput="Game.onAudioSlider('ambient', this.value)" /><span id="volAmbientVal">65%</span></label>
+      </div>
+      <div class="settings-section">
+        <h3>✨ Graphics &amp; Performance</h3>
+        <div class="settings-row">
+          <span>Quality Preset</span>
+          <button class="pill" id="settingsGfxBtn" onclick="Game.cycleGraphics(); Game.syncSettingsUI();">✨ ULTRA</button>
+        </div>
+        <label class="settings-row">
+          <span>Auto-Adapt Quality (&lt;24 FPS)</span>
+          <input type="checkbox" id="autoAdaptChk" checked onchange="Game.onAutoAdaptToggle(this.checked)" />
+        </label>
+      </div>
+      <div class="settings-section">
+        <div class="settings-head-row">
+          <h3>⌨️ Keybinds (Click to Rebind)</h3>
+          <button class="pill" id="resetKeybindsBtn" onclick="Game.resetKeybindsUI()">↺ Reset</button>
+        </div>
+        <div id="keybindGrid" class="keybind-grid"></div>
+      </div>
+    </div>
+  </div>
   <script src="js/entities.js"></script>
   <script src="js/controls.js"></script>
   <script src="js/missions.js"></script>

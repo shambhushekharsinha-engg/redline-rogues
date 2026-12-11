@@ -1,8 +1,25 @@
 (function(global) {
   'use strict';
 
+  const DEFAULT_KEYBINDS = {
+    interact: 'KeyE',
+    meleeOrRocket: 'KeyF',
+    slowMo: 'KeyQ',
+    grenade: 'KeyG',
+    nvg: 'KeyT',
+    cameraToggle: 'KeyP',
+    timeCycle: 'KeyN',
+    mapToggle: 'KeyM',
+    scopeToggle: 'KeyV',
+    crouchToggle: 'KeyC',
+    pointerLock: 'KeyL',
+    diagnostics: 'F3'
+  };
+
   const Input = {
     keys: {},
+    keybinds: { ...DEFAULT_KEYBINDS },
+    listeningAction: null,
     joyX: 0,
     joyY: 0,
     lookDX: 0,
@@ -19,6 +36,7 @@
     isTouch: false,
 
     init(canvas, callbacks) {
+      this.loadKeybinds();
       this.isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
       if (this.isTouch) {
         const tl = document.getElementById('touchLayer');
@@ -29,19 +47,31 @@
       window.addEventListener('keydown', e => {
         if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
         const code = e.code;
+        if (this.listeningAction) {
+          e.preventDefault();
+          if (code !== 'Escape') {
+            this.setKeybind(this.listeningAction, code);
+          }
+          const cb = this.onRebindComplete;
+          this.listeningAction = null;
+          this.onRebindComplete = null;
+          if (typeof cb === 'function') cb(code);
+          return;
+        }
         this.keys[code] = true;
-        if (code === 'KeyE') callbacks.onInteract();
-        if (code === 'KeyF') callbacks.onMeleeOrRocket();
-        if (code === 'KeyQ') callbacks.onSlowMo();
-        if (code === 'KeyG') callbacks.onGrenade();
-        if (code === 'KeyT') callbacks.onNVG();
-        if (code === 'KeyP') callbacks.onCameraToggle();
-        if (code === 'KeyN') callbacks.onTimeCycle();
-        if (code === 'KeyM') callbacks.onMapToggle();
-        if (code === 'KeyV') callbacks.onScopeToggle();
-        if (code === 'KeyC') callbacks.onCrouchToggle();
-        if (code === 'KeyL') callbacks.onPointerLockToggle();
-        if (code === 'F3') { e.preventDefault(); if (callbacks.onDiagnosticsToggle) callbacks.onDiagnosticsToggle(); }
+        const kb = this.keybinds;
+        if (code === kb.interact) callbacks.onInteract();
+        if (code === kb.meleeOrRocket) callbacks.onMeleeOrRocket();
+        if (code === kb.slowMo) callbacks.onSlowMo();
+        if (code === kb.grenade) callbacks.onGrenade();
+        if (code === kb.nvg) callbacks.onNVG();
+        if (code === kb.cameraToggle) callbacks.onCameraToggle();
+        if (code === kb.timeCycle) callbacks.onTimeCycle();
+        if (code === kb.mapToggle) callbacks.onMapToggle();
+        if (code === kb.scopeToggle) callbacks.onScopeToggle();
+        if (code === kb.crouchToggle) callbacks.onCrouchToggle();
+        if (code === kb.pointerLock) callbacks.onPointerLockToggle();
+        if (code === kb.diagnostics) { e.preventDefault(); if (callbacks.onDiagnosticsToggle) callbacks.onDiagnosticsToggle(); }
         if (code === 'Escape') callbacks.onEscape();
         if (code >= 'Digit1' && code <= 'Digit6') callbacks.onWeaponSelect(parseInt(code.slice(5), 10) - 1);
       });
@@ -239,7 +269,49 @@
     },
 
     isChopperDescending() {
-      return !!(this.keys['KeyC'] || this.touchDrift);
+      return !!(this.keys[this.keybinds.crouchToggle || 'KeyC'] || this.touchDrift);
+    },
+
+    loadKeybinds() {
+      try {
+        const raw = localStorage.getItem('rr_keybinds_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            for (const k of Object.keys(DEFAULT_KEYBINDS)) {
+              if (typeof parsed[k] === 'string' && parsed[k].length > 0 && parsed[k].length <= 24) {
+                this.keybinds[k] = parsed[k];
+              }
+            }
+          }
+        }
+      } catch (e) {}
+    },
+
+    setKeybind(action, code) {
+      if (!Object.prototype.hasOwnProperty.call(DEFAULT_KEYBINDS, action)) return false;
+      if (typeof code !== 'string' || !code || code.length > 24) return false;
+      this.keybinds[action] = code;
+      try { localStorage.setItem('rr_keybinds_v1', JSON.stringify(this.keybinds)); } catch (e) {}
+      return true;
+    },
+
+    resetKeybinds() {
+      this.keybinds = { ...DEFAULT_KEYBINDS };
+      try { localStorage.removeItem('rr_keybinds_v1'); } catch (e) {}
+    },
+
+    startRebind(action, onComplete) {
+      if (!Object.prototype.hasOwnProperty.call(DEFAULT_KEYBINDS, action)) return;
+      this.listeningAction = action;
+      this.onRebindComplete = onComplete || null;
+    },
+
+    formatKeyCode(code) {
+      if (!code) return '?';
+      if (code.startsWith('Key')) return code.slice(3);
+      if (code.startsWith('Digit')) return code.slice(5);
+      return code;
     },
 
     resetAll() {

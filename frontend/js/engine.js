@@ -743,7 +743,7 @@
     },
 
     createExplosion(x, y, z, radius, maxDmg) {
-      AudioFX.explosion();
+      AudioFX.playSpatialExplosion({ x, y, z });
       const sphere = new THREE.Mesh(
         new THREE.SphereGeometry(radius * 0.45, 14, 10),
         new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.85 })
@@ -1326,7 +1326,8 @@
       sl.target.position.set(p.x, 0, p.z);
       sl.target.updateMatrixWorld();
 
-      // Update Audio Engine
+      // Update Audio Engine & 3D Listener
+      AudioFX.updateListener(p.x, p.y + 1.7, p.z, p.yaw);
       const spdKmh = p.vehicle ? Math.abs(p.vehicle.speed) * 3.6 : 0;
       AudioFX.updateEngine(!!p.vehicle, spdKmh, Input.isJumpOrNitro() && p.nitro > 5, p.vehicle && p.vehicle.spec.isChopper, p.wanted, rawDt);
     },
@@ -2325,8 +2326,96 @@
     },
 
     toggleAudio() {
-      AudioFX.enabled = !AudioFX.enabled;
+      AudioFX.setEnabled(!AudioFX.enabled);
       document.getElementById('audioBtn').textContent = AudioFX.enabled ? '🔊 SFX' : '🔇 MUTE';
+    },
+
+    toggleSettingsModal() {
+      const modal = document.getElementById('settingsModal');
+      if (!modal) return;
+      const opening = modal.classList.contains('hidden');
+      modal.classList.toggle('hidden');
+      if (opening) {
+        this.syncSettingsUI();
+        if (AudioFX.uiClick) AudioFX.uiClick();
+      }
+    },
+
+    onAudioSlider(channel, val) {
+      const pct = Math.max(0, Math.min(100, Number(val) || 0));
+      AudioFX.setVolume(channel, pct / 100);
+      const labelMap = { master: 'volMasterVal', sfx: 'volSfxVal', engine: 'volEngineVal', ambient: 'volAmbientVal' };
+      const el = document.getElementById(labelMap[channel]);
+      if (el) el.textContent = `${Math.round(pct)}%`;
+    },
+
+    onAutoAdaptToggle(checked) {
+      if (global.WorldStreamer) global.WorldStreamer.autoAdaptEnabled = !!checked;
+    },
+
+    resetKeybindsUI() {
+      if (global.Input && typeof Input.resetKeybinds === 'function') {
+        Input.resetKeybinds();
+        this.syncSettingsUI();
+        if (AudioFX.uiSuccess) AudioFX.uiSuccess();
+      }
+    },
+
+    syncSettingsUI() {
+      const chs = [
+        ['master', 'volMaster', 'volMasterVal'],
+        ['sfx', 'volSfx', 'volSfxVal'],
+        ['engine', 'volEngine', 'volEngineVal'],
+        ['ambient', 'volAmbient', 'volAmbientVal']
+      ];
+      for (const [ch, inpId, valId] of chs) {
+        const pct = Math.round(AudioFX.getVolume(ch) * 100);
+        const inp = document.getElementById(inpId);
+        const val = document.getElementById(valId);
+        if (inp) inp.value = String(pct);
+        if (val) val.textContent = `${pct}%`;
+      }
+      const gfxBtn = document.getElementById('gfxBtn');
+      const sGfxBtn = document.getElementById('settingsGfxBtn');
+      if (gfxBtn && sGfxBtn) sGfxBtn.textContent = gfxBtn.textContent;
+      const chk = document.getElementById('autoAdaptChk');
+      if (chk && global.WorldStreamer) chk.checked = !!global.WorldStreamer.autoAdaptEnabled;
+
+      const grid = document.getElementById('keybindGrid');
+      if (grid && global.Input && Input.keybinds) {
+        const labels = {
+          interact: 'Interact / Enter',
+          meleeOrRocket: 'Melee / Rocket',
+          slowMo: 'Slow-Mo',
+          grenade: 'Grenade',
+          nvg: 'Night Vision',
+          cameraToggle: 'Camera Mode',
+          timeCycle: 'Time Cycle',
+          mapToggle: 'World Map',
+          scopeToggle: 'Scope / Aim',
+          crouchToggle: 'Crouch / Descend',
+          pointerLock: 'Lock Aim',
+          diagnostics: 'Diagnostics'
+        };
+        grid.innerHTML = '';
+        for (const [action, label] of Object.entries(labels)) {
+          const row = document.createElement('div');
+          row.className = 'keybind-item';
+          const span = document.createElement('span');
+          span.textContent = label;
+          const btn = document.createElement('button');
+          btn.className = 'keybind-btn';
+          btn.textContent = Input.formatKeyCode(Input.keybinds[action]);
+          btn.onclick = () => {
+            btn.classList.add('listening');
+            btn.textContent = '...';
+            Input.startRebind(action, () => this.syncSettingsUI());
+          };
+          row.appendChild(span);
+          row.appendChild(btn);
+          grid.appendChild(row);
+        }
+      }
     },
 
     toggleDiagnostics() {

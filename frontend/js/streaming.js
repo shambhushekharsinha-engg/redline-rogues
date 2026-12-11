@@ -215,9 +215,94 @@
       }
     },
 
+    // Phase 6.2: Geometry & Mesh Pooling for Projectiles and Dynamic NPCs
+    projectilePool: {
+      free: [],
+      maxSize: 96,
+      hits: 0,
+      misses: 0,
+      sharedGeo: null,
+      acquire(THREE, colorHex) {
+        if (!this.sharedGeo && THREE && THREE.SphereGeometry) {
+          this.sharedGeo = new THREE.SphereGeometry(0.16, 6, 6);
+        }
+        if (this.free.length > 0) {
+          this.hits++;
+          const mesh = this.free.pop();
+          mesh.visible = true;
+          if (mesh.material && mesh.material.color && colorHex != null) {
+            mesh.material.color.setHex(colorHex);
+          }
+          return mesh;
+        }
+        this.misses++;
+        if (!THREE || !THREE.Mesh) return null;
+        const mat = new THREE.MeshBasicMaterial({ color: colorHex || 0xfacc15 });
+        return new THREE.Mesh(this.sharedGeo, mat);
+      },
+      release(mesh) {
+        if (!mesh) return;
+        mesh.visible = false;
+        if (mesh.parent) mesh.parent.remove(mesh);
+        if (this.free.length < this.maxSize) {
+          this.free.push(mesh);
+        } else {
+          if (mesh.material && typeof mesh.material.dispose === 'function') mesh.material.dispose();
+        }
+      },
+      disposeAll() {
+        while (this.free.length > 0) {
+          const m = this.free.pop();
+          if (m && m.material && typeof m.material.dispose === 'function') m.material.dispose();
+        }
+        if (this.sharedGeo && typeof this.sharedGeo.dispose === 'function') {
+          this.sharedGeo.dispose();
+          this.sharedGeo = null;
+        }
+        this.hits = 0;
+        this.misses = 0;
+      }
+    },
+
+    npcPool: {
+      free: [],
+      maxSize: 32,
+      hits: 0,
+      misses: 0,
+      acquire(typeKey) {
+        const idx = this.free.findIndex(n => n.type === typeKey);
+        if (idx >= 0) {
+          this.hits++;
+          const npc = this.free.splice(idx, 1)[0];
+          if (npc.mesh) npc.mesh.visible = true;
+          return npc;
+        }
+        this.misses++;
+        return null;
+      },
+      release(npc) {
+        if (!npc) return;
+        if (npc.mesh) {
+          npc.mesh.visible = false;
+          if (npc.mesh.parent) npc.mesh.parent.remove(npc.mesh);
+        }
+        if (this.free.length < this.maxSize) {
+          this.free.push(npc);
+        }
+      },
+      disposeAll() {
+        this.free.length = 0;
+        this.hits = 0;
+        this.misses = 0;
+      }
+    },
+
     getDiagSummary() {
+      const pPool = this.projectilePool;
+      const nPool = this.npcPool;
       return `Chunks(250m): <b>${this.activeChunks}/${this.totalChunks}</b> | Instanced: <b>${this.totalInstancedObjects}</b> (${this.instancedBatches.length}b)<br>` +
-             `Culled: <b>${this.culledVehicles}</b> veh / <b>${this.culledNpcs}</b> npc | ColQ: <b>${this.lastColliderQueryCount}</b>`;
+             `Culled: <b>${this.culledVehicles}</b> veh / <b>${this.culledNpcs}</b> npc | ColQ: <b>${this.lastColliderQueryCount}</b><br>` +
+             `Pools: Proj(<b>${pPool.free.length}</b> free, ${pPool.hits}h/${pPool.misses}m) | NPC(<b>${nPool.free.length}</b> free, ${nPool.hits}h/${nPool.misses}m)`;
     }
   };
 

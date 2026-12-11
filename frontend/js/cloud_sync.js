@@ -374,6 +374,32 @@
       }, debounceMs);
     }
 
+    function getConflictDiffPreview() {
+      if (!state.conflictData || !state.conflictData.serverSave) return null;
+      const localSave = loadLocalSave() || {};
+      const serverSave = state.conflictData.serverSave || {};
+      const lp = localSave.player || localSave;
+      const sp = serverSave.player || serverSave;
+      const localParts = Array.isArray(localSave.completedParts) ? localSave.completedParts.length : 0;
+      const serverParts = Array.isArray(serverSave.completedParts) ? serverSave.completedParts.length : 0;
+      return {
+        local: {
+          cash: Number(lp.cash || 0),
+          level: Number(lp.level || 1),
+          completedParts: localParts,
+          garageLevel: Number(localSave.garageLevel || lp.garageLevel || 1),
+          updatedAt: localSave.savedAt || localSave.updatedAt || 'Local'
+        },
+        cloud: {
+          cash: Number(sp.cash || 0),
+          level: Number(sp.level || 1),
+          completedParts: serverParts,
+          garageLevel: Number(serverSave.garageLevel || sp.garageLevel || 1),
+          updatedAt: serverSave.updated_at || serverSave.savedAt || `v${state.conflictData.serverVersion || '?'}`
+        }
+      };
+    }
+
     function resolveConflictUseCloud() {
       if (!state.conflictData || !state.conflictData.serverSave) return false;
       applyCloudSave(state.conflictData.serverSave);
@@ -410,6 +436,7 @@
       scheduleSync,
       flushSync,
       resolveConflictUseCloud,
+      getConflictDiffPreview,
       resolveConflictUploadLocal,
     };
   }
