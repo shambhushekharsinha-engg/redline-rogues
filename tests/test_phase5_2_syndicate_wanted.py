@@ -308,6 +308,36 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
         self.assertEqual(sorted(outcomes), ["ok", "rejected"])
         self.assertTrue(app_main.syndicate_service.verify_leadership_invariant(syn_id))
 
+    def test_exact_leaderboard_pagination_with_stale_high_bounty_records(self):
+        now_dt = datetime.now(timezone.utc)
+        stale_iso = (now_dt - timedelta(hours=30)).isoformat()
+        fresh_iso = now_dt.isoformat()
+        with app_main.db.connect() as conn:
+            # 60 stale high-bounty records that have decayed to 0
+            for i in range(60):
+                conn.execute(
+                    "INSERT INTO wanted_records (user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at) VALUES (?, 5, 100, 9000, 'most_wanted', NULL, ?)",
+                    (f"stale_{i:02d}", stale_iso),
+                )
+            # 3 fresh lower-bounty records (including a tie)
+            conn.execute(
+                "INSERT INTO wanted_records (user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at) VALUES ('fresh_b', 1, 25, 500, 'noticed', NULL, ?)",
+                (fresh_iso,),
+            )
+            conn.execute(
+                "INSERT INTO wanted_records (user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at) VALUES ('fresh_a', 1, 25, 500, 'noticed', NULL, ?)",
+                (fresh_iso,),
+            )
+            conn.execute(
+                "INSERT INTO wanted_records (user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at) VALUES ('fresh_top', 2, 50, 1250, 'wanted', NULL, ?)",
+                (fresh_iso,),
+            )
+
+        page1 = [t["user_id"] for t in app_main.wanted_service.list_wanted(limit=2, offset=0)]
+        page2 = [t["user_id"] for t in app_main.wanted_service.list_wanted(limit=2, offset=2)]
+        self.assertEqual(page1, ["fresh_top", "fresh_a"])
+        self.assertEqual(page2, ["fresh_b"])
+
 
 if __name__ == "__main__":
     unittest.main()

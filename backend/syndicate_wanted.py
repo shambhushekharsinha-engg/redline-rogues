@@ -1,5 +1,6 @@
 """Phase 5.2 — Server-Authoritative Syndicate, Wanted & Bounty Services."""
 
+import heapq
 import json
 import logging
 import secrets
@@ -519,21 +520,32 @@ class WantedService:
         now_dt = _utc_now()
         off = max(0, offset)
         lim = max(1, min(100, limit))
-        fetch_cap = off + lim + 50
+        target_k = off + lim
+        # Bounded-memory streaming scan: keeps only top (offset + limit) decayed records
+        # Ranked by (-bounty_amount, -wanted_level, user_id) so ties break deterministically.
+        top_entries: List[tuple[tuple[int, int, str], Dict[str, Any]]] = []
+        last_uid = ""
         with self.db.connect() as conn:
-            rows = conn.execute(
-                """SELECT user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at
-                   FROM wanted_records WHERE wanted_level > 0
-                   ORDER BY bounty_amount DESC, wanted_level DESC LIMIT ?""",
-                (fetch_cap,),
-            ).fetchall()
-        active = []
-        for r in rows:
-            decayed, _, _ = self._compute_decayed_row(r, now_dt)
-            if int(decayed["wanted_level"]) > 0:
-                active.append(decayed)
-        active.sort(key=lambda x: (int(x["bounty_amount"]), int(x["wanted_level"])), reverse=True)
-        return active[off : off + lim]
+            while True:
+                batch = conn.execute(
+                    """SELECT user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at
+                       FROM wanted_records WHERE wanted_level > 0 AND user_id > ?
+                       ORDER BY user_id ASC LIMIT 200""",
+                    (last_uid,),
+                ).fetchall()
+                if not batch:
+                    break
+                last_uid = str(batch[-1]["user_id"])
+                for r in batch:
+                    decayed, _, _ = self._compute_decayed_row(r, now_dt)
+                    if int(decayed["wanted_level"]) <= 0:
+                        continue
+                    sort_key = (-int(decayed["bounty_amount"]), -int(decayed["wanted_level"]), str(decayed["user_id"]))
+                    top_entries.append((sort_key, decayed))
+                    if len(top_entries) > target_k * 2:
+                        top_entries = heapq.nsmallest(target_k, top_entries, key=lambda item: item[0])
+        top_entries = heapq.nsmallest(target_k, top_entries, key=lambda item: item[0])
+        return [item[1] for item in top_entries[off : off + lim]]
 
 
 class BountyService:
