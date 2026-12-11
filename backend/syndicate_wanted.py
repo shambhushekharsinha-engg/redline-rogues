@@ -355,6 +355,12 @@ class SyndicateService:
         with self.db.connect() as conn:
             if conn.execute("SELECT 1 FROM syndicate_activity WHERE idempotency_key = ?", (event_id,)).fetchone():
                 return None
+            mem = conn.execute(
+                "SELECT syndicate_id FROM syndicate_members WHERE user_id = ? AND status = 'active'",
+                (user_id,),
+            ).fetchone()
+            if not mem:
+                return None
             cur = conn.execute(
                 """UPDATE gameplay_events
                    SET consumed_for_syndicate = 1
@@ -363,12 +369,6 @@ class SyndicateService:
             )
             if cur.rowcount != 1:
                 raise PermissionError("Unverified or already-consumed gameplay event.")
-            mem = conn.execute(
-                "SELECT syndicate_id FROM syndicate_members WHERE user_id = ? AND status = 'active'",
-                (user_id,),
-            ).fetchone()
-            if not mem:
-                return None
             syn_id = mem["syndicate_id"]
             syn = conn.execute("SELECT reputation FROM syndicates WHERE syndicate_id = ?", (syn_id,)).fetchone()
             new_rep = int(syn["reputation"]) + int(rep_delta)

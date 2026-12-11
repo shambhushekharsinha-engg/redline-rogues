@@ -234,6 +234,25 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
             row = conn.execute("SELECT status FROM syndicate_invites WHERE invite_id = ?", (inv_exp["invite_id"],)).fetchone()
             self.assertEqual(row["status"], "expired")
 
+    def test_no_membership_preserves_event_for_later_syndicate_contribution(self):
+        with app_main.db.connect() as conn:
+            conn.execute(
+                "INSERT INTO gameplay_events (event_id, user_id, event_type, source_ref, created_at) VALUES (?, ?, 'campaign_clear', 'ch1_st1_p1', '2026-01-01T00:00:00Z')",
+                ("ev_nomem_1", self.u3),
+            )
+        # No active membership -> returns None and leaves event unconsumed
+        self.assertIsNone(app_main.syndicate_service.record_trusted_contribution(self.u3, "campaign_clear", "ev_nomem_1"))
+        with app_main.db.connect() as conn:
+            ev = conn.execute("SELECT consumed_for_syndicate FROM gameplay_events WHERE event_id = 'ev_nomem_1'").fetchone()
+            self.assertEqual(ev["consumed_for_syndicate"], 0)
+
+        # User creates a syndicate and reuses the unconsumed event
+        app_main.syndicate_service.create_syndicate(self.u3, "Solo Syndicate", "Test")
+        res = app_main.syndicate_service.record_trusted_contribution(self.u3, "campaign_clear", "ev_nomem_1")
+        self.assertEqual(res["reputation"], 50)
+        # Replay does not award duplicate reputation
+        self.assertIsNone(app_main.syndicate_service.record_trusted_contribution(self.u3, "campaign_clear", "ev_nomem_1"))
+
 
 if __name__ == "__main__":
     unittest.main()
