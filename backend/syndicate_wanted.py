@@ -658,3 +658,26 @@ class BountyService:
             )
         logger.info("bounty_claimed contract_id=%s hunter=%s payout=%s", contract_id, hunter_user_id, payout)
         return resp
+
+
+def validate_phase52_integrity(db: Any) -> Dict[str, Any]:
+    """Read-only validator for Phase 5.2 relational & leadership invariants."""
+    violations: List[str] = []
+    with db.connect() as conn:
+        bad_leaders = conn.execute(
+            """SELECT s.syndicate_id FROM syndicates s
+               WHERE s.status = 'active' AND (
+                 SELECT COUNT(*) FROM syndicate_members m
+                 WHERE m.syndicate_id = s.syndicate_id AND m.role = 'leader' AND m.status = 'active' AND m.user_id = s.leader_id
+               ) <> 1"""
+        ).fetchall()
+        for r in bad_leaders:
+            violations.append(f"inconsistent_leader:{r['syndicate_id']}")
+        orphans = conn.execute(
+            """SELECT COUNT(*) AS c FROM syndicate_members m
+               WHERE NOT EXISTS (SELECT 1 FROM syndicates s WHERE s.syndicate_id = m.syndicate_id)
+                  OR NOT EXISTS (SELECT 1 FROM users u WHERE u.user_id = m.user_id)"""
+        ).fetchone()["c"]
+        if int(orphans) > 0:
+            violations.append(f"orphaned_members:{int(orphans)}")
+    return {"ok": len(violations) == 0, "violations": violations}

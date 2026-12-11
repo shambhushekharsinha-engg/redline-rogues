@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 import main as app_main  # noqa: E402
 from auth import create_token  # noqa: E402
 from database import Database  # noqa: E402
-from syndicate_wanted import BountyService, CombatEvidenceVerifier, SyndicateService, WantedService  # noqa: E402
+from syndicate_wanted import BountyService, CombatEvidenceVerifier, SyndicateService, WantedService, validate_phase52_integrity  # noqa: E402
 
 
 class _FakeTrustedCombatVerifier(CombatEvidenceVerifier):
@@ -433,6 +433,17 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
                     "INSERT INTO bounty_contracts (contract_id, target_user_id, hunter_user_id, offered_bounty, status, created_at, expires_at) VALUES ('b_self', ?, ?, 100, 'active', '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z')",
                     (self.u1, self.u1),
                 )
+
+    def test_validate_phase52_integrity_detects_violations_without_mutating(self):
+        self.assertTrue(validate_phase52_integrity(app_main.db)["ok"])
+        with app_main.db.connect() as conn:
+            conn.execute(
+                "INSERT INTO syndicates (syndicate_id, name, name_norm, description, leader_id, status, level, reputation, member_capacity, created_at, updated_at) VALUES ('syn_broken', 'Broken', 'broken', '', ?, 'active', 1, 0, 20, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+                (self.u1,),
+            )
+        rep = validate_phase52_integrity(app_main.db)
+        self.assertFalse(rep["ok"])
+        self.assertIn("inconsistent_leader:syn_broken", rep["violations"])
 
 
 if __name__ == "__main__":
