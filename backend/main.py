@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from anti_bot import audit_run_telemetry, generate_visual_captcha, issue_run_token, verify_run_token
 from progression import check_mission_eligibility
+from syndicate_wanted import BountyService, SyndicateService, WantedService
 from cloud_save_sqlite import CloudSaveError, SQLiteCloudSaveStore
 from refresh_sessions import RefreshSessionError, RefreshSessionStore
 from auth import (
@@ -57,6 +58,9 @@ app.add_middleware(
 )
 
 db = Database()
+syndicate_service = SyndicateService(db)
+wanted_service = WantedService(db)
+bounty_service = BountyService(db, wanted_service)
 cloud_save_store = SQLiteCloudSaveStore(db._target)
 refresh_store = RefreshSessionStore(db._target)
 campaign = CampaignStore()
@@ -1153,3 +1157,159 @@ if FRONTEND_DIR.exists():
     @app.get("/sw.js")
     def serve_sw():
         return FileResponse(str(FRONTEND_DIR / "sw.js"), media_type="application/javascript")
+
+
+# ---------------- Phase 5.2: Syndicate, Wanted & Bounty APIs ----------------
+class CreateSyndicateReq(BaseModel):
+    name: str
+    description: str = ""
+
+
+class InviteMemberReq(BaseModel):
+    target_user_id: str
+    ttl_hours: int = 48
+
+
+class TransferLeadershipReq(BaseModel):
+    new_leader_id: str
+
+
+class AcceptBountyReq(BaseModel):
+    target_user_id: str
+
+
+class ClaimBountyReq(BaseModel):
+    combat_evidence: Optional[str] = None
+
+
+def _handle_domain_err(exc: Exception) -> None:
+    if isinstance(exc, LookupError):
+        raise HTTPException(status_code=404, detail=str(exc))
+    if isinstance(exc, PermissionError):
+        raise HTTPException(status_code=403, detail=str(exc))
+    if isinstance(exc, ValueError):
+        raise HTTPException(status_code=400, detail=str(exc))
+    raise exc
+
+
+@app.post("/api/syndicates")
+def api_create_syndicate(req: CreateSyndicateReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        return syndicate_service.create_syndicate(user_id, req.name, req.description)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.get("/api/syndicates/{syndicate_id}")
+def api_get_syndicate(syndicate_id: str, user_id: str = Depends(get_current_user_id)):
+    try:
+        return syndicate_service.get_syndicate(syndicate_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.get("/api/syndicates/{syndicate_id}/members")
+def api_list_syndicate_members(syndicate_id: str, limit: int = 50, offset: int = 0, user_id: str = Depends(get_current_user_id)):
+    return {"members": syndicate_service.list_members(syndicate_id, limit=limit, offset=offset)}
+
+
+@app.post("/api/syndicates/{syndicate_id}/invites")
+def api_invite_member(syndicate_id: str, req: InviteMemberReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        return syndicate_service.invite_member(syndicate_id, user_id, req.target_user_id, ttl_hours=req.ttl_hours)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.post("/api/syndicates/invites/{invite_id}/accept")
+def api_accept_invite(invite_id: str, user_id: str = Depends(get_current_user_id)):
+    try:
+        return syndicate_service.accept_invite(invite_id, user_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.post("/api/syndicates/invites/{invite_id}/reject")
+def api_reject_invite(invite_id: str, user_id: str = Depends(get_current_user_id)):
+    try:
+        return syndicate_service.reject_invite(invite_id, user_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.delete("/api/syndicates/invites/{invite_id}")
+def api_cancel_invite(invite_id: str, user_id: str = Depends(get_current_user_id)):
+    try:
+        return syndicate_service.cancel_invite(invite_id, user_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.post("/api/syndicates/{syndicate_id}/leave")
+def api_leave_syndicate(syndicate_id: str, user_id: str = Depends(get_current_user_id)):
+    try:
+        return syndicate_service.leave_syndicate(syndicate_id, user_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.post("/api/syndicates/{syndicate_id}/members/{player_id}/kick")
+def api_kick_member(syndicate_id: str, player_id: str, user_id: str = Depends(get_current_user_id)):
+    try:
+        return syndicate_service.kick_member(syndicate_id, user_id, player_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.post("/api/syndicates/{syndicate_id}/leadership/transfer")
+def api_transfer_leadership(syndicate_id: str, req: TransferLeadershipReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        return syndicate_service.transfer_leadership(syndicate_id, user_id, req.new_leader_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.get("/api/syndicates/{syndicate_id}/activity")
+def api_list_syndicate_activity(syndicate_id: str, limit: int = 50, offset: int = 0, user_id: str = Depends(get_current_user_id)):
+    return {"activity": syndicate_service.list_activity(syndicate_id, limit=limit, offset=offset)}
+
+
+@app.get("/api/wanted")
+def api_list_wanted(limit: int = 50, offset: int = 0, user_id: str = Depends(get_current_user_id)):
+    return {"targets": wanted_service.list_wanted(limit=limit, offset=offset)}
+
+
+@app.get("/api/wanted/me")
+def api_wanted_me(user_id: str = Depends(get_current_user_id)):
+    return wanted_service.get_wanted_status(user_id)
+
+
+@app.get("/api/wanted/{player_id}")
+def api_wanted_player(player_id: str, user_id: str = Depends(get_current_user_id)):
+    return wanted_service.get_wanted_status(player_id)
+
+
+@app.get("/api/bounties")
+def api_list_bounties(limit: int = 50, offset: int = 0, user_id: str = Depends(get_current_user_id)):
+    return {"targets": wanted_service.list_wanted(limit=limit, offset=offset)}
+
+
+@app.post("/api/bounties/accept")
+def api_accept_bounty(req: AcceptBountyReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        return bounty_service.accept_contract(user_id, req.target_user_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.get("/api/bounties/my-contracts")
+def api_my_bounties(limit: int = 50, offset: int = 0, user_id: str = Depends(get_current_user_id)):
+    return {"contracts": bounty_service.list_my_contracts(user_id, limit=limit, offset=offset)}
+
+
+@app.post("/api/bounties/{contract_id}/claim")
+def api_claim_bounty(contract_id: str, req: ClaimBountyReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        return bounty_service.claim_contract(contract_id, user_id, req.combat_evidence)
+    except Exception as exc:
+        _handle_domain_err(exc)

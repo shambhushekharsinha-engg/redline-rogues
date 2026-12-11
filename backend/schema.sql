@@ -247,3 +247,100 @@ CREATE TABLE IF NOT EXISTS completion_receipts (
     response_json TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+
+-- ---------------- Phase 5.2: Syndicate & Wanted System ----------------
+
+CREATE TABLE IF NOT EXISTS syndicates (
+    syndicate_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    name_norm TEXT UNIQUE NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    leader_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    level INTEGER NOT NULL DEFAULT 1,
+    reputation INTEGER NOT NULL DEFAULT 0,
+    member_capacity INTEGER NOT NULL DEFAULT 20,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS syndicate_members (
+    syndicate_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'member',
+    status TEXT NOT NULL DEFAULT 'active',
+    contribution_rep INTEGER NOT NULL DEFAULT 0,
+    joined_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (syndicate_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_syndicate_members_user_status ON syndicate_members(user_id, status);
+
+CREATE TABLE IF NOT EXISTS syndicate_invites (
+    invite_id TEXT PRIMARY KEY,
+    syndicate_id TEXT NOT NULL,
+    target_user_id TEXT NOT NULL,
+    invited_by TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    responded_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_syndicate_invites_target ON syndicate_invites(target_user_id, status);
+
+CREATE TABLE IF NOT EXISTS syndicate_activity (
+    activity_id TEXT PRIMARY KEY,
+    syndicate_id TEXT NOT NULL,
+    actor_user_id TEXT NOT NULL,
+    activity_type TEXT NOT NULL,
+    rep_delta INTEGER NOT NULL DEFAULT 0,
+    details TEXT NOT NULL DEFAULT '',
+    idempotency_key TEXT UNIQUE,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS wanted_records (
+    user_id TEXT PRIMARY KEY,
+    wanted_level INTEGER NOT NULL DEFAULT 0,
+    heat_points INTEGER NOT NULL DEFAULT 0,
+    bounty_amount INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'clean',
+    expires_at TEXT,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS crime_incidents (
+    incident_id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    incident_type TEXT NOT NULL,
+    severity INTEGER NOT NULL,
+    bounty_delta INTEGER NOT NULL,
+    ref_id TEXT UNIQUE NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS bounty_contracts (
+    contract_id TEXT PRIMARY KEY,
+    target_user_id TEXT NOT NULL,
+    hunter_user_id TEXT NOT NULL,
+    offered_bounty INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    evidence_ref TEXT UNIQUE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    claimed_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_bounty_contracts_hunter ON bounty_contracts(hunter_user_id, target_user_id, status);
+
+CREATE TABLE IF NOT EXISTS bounty_claim_receipts (
+    contract_id TEXT PRIMARY KEY,
+    hunter_user_id TEXT NOT NULL,
+    target_user_id TEXT NOT NULL,
+    payout_coins INTEGER NOT NULL,
+    evidence_ref TEXT NOT NULL,
+    response_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
