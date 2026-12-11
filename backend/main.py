@@ -1210,7 +1210,10 @@ def api_get_syndicate(syndicate_id: str, user_id: str = Depends(get_current_user
 
 @app.get("/api/syndicates/{syndicate_id}/members")
 def api_list_syndicate_members(syndicate_id: str, limit: int = 50, offset: int = 0, user_id: str = Depends(get_current_user_id)):
-    return {"members": syndicate_service.list_members(syndicate_id, limit=limit, offset=offset)}
+    try:
+        return {"members": syndicate_service.list_members(syndicate_id, user_id, limit=limit, offset=offset)}
+    except Exception as exc:
+        _handle_domain_err(exc)
 
 
 @app.post("/api/syndicates/{syndicate_id}/invites")
@@ -1271,7 +1274,10 @@ def api_transfer_leadership(syndicate_id: str, req: TransferLeadershipReq, user_
 
 @app.get("/api/syndicates/{syndicate_id}/activity")
 def api_list_syndicate_activity(syndicate_id: str, limit: int = 50, offset: int = 0, user_id: str = Depends(get_current_user_id)):
-    return {"activity": syndicate_service.list_activity(syndicate_id, limit=limit, offset=offset)}
+    try:
+        return {"activity": syndicate_service.list_activity(syndicate_id, user_id, limit=limit, offset=offset)}
+    except Exception as exc:
+        _handle_domain_err(exc)
 
 
 @app.get("/api/wanted")

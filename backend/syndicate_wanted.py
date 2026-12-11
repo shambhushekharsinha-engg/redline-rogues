@@ -26,6 +26,26 @@ INCIDENT_RULES = {
 
 SYNDICATE_LEVEL_STEP = 500
 
+TRUSTED_CONTRIBUTION_RULES = {
+    "heist_assist": 150,
+    "campaign_clear": 50,
+    "syndicate_op": 200,
+}
+
+
+class CombatEvidenceVerifier:
+    """Trusted server-side PvP combat evidence verification interface."""
+
+    def verify(self, evidence_ref: Optional[str], hunter_user_id: str, target_user_id: str, contract_id: str) -> bool:
+        raise NotImplementedError
+
+
+class DisabledCombatEvidenceVerifier(CombatEvidenceVerifier):
+    """Fail-closed default verifier when no live PvP combat emitter is integrated."""
+
+    def verify(self, evidence_ref: Optional[str], hunter_user_id: str, target_user_id: str, contract_id: str) -> bool:
+        return False
+
 
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
@@ -103,8 +123,14 @@ class SyndicateService:
         out["member_count"] = int(cnt)
         return out
 
-    def list_members(self, syndicate_id: str, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
+    def list_members(self, syndicate_id: str, actor_user_id: str, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
         with self.db.connect() as conn:
+            actor = conn.execute(
+                "SELECT status FROM syndicate_members WHERE syndicate_id = ? AND user_id = ?",
+                (syndicate_id, actor_user_id),
+            ).fetchone()
+            if not actor or actor["status"] != "active":
+                raise PermissionError("Only active syndicate members can view the member list.")
             rows = conn.execute(
                 """SELECT syndicate_id, user_id, role, status, contribution_rep, joined_at, updated_at
                    FROM syndicate_members WHERE syndicate_id = ? AND status = 'active'
@@ -290,12 +316,15 @@ class SyndicateService:
         logger.info("syndicate_leadership_transferred syndicate_id=%s new_leader=%s", syndicate_id, new_leader_id)
         return {"syndicate_id": syndicate_id, "leader_id": new_leader_id}
 
-    def record_contribution(self, user_id: str, rep_delta: int, activity_type: str, idempotency_key: str) -> Optional[Dict[str, Any]]:
-        if rep_delta <= 0:
-            return None
+    def record_trusted_contribution(self, user_id: str, event_type: str, event_id: str) -> Optional[Dict[str, Any]]:
+        rep_delta = TRUSTED_CONTRIBUTION_RULES.get(event_type)
+        if rep_delta is None or rep_delta <= 0:
+            raise ValueError("Unsupported trusted contribution event type.")
+        if not event_id or not event_id.strip():
+            raise ValueError("Trusted gameplay event_id is required.")
         now = _utc_iso()
         with self.db.connect() as conn:
-            if conn.execute("SELECT 1 FROM syndicate_activity WHERE idempotency_key = ?", (idempotency_key,)).fetchone():
+            if conn.execute("SELECT 1 FROM syndicate_activity WHERE idempotency_key = ?", (event_id,)).fetchone():
                 return None
             mem = conn.execute(
                 "SELECT syndicate_id FROM syndicate_members WHERE user_id = ? AND status = 'active'",
@@ -318,12 +347,18 @@ class SyndicateService:
             conn.execute(
                 """INSERT INTO syndicate_activity (activity_id, syndicate_id, actor_user_id, activity_type, rep_delta, details, idempotency_key, created_at)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                (f"act_{secrets.token_hex(8)}", syn_id, user_id, activity_type, int(rep_delta), "", idempotency_key, now),
+                (f"act_{secrets.token_hex(8)}", syn_id, user_id, event_type, int(rep_delta), "", event_id, now),
             )
         return {"syndicate_id": syn_id, "reputation": new_rep, "level": new_lvl}
 
-    def list_activity(self, syndicate_id: str, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
+    def list_activity(self, syndicate_id: str, actor_user_id: str, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
         with self.db.connect() as conn:
+            actor = conn.execute(
+                "SELECT status FROM syndicate_members WHERE syndicate_id = ? AND user_id = ?",
+                (syndicate_id, actor_user_id),
+            ).fetchone()
+            if not actor or actor["status"] != "active":
+                raise PermissionError("Only active syndicate members can view syndicate activity.")
             rows = conn.execute(
                 """SELECT activity_id, syndicate_id, actor_user_id, activity_type, rep_delta, details, created_at
                    FROM syndicate_activity WHERE syndicate_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?""",
@@ -398,9 +433,10 @@ class WantedService:
 
 
 class BountyService:
-    def __init__(self, db: Any, wanted: WantedService):
+    def __init__(self, db: Any, wanted: WantedService, combat_verifier: Optional[CombatEvidenceVerifier] = None):
         self.db = db
         self.wanted = wanted
+        self.combat_verifier = combat_verifier or DisabledCombatEvidenceVerifier()
 
     def accept_contract(self, hunter_user_id: str, target_user_id: str) -> Dict[str, Any]:
         if hunter_user_id == target_user_id:
@@ -436,8 +472,6 @@ class BountyService:
         return [dict(r) for r in rows]
 
     def claim_contract(self, contract_id: str, hunter_user_id: str, combat_evidence: Optional[str]) -> Dict[str, Any]:
-        if not combat_evidence or not combat_evidence.startswith("pvp_verified_"):
-            raise ValueError("Bounty settlement gated: server-verifiable PvP combat evidence is required.")
         now_dt = _utc_now()
         now = _utc_iso(now_dt)
         with self.db.connect() as conn:
@@ -461,6 +495,8 @@ class BountyService:
             if exp_dt and now_dt > exp_dt:
                 conn.execute("UPDATE bounty_contracts SET status = 'expired' WHERE contract_id = ?", (contract_id,))
                 raise ValueError("Bounty contract has expired.")
+            if not self.combat_verifier.verify(combat_evidence, hunter_user_id, c["target_user_id"], contract_id):
+                raise PermissionError("Bounty settlement disabled or combat evidence could not be verified.")
             if conn.execute("SELECT 1 FROM bounty_contracts WHERE evidence_ref = ?", (combat_evidence,)).fetchone():
                 raise ValueError("Combat evidence has already been used.")
             payout = int(c["offered_bounty"])

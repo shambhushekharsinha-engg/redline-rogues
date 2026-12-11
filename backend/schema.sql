@@ -344,3 +344,13 @@ CREATE TABLE IF NOT EXISTS bounty_claim_receipts (
     response_json TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+
+-- Phase 5.2.1: Database-enforced uniqueness invariants
+CREATE UNIQUE INDEX IF NOT EXISTS uq_syndicate_members_one_active
+    ON syndicate_members(user_id) WHERE status = 'active';
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_syndicate_invites_pending
+    ON syndicate_invites(syndicate_id, target_user_id) WHERE status = 'pending';
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_bounty_contracts_active
+    ON bounty_contracts(hunter_user_id, target_user_id) WHERE status = 'active';

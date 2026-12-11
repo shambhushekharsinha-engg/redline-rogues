@@ -13,7 +13,15 @@ from fastapi.testclient import TestClient  # noqa: E402
 import main as app_main  # noqa: E402
 from auth import create_token  # noqa: E402
 from database import Database  # noqa: E402
-from syndicate_wanted import BountyService, SyndicateService, WantedService  # noqa: E402
+from syndicate_wanted import BountyService, CombatEvidenceVerifier, SyndicateService, WantedService  # noqa: E402
+
+
+class _FakeTrustedCombatVerifier(CombatEvidenceVerifier):
+    def __init__(self, valid_evidence: str):
+        self.valid_evidence = valid_evidence
+
+    def verify(self, evidence_ref, hunter_user_id, target_user_id, contract_id) -> bool:
+        return evidence_ref == self.valid_evidence
 
 
 class TestPhase52SyndicateAndWanted(unittest.TestCase):
@@ -82,10 +90,20 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
         self.assertEqual(r_tr.status_code, 200)
         self.assertEqual(r_tr.json()["leader_id"], self.u2)
 
-        # Contribution & level calculation + idempotency
-        c1 = app_main.syndicate_service.record_contribution(self.u2, 600, "heist_assist", "idem_1")
-        self.assertEqual(c1["level"], 2)
-        c_dup = app_main.syndicate_service.record_contribution(self.u2, 600, "heist_assist", "idem_1")
+        # Non-member u3 cannot view private member list or activity (403)
+        self.assertEqual(self.client.get(f"/api/syndicates/{syn_id}/members", headers=self.h3).status_code, 403)
+        self.assertEqual(self.client.get(f"/api/syndicates/{syn_id}/activity", headers=self.h3).status_code, 403)
+
+        # Active member u2 can view member list and activity (200)
+        self.assertEqual(self.client.get(f"/api/syndicates/{syn_id}/members", headers=self.h2).status_code, 200)
+        self.assertEqual(self.client.get(f"/api/syndicates/{syn_id}/activity", headers=self.h2).status_code, 200)
+
+        # Trusted contribution & level calculation + idempotency + unknown event rejection
+        with self.assertRaises(ValueError):
+            app_main.syndicate_service.record_trusted_contribution(self.u2, "arbitrary_client_event", "idem_bad")
+        c1 = app_main.syndicate_service.record_trusted_contribution(self.u2, "syndicate_op", "idem_1")
+        self.assertEqual(c1["reputation"], 200)
+        c_dup = app_main.syndicate_service.record_trusted_contribution(self.u2, "syndicate_op", "idem_1")
         self.assertIsNone(c_dup)
 
     def test_wanted_incidents_decay_and_bounty_settlement(self):
@@ -111,16 +129,17 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
         r_dup = self.client.post("/api/bounties/accept", json={"target_user_id": self.u1}, headers=self.h3)
         self.assertEqual(r_dup.status_code, 400)
 
-        # Claim without verified combat evidence is gated (400)
-        r_gated = self.client.post(f"/api/bounties/{cid}/claim", json={}, headers=self.h3)
-        self.assertEqual(r_gated.status_code, 400)
+        # Claim with forged 'pvp_verified_' string is rejected by DisabledCombatEvidenceVerifier (403)
+        r_gated = self.client.post(f"/api/bounties/{cid}/claim", json={"combat_evidence": "pvp_verified_forged"}, headers=self.h3)
+        self.assertEqual(r_gated.status_code, 403)
 
-        # Claim with verified combat evidence succeeds atomically + idempotent replay
-        r_claim = self.client.post(f"/api/bounties/{cid}/claim", json={"combat_evidence": "pvp_verified_match_99"}, headers=self.h3)
+        # Claim with trusted CombatEvidenceVerifier succeeds atomically + idempotent replay
+        app_main.bounty_service.combat_verifier = _FakeTrustedCombatVerifier("trusted_match_99")
+        r_claim = self.client.post(f"/api/bounties/{cid}/claim", json={"combat_evidence": "trusted_match_99"}, headers=self.h3)
         self.assertEqual(r_claim.status_code, 200)
         self.assertFalse(r_claim.json()["idempotent_replay"])
 
-        r_replay = self.client.post(f"/api/bounties/{cid}/claim", json={"combat_evidence": "pvp_verified_match_99"}, headers=self.h3)
+        r_replay = self.client.post(f"/api/bounties/{cid}/claim", json={"combat_evidence": "trusted_match_99"}, headers=self.h3)
         self.assertEqual(r_replay.status_code, 200)
         self.assertTrue(r_replay.json()["idempotent_replay"])
 
