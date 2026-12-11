@@ -353,10 +353,16 @@ class SyndicateService:
             raise ValueError("Trusted gameplay event_id is required.")
         now = _utc_iso()
         with self.db.connect() as conn:
-            if not self.event_verifier.verify_event(conn, user_id, event_type, event_id):
-                raise PermissionError("Unverified or unknown gameplay event.")
             if conn.execute("SELECT 1 FROM syndicate_activity WHERE idempotency_key = ?", (event_id,)).fetchone():
                 return None
+            cur = conn.execute(
+                """UPDATE gameplay_events
+                   SET consumed_for_syndicate = 1
+                   WHERE event_id = ? AND user_id = ? AND event_type = ? AND consumed_for_syndicate = 0""",
+                (event_id, user_id, event_type),
+            )
+            if cur.rowcount != 1:
+                raise PermissionError("Unverified or already-consumed gameplay event.")
             mem = conn.execute(
                 "SELECT syndicate_id FROM syndicate_members WHERE user_id = ? AND status = 'active'",
                 (user_id,),
@@ -379,10 +385,6 @@ class SyndicateService:
                 """INSERT INTO syndicate_activity (activity_id, syndicate_id, actor_user_id, activity_type, rep_delta, details, idempotency_key, created_at)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 (f"act_{secrets.token_hex(8)}", syn_id, user_id, event_type, int(rep_delta), "", event_id, now),
-            )
-            conn.execute(
-                "UPDATE gameplay_events SET consumed_for_syndicate = 1 WHERE event_id = ? AND user_id = ?",
-                (event_id, user_id),
             )
         return {"syndicate_id": syn_id, "reputation": new_rep, "level": new_lvl}
 
@@ -415,18 +417,20 @@ class WantedService:
         now = _utc_iso(now_dt)
         exp = _utc_iso(now_dt + timedelta(hours=24))
         with self.db.connect() as conn:
-            if not self.event_verifier.verify_event(conn, user_id, incident_type, ref_id):
-                raise PermissionError("Unverified or unknown gameplay event.")
             if conn.execute("SELECT 1 FROM crime_incidents WHERE ref_id = ?", (ref_id,)).fetchone():
                 return self.get_wanted_status(user_id)
+            cur = conn.execute(
+                """UPDATE gameplay_events
+                   SET consumed_for_wanted = 1
+                   WHERE event_id = ? AND user_id = ? AND event_type = ? AND consumed_for_wanted = 0""",
+                (ref_id, user_id, incident_type),
+            )
+            if cur.rowcount != 1:
+                raise PermissionError("Unverified or already-consumed gameplay event.")
             conn.execute(
                 """INSERT INTO crime_incidents (incident_id, user_id, incident_type, severity, bounty_delta, ref_id, created_at)
                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
                 (f"inc_{secrets.token_hex(8)}", user_id, incident_type, rule["severity"], rule["bounty_delta"], ref_id, now),
-            )
-            conn.execute(
-                "UPDATE gameplay_events SET consumed_for_wanted = 1 WHERE event_id = ? AND user_id = ?",
-                (ref_id, user_id),
             )
             cur = conn.execute("SELECT heat_points FROM wanted_records WHERE user_id = ?", (user_id,)).fetchone()
             new_heat = (int(cur["heat_points"]) if cur else 0) + rule["severity"]
