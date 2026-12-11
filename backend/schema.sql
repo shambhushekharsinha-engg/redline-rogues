@@ -365,3 +365,7 @@ CREATE TABLE IF NOT EXISTS gameplay_events (
     consumed_for_wanted INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL
 );
+
+-- Phase 5.2.3: Enforce at most one active leader per syndicate
+CREATE UNIQUE INDEX IF NOT EXISTS uq_syndicate_members_one_leader
+    ON syndicate_members(syndicate_id) WHERE role = 'leader' AND status = 'active';

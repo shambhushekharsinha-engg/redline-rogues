@@ -103,14 +103,14 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
         with self.assertRaises(ValueError):
             app_main.syndicate_service.record_trusted_contribution(self.u2, "arbitrary_client_event", "idem_bad")
         with self.assertRaises(PermissionError):
-            app_main.syndicate_service.record_trusted_contribution(self.u2, "syndicate_op", "forged_event_id")
+            app_main.syndicate_service.record_trusted_contribution(self.u2, "campaign_clear", "forged_event_id")
         with app_main.db.connect() as conn:
             conn.execute(
                 "INSERT INTO gameplay_events (event_id, user_id, event_type, source_ref, created_at) VALUES (?, ?, 'campaign_clear', 'ch1_st1_p1', '2026-01-01T00:00:00Z')",
                 ("idem_1", self.u2),
             )
-        # Reusing a 'campaign_clear' event as 'syndicate_op' or by another user must be rejected
-        with self.assertRaises(PermissionError):
+        # Reusing a 'campaign_clear' event as unsupported 'syndicate_op' or by another user must be rejected
+        with self.assertRaises(ValueError):
             app_main.syndicate_service.record_trusted_contribution(self.u2, "syndicate_op", "idem_1")
         with self.assertRaises(PermissionError):
             app_main.syndicate_service.record_trusted_contribution(self.u1, "campaign_clear", "idem_1")
@@ -185,12 +185,20 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
         w_after = self.client.get("/api/wanted/me", headers=self.h1).json()
         self.assertEqual(w_after["wanted_level"], 0)
 
-        # Deterministic UTC decay
-        app_main.wanted_service.record_incident(self.u2, "pvp_takedown", "inc_ref_decay")
+        # Deterministic gradual UTC decay: +1h -> -10 heat, repeated call in same hour does not accelerate, +30h -> 0
+        st_u2 = app_main.wanted_service.record_incident(self.u2, "pvp_takedown", "inc_ref_decay")
+        one_hour = datetime.now(timezone.utc) + timedelta(hours=1, minutes=5)
+        with mock.patch("syndicate_wanted._utc_now", return_value=one_hour):
+            w_1h = app_main.wanted_service.get_wanted_status(self.u2)
+            self.assertEqual(w_1h["heat_points"], st_u2["heat_points"] - 10)
+            w_1h_repeat = app_main.wanted_service.get_wanted_status(self.u2)
+            self.assertEqual(w_1h_repeat["heat_points"], st_u2["heat_points"] - 10)
+
         future = datetime.now(timezone.utc) + timedelta(hours=30)
         with mock.patch("syndicate_wanted._utc_now", return_value=future):
             w_decayed = app_main.wanted_service.get_wanted_status(self.u2)
             self.assertEqual(w_decayed["wanted_level"], 0)
+            self.assertEqual(w_decayed["heat_points"], 0)
 
     def test_expiry_persists_and_capacity_race_is_serialized(self):
         syn = app_main.syndicate_service.create_syndicate(self.u1, "Cap Race", "Test")

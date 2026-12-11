@@ -26,10 +26,12 @@ INCIDENT_RULES = {
 
 SYNDICATE_LEVEL_STEP = 500
 
+MAX_WANTED_HEAT = 500
+WANTED_DECAY_INTERVAL_SEC = 3600
+WANTED_DECAY_AMOUNT = 10
+
 TRUSTED_CONTRIBUTION_RULES = {
-    "heist_assist": 150,
     "campaign_clear": 50,
-    "syndicate_op": 200,
 }
 
 
@@ -342,6 +344,11 @@ class SyndicateService:
                 "UPDATE syndicate_members SET role = 'leader', updated_at = ? WHERE syndicate_id = ? AND user_id = ?",
                 (now, syndicate_id, new_leader_id),
             )
+            conn.execute(
+                """INSERT INTO syndicate_activity (activity_id, syndicate_id, actor_user_id, activity_type, rep_delta, details, idempotency_key, created_at)
+                   VALUES (?, ?, ?, 'leadership_transferred', 0, ?, ?, ?)""",
+                (f"act_{secrets.token_hex(8)}", syndicate_id, actor_user_id, new_leader_id, f"lead_{syndicate_id}_{secrets.token_hex(6)}", now),
+            )
         logger.info("syndicate_leadership_transferred syndicate_id=%s new_leader=%s", syndicate_id, new_leader_id)
         return {"syndicate_id": syndicate_id, "leader_id": new_leader_id}
 
@@ -433,7 +440,7 @@ class WantedService:
                 (f"inc_{secrets.token_hex(8)}", user_id, incident_type, rule["severity"], rule["bounty_delta"], ref_id, now),
             )
             cur = conn.execute("SELECT heat_points FROM wanted_records WHERE user_id = ?", (user_id,)).fetchone()
-            new_heat = (int(cur["heat_points"]) if cur else 0) + rule["severity"]
+            new_heat = min(MAX_WANTED_HEAT, (int(cur["heat_points"]) if cur else 0) + rule["severity"])
             lvl, bounty, status_lbl = _compute_wanted_state(new_heat)
             conn.execute(
                 """INSERT INTO wanted_records (user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at)
@@ -452,18 +459,25 @@ class WantedService:
 
     def get_wanted_status(self, user_id: str) -> Dict[str, Any]:
         now_dt = _utc_now()
-        now = _utc_iso(now_dt)
         with self.db.connect() as conn:
             row = conn.execute("SELECT * FROM wanted_records WHERE user_id = ?", (user_id,)).fetchone()
             if not row:
                 return {"user_id": user_id, "wanted_level": 0, "heat_points": 0, "bounty_amount": 0, "status": "clean", "expires_at": None}
-            exp_dt = _parse_iso(row["expires_at"])
-            if exp_dt and now_dt > exp_dt and int(row["wanted_level"]) > 0:
+            heat = int(row["heat_points"])
+            updated_dt = _parse_iso(row["updated_at"]) or now_dt
+            elapsed_sec = max(0.0, (now_dt - updated_dt).total_seconds())
+            intervals = int(elapsed_sec // WANTED_DECAY_INTERVAL_SEC)
+            if intervals > 0 and heat > 0:
+                new_heat = max(0, heat - intervals * WANTED_DECAY_AMOUNT)
+                lvl, bounty, status_lbl = _compute_wanted_state(new_heat)
+                new_updated = _utc_iso(updated_dt + timedelta(seconds=intervals * WANTED_DECAY_INTERVAL_SEC))
                 conn.execute(
-                    "UPDATE wanted_records SET wanted_level = 0, heat_points = 0, bounty_amount = 0, status = 'clean', updated_at = ? WHERE user_id = ?",
-                    (now, user_id),
+                    """UPDATE wanted_records
+                       SET wanted_level = ?, heat_points = ?, bounty_amount = ?, status = ?, updated_at = ?
+                       WHERE user_id = ? AND updated_at = ?""",
+                    (lvl, new_heat, bounty, status_lbl, new_updated, user_id, row["updated_at"]),
                 )
-                return {"user_id": user_id, "wanted_level": 0, "heat_points": 0, "bounty_amount": 0, "status": "clean", "expires_at": row["expires_at"]}
+                return {"user_id": user_id, "wanted_level": lvl, "heat_points": new_heat, "bounty_amount": bounty, "status": status_lbl, "expires_at": row["expires_at"]}
             return dict(row)
 
     def list_wanted(self, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
