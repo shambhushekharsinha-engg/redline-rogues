@@ -73,6 +73,37 @@ class TestPhase6BrowserPlaywright(unittest.TestCase):
                         page.evaluate("() => { if (window.Game && Game.toggleSettingsModal) Game.toggleSettingsModal(); }")
                         self.assertEqual(page_errors, [])
                         page.close()
+
+                # Controlled Cloud Conflict preview & XSS safety test
+                page = browser.new_page(viewport={"width": 1366, "height": 768})
+                page_errors = []
+                page.on("pageerror", lambda err: page_errors.append(str(err)))
+                page.goto(url, wait_until="domcontentloaded", timeout=15000)
+                xss_and_diff = page.evaluate("""() => {
+                  window.__xss = false;
+                  if (!window.Game) return { skipped: true };
+                  Game.cloud = {
+                    getState: () => ({ status: 'Conflict', accessToken: 'tok', profile: { runner_name: 'Tester' } }),
+                    getConflictDiffPreview: () => ({
+                      local: { cash: 1200, level: 3, completedParts: 5, garageLevel: 2, updatedAt: '<img src=x onerror="window.__xss=true">' },
+                      cloud: { cash: 9500, level: 7, completedParts: 14, garageLevel: 4, updatedAt: '2026-12-11T10:00:00Z' }
+                    })
+                  };
+                  Game.renderCloudSyncUI(Game.cloud.getState());
+                  const bar = document.getElementById('cloudConflictBar');
+                  const diff = document.getElementById('cloudConflictDiff');
+                  return {
+                    barHidden: bar.classList.contains('hidden'),
+                    diffText: diff.textContent,
+                    xssTriggered: !!window.__xss
+                  };
+                }""")
+                self.assertFalse(xss_and_diff.get("barHidden"))
+                self.assertIn("1,200", xss_and_diff.get("diffText", ""))
+                self.assertIn("9,500", xss_and_diff.get("diffText", ""))
+                self.assertFalse(xss_and_diff.get("xssTriggered"))
+                self.assertEqual(page_errors, [])
+                page.close()
             finally:
                 browser.close()
 

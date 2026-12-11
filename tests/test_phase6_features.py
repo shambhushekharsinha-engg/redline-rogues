@@ -195,6 +195,81 @@ class TestPhase6Features(unittest.TestCase):
         self.assertEqual(res["activeAfterDispose"], 0)
         self.assertEqual(res["freeAfterDispose"], 0)
 
+    def test_phase6_real_perform_melee_and_npc_disposal(self):
+        script = f"""
+        const fs = require('fs');
+        const vm = require('vm');
+        const wsCode = fs.readFileSync({json.dumps(os.path.join(FRONTEND_JS, "streaming.js"))}, 'utf8');
+        const engineCode = fs.readFileSync({json.dumps(os.path.join(FRONTEND_JS, "engine.js"))}, 'utf8');
+        const spatialCalls = [];
+        const noop = () => {{}};
+        const dummyEl = () => ({{ textContent: '', value: '', checked: false, innerHTML: '', style: {{}}, classList: {{ add: noop, remove: noop, toggle: noop, contains: () => false }}, appendChild: noop }});
+        const sandbox = {{
+          window: {{
+            addEventListener: noop,
+            AudioFX: {{ playSpatialGunshot: (pos, w) => spatialCalls.push({{ pos, w }}), hit: noop, dispose: noop, init: noop }},
+            THREE: {{ Vector3: function(x, y, z) {{ this.x = x; this.y = y; this.z = z; }} }}
+          }},
+          document: {{ getElementById: dummyEl, createElement: dummyEl, addEventListener: noop }},
+          localStorage: {{ getItem: () => null, setItem: noop, removeItem: noop }},
+          navigator: {{ maxTouchPoints: 0 }},
+          performance: {{ now: () => 0 }},
+          setTimeout: (fn) => 0
+        }};
+        sandbox.window.window = sandbox.window;
+        sandbox.THREE = sandbox.window.THREE;
+        sandbox.AudioFX = sandbox.window.AudioFX;
+        vm.runInNewContext(wsCode, sandbox);
+        sandbox.WorldStreamer = sandbox.window.WorldStreamer;
+        vm.runInNewContext(engineCode, sandbox);
+        const Game = sandbox.window.Game;
+        Game.player = {{ x: 10, y: 0, z: 20, yaw: 0, fireCd: 0 }};
+        Game.npcs = [];
+        // 1) Zero NPCs: must not throw ReferenceError
+        Game.performMelee();
+        // 2) NPC in range & NPC out of range
+        const damaged = [];
+        Game.damageNPC = (npc, dmg) => damaged.push({{ id: npc.id, dmg }});
+        Game.npcs = [
+          {{ id: 'near', alive: true, x: 11.2, y: 0, z: 20 }},
+          {{ id: 'far', alive: true, x: 50, y: 0, z: 50 }}
+        ];
+        Game.performMelee();
+        // 3) npcPool overflow & disposeAll active+free
+        let disposedGeo = 0, disposedMat = 0;
+        const makeNpc = (id) => ({{
+          id, role: 'guard', alive: true,
+          mesh: {{ parent: null, visible: true, children: [], geometry: {{ dispose: () => disposedGeo++ }}, material: {{ dispose: () => disposedMat++ }} }}
+        }});
+        const WS = sandbox.window.WorldStreamer;
+        WS.npcPool.maxSize = 1;
+        const n1 = makeNpc('1'), n2 = makeNpc('2'), n3 = makeNpc('3');
+        WS.npcPool.registerActive(n1);
+        WS.npcPool.registerActive(n2);
+        WS.npcPool.registerActive(n3);
+        WS.npcPool.release(n1); // goes to free (1/1)
+        WS.npcPool.release(n2); // overflows -> disposed immediately
+        const dispAfterOverflow = disposedGeo;
+        WS.npcPool.disposeAll(); // disposes n1 (free) and n3 (active)
+        console.log(JSON.stringify({{
+          spatialCount: spatialCalls.length,
+          firstOrigin: spatialCalls[0] && spatialCalls[0].pos,
+          damagedIds: damaged.map(d => d.id),
+          dispAfterOverflow,
+          dispAfterAll: disposedGeo,
+          activeLeft: WS.npcPool.active.size,
+          freeLeft: WS.npcPool.free.length
+        }}));
+        """
+        res = run_node(script)
+        self.assertEqual(res["spatialCount"], 2)
+        self.assertEqual(res["firstOrigin"], {"x": 10, "y": 1.4, "z": 20})
+        self.assertEqual(res["damagedIds"], ["near"])
+        self.assertEqual(res["dispAfterOverflow"], 1)
+        self.assertEqual(res["dispAfterAll"], 3)
+        self.assertEqual(res["activeLeft"], 0)
+        self.assertEqual(res["freeLeft"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

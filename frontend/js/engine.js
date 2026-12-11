@@ -762,7 +762,7 @@
       this.updateWeaponHUD();
       const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
       const mesh = (global.WorldStreamer && WorldStreamer.projectilePool)
-        ? WorldStreamer.projectilePool.acquire(THREE, 0x365314)
+        ? WorldStreamer.projectilePool.acquire(THREE, 0x365314, { emissive: 0xef4444, emissiveIntensity: 0.7, scale: 1.22 })
         : new THREE.Mesh(
             new THREE.SphereGeometry(0.22, 8, 8),
             new THREE.MeshStandardMaterial({ color: 0x365314, emissive: 0xef4444, emissiveIntensity: 0.7 })
@@ -2369,6 +2369,12 @@
     toggleAudio() {
       AudioFX.setEnabled(!AudioFX.enabled);
       document.getElementById('audioBtn').textContent = AudioFX.enabled ? '🔊 SFX' : '🔇 MUTE';
+    },
+
+    dispose() {
+      if (global.AudioFX && typeof AudioFX.dispose === 'function') AudioFX.dispose();
+      if (global.WorldStreamer && WorldStreamer.projectilePool) WorldStreamer.projectilePool.disposeAll();
+      if (global.WorldStreamer && WorldStreamer.npcPool) WorldStreamer.npcPool.disposeAll();
     },
 
     toggleSettingsModal() {

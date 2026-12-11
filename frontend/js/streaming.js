@@ -216,6 +216,26 @@
     },
 
     // Phase 6.2: Geometry & Mesh Pooling for Projectiles and Dynamic NPCs
+    _disposeObject3D(obj) {
+      if (!obj) return;
+      if (obj.parent) obj.parent.remove(obj);
+      const visit = (node) => {
+        if (!node) return;
+        if (node.geometry && !(node.userData && node.userData.sharedGeo) && typeof node.geometry.dispose === 'function') {
+          node.geometry.dispose();
+        }
+        if (node.material && !(node.userData && node.userData.sharedMat)) {
+          if (Array.isArray(node.material)) {
+            node.material.forEach(m => { if (m && typeof m.dispose === 'function') m.dispose(); });
+          } else if (typeof node.material.dispose === 'function') {
+            node.material.dispose();
+          }
+        }
+        if (Array.isArray(node.children)) node.children.forEach(visit);
+      };
+      visit(obj);
+    },
+
     projectilePool: {
       free: [],
       active: new Set(),
@@ -225,24 +245,43 @@
       allocs: 0,
       disposals: 0,
       sharedGeo: null,
-      acquire(THREE, colorHex) {
+      acquire(THREE, colorHex, opts) {
         if (!this.sharedGeo && THREE && THREE.SphereGeometry) {
-          this.sharedGeo = new THREE.SphereGeometry(0.16, 6, 6);
+          this.sharedGeo = new THREE.SphereGeometry(0.18, 8, 8);
         }
         let mesh = null;
         if (this.free.length > 0) {
           this.hits++;
           mesh = this.free.pop();
           mesh.visible = true;
-          if (mesh.material && mesh.material.color && colorHex != null) {
-            mesh.material.color.setHex(colorHex);
+          if (mesh.rotation && typeof mesh.rotation.set === 'function') mesh.rotation.set(0, 0, 0);
+          if (mesh.scale && typeof mesh.scale.set === 'function') mesh.scale.set(1, 1, 1);
+          if (mesh.material) {
+            if (mesh.material.color && colorHex != null && typeof mesh.material.color.setHex === 'function') {
+              mesh.material.color.setHex(colorHex);
+            }
+            if (mesh.material.emissive && typeof mesh.material.emissive.setHex === 'function') {
+              mesh.material.emissive.setHex((opts && opts.emissive) || 0x000000);
+              mesh.material.emissiveIntensity = (opts && opts.emissiveIntensity) || 0;
+            }
           }
         } else {
           this.misses++;
           if (!THREE || !THREE.Mesh) return null;
           this.allocs++;
-          const mat = new THREE.MeshBasicMaterial({ color: colorHex || 0xfacc15 });
+          const MatCtor = (opts && opts.emissive != null && THREE.MeshStandardMaterial)
+            ? THREE.MeshStandardMaterial
+            : THREE.MeshBasicMaterial;
+          const matParams = { color: colorHex || 0xfacc15 };
+          if (opts && opts.emissive != null) {
+            matParams.emissive = opts.emissive;
+            matParams.emissiveIntensity = opts.emissiveIntensity != null ? opts.emissiveIntensity : 0.7;
+          }
+          const mat = new MatCtor(matParams);
           mesh = new THREE.Mesh(this.sharedGeo, mat);
+        }
+        if (opts && opts.scale && mesh.scale && typeof mesh.scale.setScalar === 'function') {
+          mesh.scale.setScalar(opts.scale);
         }
         this.active.add(mesh);
         return mesh;
@@ -319,12 +358,23 @@
           this.free.push(npc);
         } else {
           this.disposals++;
+          WorldStreamer._disposeObject3D(npc.mesh);
         }
       },
       disposeAll() {
+        for (const npc of this.active) {
+          if (npc) {
+            npc.alive = false;
+            WorldStreamer._disposeObject3D(npc.mesh);
+            this.disposals++;
+          }
+        }
         this.active.clear();
-        this.disposals += this.free.length;
-        this.free.length = 0;
+        while (this.free.length > 0) {
+          const npc = this.free.pop();
+          if (npc) WorldStreamer._disposeObject3D(npc.mesh);
+          this.disposals++;
+        }
         this.hits = 0;
         this.misses = 0;
       }
