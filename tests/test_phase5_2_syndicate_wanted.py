@@ -277,6 +277,37 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
             lb_ids = [t["user_id"] for t in app_main.wanted_service.list_wanted()]
             self.assertNotIn(self.u1, lb_ids)
 
+    def test_leadership_invariant_and_concurrent_transfer_serialization(self):
+        syn = app_main.syndicate_service.create_syndicate(self.u1, "Lead Race", "Test")
+        syn_id = syn["syndicate_id"]
+        self.assertTrue(app_main.syndicate_service.verify_leadership_invariant(syn_id))
+
+        inv2 = app_main.syndicate_service.invite_member(syn_id, self.u1, self.u2)
+        app_main.syndicate_service.accept_invite(inv2["invite_id"], self.u2)
+        inv3 = app_main.syndicate_service.invite_member(syn_id, self.u1, self.u3)
+        app_main.syndicate_service.accept_invite(inv3["invite_id"], self.u3)
+
+        outcomes = []
+        barrier = threading.Barrier(2)
+
+        def _try_transfer(target_id):
+            barrier.wait()
+            try:
+                app_main.syndicate_service.transfer_leadership(syn_id, self.u1, target_id)
+                outcomes.append("ok")
+            except (PermissionError, ValueError):
+                outcomes.append("rejected")
+
+        t1 = threading.Thread(target=_try_transfer, args=(self.u2,))
+        t2 = threading.Thread(target=_try_transfer, args=(self.u3,))
+        t1.start()
+        t2.start()
+        t1.join()
+        t2.join()
+
+        self.assertEqual(sorted(outcomes), ["ok", "rejected"])
+        self.assertTrue(app_main.syndicate_service.verify_leadership_invariant(syn_id))
+
 
 if __name__ == "__main__":
     unittest.main()

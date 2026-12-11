@@ -328,10 +328,12 @@ class SyndicateService:
             ).fetchone()
             if not target or target["status"] != "active":
                 raise ValueError("New leader must be an active syndicate member.")
-            conn.execute(
-                "UPDATE syndicates SET leader_id = ?, updated_at = ? WHERE syndicate_id = ?",
-                (new_leader_id, now, syndicate_id),
+            cur = conn.execute(
+                "UPDATE syndicates SET leader_id = ?, updated_at = ? WHERE syndicate_id = ? AND leader_id = ?",
+                (new_leader_id, now, syndicate_id, actor_user_id),
             )
+            if cur.rowcount != 1:
+                raise PermissionError("Leadership transfer lost race or caller is no longer leader.")
             conn.execute(
                 "UPDATE syndicate_members SET role = 'officer', updated_at = ? WHERE syndicate_id = ? AND user_id = ?",
                 (now, syndicate_id, actor_user_id),
@@ -390,6 +392,17 @@ class SyndicateService:
                 (f"act_{secrets.token_hex(8)}", syn_id, user_id, event_type, int(rep_delta), "", event_id, now),
             )
         return {"syndicate_id": syn_id, "reputation": new_rep, "level": new_lvl}
+
+    def verify_leadership_invariant(self, syndicate_id: str) -> bool:
+        with self.db.connect() as conn:
+            syn = conn.execute("SELECT leader_id, status FROM syndicates WHERE syndicate_id = ?", (syndicate_id,)).fetchone()
+            if not syn or syn["status"] != "active":
+                return False
+            leaders = conn.execute(
+                "SELECT user_id FROM syndicate_members WHERE syndicate_id = ? AND role = 'leader' AND status = 'active'",
+                (syndicate_id,),
+            ).fetchall()
+            return len(leaders) == 1 and leaders[0]["user_id"] == syn["leader_id"]
 
     def list_activity(self, syndicate_id: str, actor_user_id: str, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
         with self.db.connect() as conn:
@@ -504,10 +517,15 @@ class WantedService:
 
     def list_wanted(self, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
         now_dt = _utc_now()
+        off = max(0, offset)
+        lim = max(1, min(100, limit))
+        fetch_cap = off + lim + 50
         with self.db.connect() as conn:
             rows = conn.execute(
                 """SELECT user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at
-                   FROM wanted_records WHERE wanted_level > 0"""
+                   FROM wanted_records WHERE wanted_level > 0
+                   ORDER BY bounty_amount DESC, wanted_level DESC LIMIT ?""",
+                (fetch_cap,),
             ).fetchall()
         active = []
         for r in rows:
@@ -515,8 +533,6 @@ class WantedService:
             if int(decayed["wanted_level"]) > 0:
                 active.append(decayed)
         active.sort(key=lambda x: (int(x["bounty_amount"]), int(x["wanted_level"])), reverse=True)
-        off = max(0, offset)
-        lim = max(1, min(100, limit))
         return active[off : off + lim]
 
 
