@@ -370,3 +370,18 @@ CREATE TABLE IF NOT EXISTS gameplay_events (
 -- Phase 5.2.3: Enforce at most one active leader per syndicate
 CREATE UNIQUE INDEX IF NOT EXISTS uq_syndicate_members_one_leader
     ON syndicate_members(syndicate_id) WHERE role = 'leader' AND status = 'active';
+
+-- Phase 5.3: Server-authoritative PvP duels & combat evidence
+CREATE TABLE IF NOT EXISTS pvp_duels (
+    duel_id TEXT PRIMARY KEY,
+    challenger_id TEXT NOT NULL REFERENCES users(user_id),
+    defender_id TEXT NOT NULL REFERENCES users(user_id),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'completed', 'cancelled', 'expired')),
+    winner_id TEXT REFERENCES users(user_id),
+    loser_id TEXT REFERENCES users(user_id),
+    evidence_ref TEXT UNIQUE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    completed_at TEXT,
+    CHECK (challenger_id <> defender_id)
+);

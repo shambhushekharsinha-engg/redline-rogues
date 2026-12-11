@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from anti_bot import audit_run_telemetry, generate_visual_captcha, issue_run_token, verify_run_token
 from progression import check_mission_eligibility
+from pvp_combat import PvpCombatService, ServerPvpCombatEvidenceVerifier
 from syndicate_wanted import BountyService, SyndicateService, WantedService
 from cloud_save_sqlite import CloudSaveError, SQLiteCloudSaveStore
 from refresh_sessions import RefreshSessionError, RefreshSessionStore
@@ -60,7 +61,8 @@ app.add_middleware(
 db = Database()
 syndicate_service = SyndicateService(db)
 wanted_service = WantedService(db)
-bounty_service = BountyService(db, wanted_service)
+pvp_service = PvpCombatService(db)
+bounty_service = BountyService(db, wanted_service, combat_verifier=ServerPvpCombatEvidenceVerifier(db))
 cloud_save_store = SQLiteCloudSaveStore(db._target)
 refresh_store = RefreshSessionStore(db._target)
 campaign = CampaignStore()
@@ -1317,5 +1319,48 @@ def api_my_bounties(limit: int = 50, offset: int = 0, user_id: str = Depends(get
 def api_claim_bounty(contract_id: str, req: ClaimBountyReq, user_id: str = Depends(get_current_user_id)):
     try:
         return bounty_service.claim_contract(contract_id, user_id, req.combat_evidence)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+# ---------------- Phase 5.3: Server-Authoritative PvP Duels ----------------
+class CreateDuelReq(BaseModel):
+    defender_id: str
+    ttl_minutes: int = 15
+
+
+class ResolveDuelReq(BaseModel):
+    challenger_score: int
+    defender_score: int
+
+
+@app.post("/api/pvp/duels")
+def api_create_duel(req: CreateDuelReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        return pvp_service.create_duel(user_id, req.defender_id, ttl_minutes=req.ttl_minutes)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.post("/api/pvp/duels/{duel_id}/accept")
+def api_accept_duel(duel_id: str, user_id: str = Depends(get_current_user_id)):
+    try:
+        return pvp_service.accept_duel(duel_id, user_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.post("/api/pvp/duels/{duel_id}/resolve")
+def api_resolve_duel(duel_id: str, req: ResolveDuelReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        return pvp_service.resolve_duel(duel_id, user_id, req.challenger_score, req.defender_score)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.get("/api/pvp/duels/{duel_id}")
+def api_get_duel(duel_id: str, user_id: str = Depends(get_current_user_id)):
+    try:
+        return pvp_service.get_duel(duel_id)
     except Exception as exc:
         _handle_domain_err(exc)
