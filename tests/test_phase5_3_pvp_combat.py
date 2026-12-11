@@ -12,7 +12,12 @@ from fastapi.testclient import TestClient  # noqa: E402
 import main as app_main  # noqa: E402
 from auth import create_token  # noqa: E402
 from database import Database  # noqa: E402
-from pvp_combat import PvpCombatService, ServerPvpCombatEvidenceVerifier  # noqa: E402
+from pvp_combat import PvpCombatOutcomeProvider, PvpCombatService, ServerPvpCombatEvidenceVerifier  # noqa: E402
+
+
+class _FakeTrustedOutcomeProvider(PvpCombatOutcomeProvider):
+    def get_verified_winner(self, duel_id: str, challenger_id: str, defender_id: str):
+        return challenger_id
 from syndicate_wanted import BountyService, SyndicateService, WantedService  # noqa: E402
 
 
@@ -67,13 +72,18 @@ class TestPhase53PvpCombatAndBountySettlement(unittest.TestCase):
         self.assertEqual(r_duel.status_code, 200)
         duel_id = r_duel.json()["duel_id"]
 
-        # Outsider cannot accept or resolve
+        # Outsider cannot accept, view, or resolve
+        self.assertEqual(self.client.get(f"/api/pvp/duels/{duel_id}", headers=self.h_outsider).status_code, 403)
         self.assertEqual(self.client.post(f"/api/pvp/duels/{duel_id}/accept", headers=self.h_outsider).status_code, 403)
         self.assertEqual(self.client.post(f"/api/pvp/duels/{duel_id}/accept", headers=self.h_target).status_code, 200)
-        self.assertEqual(self.client.post(f"/api/pvp/duels/{duel_id}/resolve", json={"challenger_score": 100, "defender_score": 50}, headers=self.h_outsider).status_code, 403)
+        self.assertEqual(self.client.post(f"/api/pvp/duels/{duel_id}/resolve", headers=self.h_outsider).status_code, 403)
 
-        # Resolve duel: hunter wins and receives server-generated evidence_ref
-        r_res = self.client.post(f"/api/pvp/duels/{duel_id}/resolve", json={"challenger_score": 100, "defender_score": 50}, headers=self.h_hunter)
+        # Disabled default outcome provider rejects resolution (403)
+        self.assertEqual(self.client.post(f"/api/pvp/duels/{duel_id}/resolve", headers=self.h_hunter).status_code, 403)
+
+        # Trusted server-side outcome provider resolves duel and generates evidence_ref
+        app_main.pvp_service.outcome_provider = _FakeTrustedOutcomeProvider()
+        r_res = self.client.post(f"/api/pvp/duels/{duel_id}/resolve", headers=self.h_hunter)
         self.assertEqual(r_res.status_code, 200)
         ev_ref = r_res.json()["evidence_ref"]
 

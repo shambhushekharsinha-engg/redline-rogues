@@ -44,9 +44,24 @@ class ServerPvpCombatEvidenceVerifier(CombatEvidenceVerifier):
         return row is not None
 
 
+class PvpCombatOutcomeProvider:
+    """Trusted server-side PvP match outcome provider interface."""
+
+    def get_verified_winner(self, duel_id: str, challenger_id: str, defender_id: str) -> Optional[str]:
+        raise NotImplementedError
+
+
+class DisabledPvpOutcomeProvider(PvpCombatOutcomeProvider):
+    """Fail-closed default when no live authoritative PvP match engine is integrated."""
+
+    def get_verified_winner(self, duel_id: str, challenger_id: str, defender_id: str) -> Optional[str]:
+        return None
+
+
 class PvpCombatService:
-    def __init__(self, db: Any):
+    def __init__(self, db: Any, outcome_provider: Optional[PvpCombatOutcomeProvider] = None):
         self.db = db
+        self.outcome_provider = outcome_provider or DisabledPvpOutcomeProvider()
 
     def create_duel(self, challenger_id: str, defender_id: str, ttl_minutes: int = 15) -> Dict[str, Any]:
         if challenger_id == defender_id:
@@ -88,10 +103,9 @@ class PvpCombatService:
                 raise ValueError("Duel is no longer pending.")
         return {"duel_id": duel_id, "status": "accepted"}
 
-    def resolve_duel(self, duel_id: str, actor_id: str, challenger_score: int, defender_score: int) -> Dict[str, Any]:
-        if challenger_score < 0 or defender_score < 0 or challenger_score == defender_score:
-            raise ValueError("Scores must be non-negative and non-tied to resolve a duel.")
-        now = _utc_iso()
+    def resolve_duel(self, duel_id: str, actor_id: str) -> Dict[str, Any]:
+        now_dt = _utc_now()
+        now = _utc_iso(now_dt)
         evidence_ref = f"pvp_ev_{secrets.token_hex(12)}"
         with self.db.connect() as conn:
             d = conn.execute("SELECT * FROM pvp_duels WHERE duel_id = ?", (duel_id,)).fetchone()
@@ -101,8 +115,19 @@ class PvpCombatService:
                 raise PermissionError("Only duel participants can resolve this duel.")
             if d["status"] != "accepted":
                 raise ValueError(f"Duel must be accepted before resolution (status={d['status']}).")
-            winner_id = d["challenger_id"] if challenger_score > defender_score else d["defender_id"]
-            loser_id = d["defender_id"] if winner_id == d["challenger_id"] else d["challenger_id"]
+            exp_dt = _parse_iso(d["expires_at"])
+            expired = bool(exp_dt and now_dt > exp_dt)
+        if expired:
+            with self.db.connect() as conn:
+                conn.execute("UPDATE pvp_duels SET status = 'expired' WHERE duel_id = ? AND status = 'accepted'", (duel_id,))
+            raise ValueError("PvP duel has expired.")
+
+        winner_id = self.outcome_provider.get_verified_winner(duel_id, d["challenger_id"], d["defender_id"])
+        if winner_id not in (d["challenger_id"], d["defender_id"]):
+            raise PermissionError("PvP resolution disabled: no trusted server-side combat outcome available.")
+        loser_id = d["defender_id"] if winner_id == d["challenger_id"] else d["challenger_id"]
+
+        with self.db.connect() as conn:
             cur = conn.execute(
                 """UPDATE pvp_duels
                    SET status = 'completed', winner_id = ?, loser_id = ?, evidence_ref = ?, completed_at = ?
@@ -119,9 +144,11 @@ class PvpCombatService:
         logger.info("pvp_duel_completed duel_id=%s winner=%s", duel_id, winner_id)
         return {"duel_id": duel_id, "status": "completed", "winner_id": winner_id, "loser_id": loser_id, "evidence_ref": evidence_ref}
 
-    def get_duel(self, duel_id: str) -> Dict[str, Any]:
+    def get_duel(self, duel_id: str, actor_id: str) -> Dict[str, Any]:
         with self.db.connect() as conn:
             row = conn.execute("SELECT * FROM pvp_duels WHERE duel_id = ?", (duel_id,)).fetchone()
             if not row:
                 raise LookupError("PvP duel not found.")
+            if actor_id not in (row["challenger_id"], row["defender_id"]):
+                raise PermissionError("Only duel participants can view duel details.")
         return dict(row)

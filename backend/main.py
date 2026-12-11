@@ -1329,11 +1329,6 @@ class CreateDuelReq(BaseModel):
     ttl_minutes: int = 15
 
 
-class ResolveDuelReq(BaseModel):
-    challenger_score: int
-    defender_score: int
-
-
 @app.post("/api/pvp/duels")
 def api_create_duel(req: CreateDuelReq, user_id: str = Depends(get_current_user_id)):
     try:
@@ -1351,9 +1346,9 @@ def api_accept_duel(duel_id: str, user_id: str = Depends(get_current_user_id)):
 
 
 @app.post("/api/pvp/duels/{duel_id}/resolve")
-def api_resolve_duel(duel_id: str, req: ResolveDuelReq, user_id: str = Depends(get_current_user_id)):
+def api_resolve_duel(duel_id: str, user_id: str = Depends(get_current_user_id)):
     try:
-        return pvp_service.resolve_duel(duel_id, user_id, req.challenger_score, req.defender_score)
+        return pvp_service.resolve_duel(duel_id, user_id)
     except Exception as exc:
         _handle_domain_err(exc)
 
@@ -1361,6 +1356,6 @@ def api_resolve_duel(duel_id: str, req: ResolveDuelReq, user_id: str = Depends(g
 @app.get("/api/pvp/duels/{duel_id}")
 def api_get_duel(duel_id: str, user_id: str = Depends(get_current_user_id)):
     try:
-        return pvp_service.get_duel(duel_id)
+        return pvp_service.get_duel(duel_id, user_id)
     except Exception as exc:
         _handle_domain_err(exc)
