@@ -218,42 +218,59 @@
     // Phase 6.2: Geometry & Mesh Pooling for Projectiles and Dynamic NPCs
     projectilePool: {
       free: [],
+      active: new Set(),
       maxSize: 96,
       hits: 0,
       misses: 0,
+      allocs: 0,
+      disposals: 0,
       sharedGeo: null,
       acquire(THREE, colorHex) {
         if (!this.sharedGeo && THREE && THREE.SphereGeometry) {
           this.sharedGeo = new THREE.SphereGeometry(0.16, 6, 6);
         }
+        let mesh = null;
         if (this.free.length > 0) {
           this.hits++;
-          const mesh = this.free.pop();
+          mesh = this.free.pop();
           mesh.visible = true;
           if (mesh.material && mesh.material.color && colorHex != null) {
             mesh.material.color.setHex(colorHex);
           }
-          return mesh;
+        } else {
+          this.misses++;
+          if (!THREE || !THREE.Mesh) return null;
+          this.allocs++;
+          const mat = new THREE.MeshBasicMaterial({ color: colorHex || 0xfacc15 });
+          mesh = new THREE.Mesh(this.sharedGeo, mat);
         }
-        this.misses++;
-        if (!THREE || !THREE.Mesh) return null;
-        const mat = new THREE.MeshBasicMaterial({ color: colorHex || 0xfacc15 });
-        return new THREE.Mesh(this.sharedGeo, mat);
+        this.active.add(mesh);
+        return mesh;
       },
       release(mesh) {
         if (!mesh) return;
+        if (!this.active.has(mesh) && this.free.indexOf(mesh) !== -1) return;
+        this.active.delete(mesh);
         mesh.visible = false;
         if (mesh.parent) mesh.parent.remove(mesh);
         if (this.free.length < this.maxSize) {
           this.free.push(mesh);
         } else {
+          this.disposals++;
           if (mesh.material && typeof mesh.material.dispose === 'function') mesh.material.dispose();
         }
       },
       disposeAll() {
+        for (const m of this.active) {
+          if (m && m.parent) m.parent.remove(m);
+          if (m && m.material && typeof m.material.dispose === 'function') m.material.dispose();
+          this.disposals++;
+        }
+        this.active.clear();
         while (this.free.length > 0) {
           const m = this.free.pop();
           if (m && m.material && typeof m.material.dispose === 'function') m.material.dispose();
+          this.disposals++;
         }
         if (this.sharedGeo && typeof this.sharedGeo.dispose === 'function') {
           this.sharedGeo.dispose();
@@ -266,31 +283,47 @@
 
     npcPool: {
       free: [],
+      active: new Set(),
       maxSize: 32,
       hits: 0,
       misses: 0,
-      acquire(typeKey) {
-        const idx = this.free.findIndex(n => n.type === typeKey);
+      allocs: 0,
+      disposals: 0,
+      acquire(roleKey) {
+        const idx = this.free.findIndex(n => (n.role || n.type) === roleKey);
         if (idx >= 0) {
           this.hits++;
           const npc = this.free.splice(idx, 1)[0];
           if (npc.mesh) npc.mesh.visible = true;
+          this.active.add(npc);
           return npc;
         }
         this.misses++;
         return null;
       },
+      registerActive(npc) {
+        if (!npc) return;
+        this.allocs++;
+        this.active.add(npc);
+      },
       release(npc) {
         if (!npc) return;
+        if (!this.active.has(npc) && this.free.indexOf(npc) !== -1) return;
+        this.active.delete(npc);
+        npc.alive = false;
         if (npc.mesh) {
           npc.mesh.visible = false;
           if (npc.mesh.parent) npc.mesh.parent.remove(npc.mesh);
         }
         if (this.free.length < this.maxSize) {
           this.free.push(npc);
+        } else {
+          this.disposals++;
         }
       },
       disposeAll() {
+        this.active.clear();
+        this.disposals += this.free.length;
         this.free.length = 0;
         this.hits = 0;
         this.misses = 0;
@@ -300,9 +333,14 @@
     getDiagSummary() {
       const pPool = this.projectilePool;
       const nPool = this.npcPool;
+      const pTotal = pPool.hits + pPool.misses;
+      const pRate = pTotal > 0 ? Math.round((pPool.hits / pTotal) * 100) : 0;
+      const nTotal = nPool.hits + nPool.misses;
+      const nRate = nTotal > 0 ? Math.round((nPool.hits / nTotal) * 100) : 0;
       return `Chunks(250m): <b>${this.activeChunks}/${this.totalChunks}</b> | Instanced: <b>${this.totalInstancedObjects}</b> (${this.instancedBatches.length}b)<br>` +
              `Culled: <b>${this.culledVehicles}</b> veh / <b>${this.culledNpcs}</b> npc | ColQ: <b>${this.lastColliderQueryCount}</b><br>` +
-             `Pools: Proj(<b>${pPool.free.length}</b> free, ${pPool.hits}h/${pPool.misses}m) | NPC(<b>${nPool.free.length}</b> free, ${nPool.hits}h/${nPool.misses}m)`;
+             `ProjPool: <b>${pPool.active.size}</b>a/<b>${pPool.free.length}</b>f/${pPool.maxSize}c (${pPool.hits}h/${pPool.misses}m, ${pRate}%, alloc:${pPool.allocs}, disp:${pPool.disposals})<br>` +
+             `NPCPool: <b>${nPool.active.size}</b>a/<b>${nPool.free.length}</b>f/${nPool.maxSize}c (${nPool.hits}h/${nPool.misses}m, ${nRate}%, alloc:${nPool.allocs}, disp:${nPool.disposals})`;
     }
   };
 

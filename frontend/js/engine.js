@@ -382,10 +382,34 @@
     },
 
     spawnNPC(role, x, z, y) {
+      const maxHp = role === 'boss' ? 320 : (role === 'swat' ? 140 : (role === 'guard' ? 100 : 65));
+      const pooled = global.WorldStreamer && WorldStreamer.npcPool ? WorldStreamer.npcPool.acquire(role) : null;
+      if (pooled) {
+        pooled.x = x;
+        pooled.y = y || 0;
+        pooled.z = z;
+        pooled.homeX = x;
+        pooled.homeZ = z;
+        pooled.yaw = Math.random() * Math.PI * 2;
+        pooled.hp = maxHp;
+        pooled.maxHp = maxHp;
+        pooled.state = 'patrol';
+        pooled.alertLevel = 0;
+        pooled.fireCd = 0.6 + Math.random();
+        pooled.walkPhase = Math.random() * 6;
+        pooled.alive = true;
+        pooled.missionTag = false;
+        if (pooled.mesh) {
+          pooled.mesh.position.set(x, y || 0, z);
+          pooled.mesh.visible = true;
+          if (!pooled.mesh.parent) this.scene.add(pooled.mesh);
+        }
+        this.npcs.push(pooled);
+        return pooled;
+      }
       const built = EntityFactory.createHumanMesh(role, this.tex);
       built.group.position.set(x, y || 0, z);
       this.scene.add(built.group);
-      const maxHp = role === 'boss' ? 320 : (role === 'swat' ? 140 : (role === 'guard' ? 100 : 65));
       const npc = {
         id: Math.random().toString(36).slice(2),
         role,
@@ -403,6 +427,7 @@
         alive: true,
         missionTag: false
       };
+      if (global.WorldStreamer && WorldStreamer.npcPool) WorldStreamer.npcPool.registerActive(npc);
       this.npcs.push(npc);
       return npc;
     },
@@ -685,7 +710,7 @@
 
     performMelee() {
       this.player.fireCd = 0.38;
-      AudioFX.gunshot(0);
+      AudioFX.playSpatialGunshot({ x: npc.x, y: npc.y + 1.4, z: npc.z }, 0);
       let hitAny = false;
       for (const npc of this.npcs) {
         if (!npc.alive) continue;
@@ -2806,7 +2831,23 @@
       const signedIn = !!st.accessToken;
       if (authBox) authBox.classList.toggle('hidden', signedIn);
       if (logoutBtn) logoutBtn.classList.toggle('hidden', !signedIn);
-      if (conflictBar) conflictBar.classList.toggle('hidden', st.status !== 'Conflict');
+      if (conflictBar) {
+        const isConflict = st.status === 'Conflict';
+        conflictBar.classList.toggle('hidden', !isConflict);
+        const diffEl = document.getElementById('cloudConflictDiff');
+        if (diffEl) {
+          const diff = isConflict && this.cloud && typeof this.cloud.getConflictDiffPreview === 'function'
+            ? this.cloud.getConflictDiffPreview()
+            : null;
+          if (diff) {
+            diffEl.innerHTML =
+              `<div style="background:rgba(15,23,42,0.65);padding:4px 6px;border-radius:4px;"><b>📱 Local</b><br>Cash: $${diff.local.cash.toLocaleString()} · Lv.${diff.local.level}<br>Parts: ${diff.local.completedParts} · Garage: Lv.${diff.local.garageLevel}<br><span style="opacity:0.75">${diff.local.updatedAt}</span></div>` +
+              `<div style="background:rgba(15,23,42,0.65);padding:4px 6px;border-radius:4px;"><b>☁️ Cloud</b><br>Cash: $${diff.cloud.cash.toLocaleString()} · Lv.${diff.cloud.level}<br>Parts: ${diff.cloud.completedParts} · Garage: Lv.${diff.cloud.garageLevel}<br><span style="opacity:0.75">${diff.cloud.updatedAt}</span></div>`;
+          } else {
+            diffEl.innerHTML = '';
+          }
+        }
+      }
     },
 
     cloudGuest() {

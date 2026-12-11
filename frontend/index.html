@@ -316,6 +316,7 @@
               </div>
               <div id="cloudConflictBar" class="hidden" style="margin-top:6px;padding:6px;border-radius:6px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.45);display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
                 <span style="font-size:11px;color:#fde68a;flex:1 1 100%;">⚠️ Cloud & local saves differ. Choose which to keep:</span>
+                <div id="cloudConflictDiff" style="font-size:11px;color:#e2e8f0;flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr;gap:6px;"></div>
                 <button class="btn-small" onclick="Game.cloudUseCloud()">⬇️ Load Cloud Save</button>
                 <button class="btn-small" onclick="Game.cloudUploadLocal()">⬆️ Upload Local Over Cloud</button>
               </div>
