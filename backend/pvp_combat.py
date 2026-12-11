@@ -127,20 +127,33 @@ class PvpCombatService:
             raise PermissionError("PvP resolution disabled: no trusted server-side combat outcome available.")
         loser_id = d["defender_id"] if winner_id == d["challenger_id"] else d["challenger_id"]
 
+        now_finish_dt = _utc_now()
+        now_finish = _utc_iso(now_finish_dt)
+        expired_during_provider = False
         with self.db.connect() as conn:
             cur = conn.execute(
                 """UPDATE pvp_duels
                    SET status = 'completed', winner_id = ?, loser_id = ?, evidence_ref = ?, completed_at = ?
-                   WHERE duel_id = ? AND status = 'accepted'""",
-                (winner_id, loser_id, evidence_ref, now, duel_id),
+                   WHERE duel_id = ? AND status = 'accepted' AND expires_at > ?""",
+                (winner_id, loser_id, evidence_ref, now_finish, duel_id, now_finish),
             )
             if cur.rowcount != 1:
-                raise ValueError("Duel was already resolved.")
-            conn.execute(
-                """INSERT INTO gameplay_events (event_id, user_id, event_type, source_ref, created_at)
-                   VALUES (?, ?, 'pvp_takedown', ?, ?)""",
-                (evidence_ref, winner_id, duel_id, now),
-            )
+                row = conn.execute("SELECT status, expires_at FROM pvp_duels WHERE duel_id = ?", (duel_id,)).fetchone()
+                exp_dt2 = _parse_iso(row["expires_at"]) if row else None
+                if row and row["status"] == "accepted" and exp_dt2 and now_finish_dt >= exp_dt2:
+                    expired_during_provider = True
+                else:
+                    raise ValueError("Duel was already resolved.")
+            else:
+                conn.execute(
+                    """INSERT INTO gameplay_events (event_id, user_id, event_type, source_ref, created_at)
+                       VALUES (?, ?, 'pvp_takedown', ?, ?)""",
+                    (evidence_ref, winner_id, duel_id, now_finish),
+                )
+        if expired_during_provider:
+            with self.db.connect() as conn:
+                conn.execute("UPDATE pvp_duels SET status = 'expired' WHERE duel_id = ? AND status = 'accepted'", (duel_id,))
+            raise ValueError("PvP duel has expired.")
         logger.info("pvp_duel_completed duel_id=%s winner=%s", duel_id, winner_id)
         return {"duel_id": duel_id, "status": "completed", "winner_id": winner_id, "loser_id": loser_id, "evidence_ref": evidence_ref}
 

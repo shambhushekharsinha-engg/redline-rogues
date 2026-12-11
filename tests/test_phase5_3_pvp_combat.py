@@ -1,8 +1,9 @@
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent / "backend"
 if str(BACKEND_DIR) not in sys.path:
@@ -94,6 +95,27 @@ class TestPhase53PvpCombatAndBountySettlement(unittest.TestCase):
         r_claim = self.client.post(f"/api/bounties/{cid}/claim", json={"combat_evidence": ev_ref}, headers=self.h_hunter)
         self.assertEqual(r_claim.status_code, 200)
         self.assertEqual(r_claim.json()["payout_coins"], 1250)
+
+    def test_duel_expiring_during_outcome_provider_cannot_complete_or_settle(self):
+        duel_id = self.client.post("/api/pvp/duels", json={"defender_id": self.target, "ttl_minutes": 5}, headers=self.h_hunter).json()["duel_id"]
+        self.assertEqual(self.client.post(f"/api/pvp/duels/{duel_id}/accept", headers=self.h_target).status_code, 200)
+
+        clock = {"now": datetime.now(timezone.utc)}
+
+        class _ExpiringProvider(PvpCombatOutcomeProvider):
+            def get_verified_winner(self, d_id, ch_id, def_id):
+                clock["now"] = clock["now"] + timedelta(minutes=10)
+                return ch_id
+
+        app_main.pvp_service.outcome_provider = _ExpiringProvider()
+        with mock.patch("pvp_combat._utc_now", side_effect=lambda: clock["now"]):
+            r_res = self.client.post(f"/api/pvp/duels/{duel_id}/resolve", headers=self.h_hunter)
+            self.assertEqual(r_res.status_code, 400)
+
+        with app_main.db.connect() as conn:
+            row = conn.execute("SELECT status, evidence_ref FROM pvp_duels WHERE duel_id = ?", (duel_id,)).fetchone()
+            self.assertEqual(row["status"], "expired")
+            self.assertIsNone(row["evidence_ref"])
 
 
 if __name__ == "__main__":
