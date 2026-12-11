@@ -255,21 +255,21 @@ CREATE TABLE IF NOT EXISTS syndicates (
     name TEXT NOT NULL,
     name_norm TEXT UNIQUE NOT NULL,
     description TEXT NOT NULL DEFAULT '',
-    leader_id TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'active',
-    level INTEGER NOT NULL DEFAULT 1,
-    reputation INTEGER NOT NULL DEFAULT 0,
-    member_capacity INTEGER NOT NULL DEFAULT 20,
+    leader_id TEXT NOT NULL REFERENCES users(user_id),
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disbanded')),
+    level INTEGER NOT NULL DEFAULT 1 CHECK (level >= 1),
+    reputation INTEGER NOT NULL DEFAULT 0 CHECK (reputation >= 0),
+    member_capacity INTEGER NOT NULL DEFAULT 20 CHECK (member_capacity >= 1),
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS syndicate_members (
-    syndicate_id TEXT NOT NULL,
-    user_id TEXT NOT NULL,
-    role TEXT NOT NULL DEFAULT 'member',
-    status TEXT NOT NULL DEFAULT 'active',
-    contribution_rep INTEGER NOT NULL DEFAULT 0,
+    syndicate_id TEXT NOT NULL REFERENCES syndicates(syndicate_id),
+    user_id TEXT NOT NULL REFERENCES users(user_id),
+    role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('leader', 'officer', 'member')),
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'left', 'kicked')),
+    contribution_rep INTEGER NOT NULL DEFAULT 0 CHECK (contribution_rep >= 0),
     joined_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     PRIMARY KEY (syndicate_id, user_id)
@@ -302,10 +302,10 @@ CREATE TABLE IF NOT EXISTS syndicate_activity (
 );
 
 CREATE TABLE IF NOT EXISTS wanted_records (
-    user_id TEXT PRIMARY KEY,
-    wanted_level INTEGER NOT NULL DEFAULT 0,
-    heat_points INTEGER NOT NULL DEFAULT 0,
-    bounty_amount INTEGER NOT NULL DEFAULT 0,
+    user_id TEXT PRIMARY KEY REFERENCES users(user_id),
+    wanted_level INTEGER NOT NULL DEFAULT 0 CHECK (wanted_level BETWEEN 0 AND 5),
+    heat_points INTEGER NOT NULL DEFAULT 0 CHECK (heat_points BETWEEN 0 AND 500),
+    bounty_amount INTEGER NOT NULL DEFAULT 0 CHECK (bounty_amount >= 0),
     status TEXT NOT NULL DEFAULT 'clean',
     expires_at TEXT,
     updated_at TEXT NOT NULL
@@ -323,14 +323,15 @@ CREATE TABLE IF NOT EXISTS crime_incidents (
 
 CREATE TABLE IF NOT EXISTS bounty_contracts (
     contract_id TEXT PRIMARY KEY,
-    target_user_id TEXT NOT NULL,
-    hunter_user_id TEXT NOT NULL,
-    offered_bounty INTEGER NOT NULL,
-    status TEXT NOT NULL DEFAULT 'active',
+    target_user_id TEXT NOT NULL REFERENCES users(user_id),
+    hunter_user_id TEXT NOT NULL REFERENCES users(user_id),
+    offered_bounty INTEGER NOT NULL CHECK (offered_bounty > 0),
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'claimed', 'expired', 'cancelled')),
     evidence_ref TEXT UNIQUE,
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL,
-    claimed_at TEXT
+    claimed_at TEXT,
+    CHECK (hunter_user_id <> target_user_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_bounty_contracts_hunter ON bounty_contracts(hunter_user_id, target_user_id, status);

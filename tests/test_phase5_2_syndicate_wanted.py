@@ -315,11 +315,15 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
         with app_main.db.connect() as conn:
             # 60 stale high-bounty records that have decayed to 0
             for i in range(60):
+                uid = f"stale_{i:02d}"
+                conn.execute("INSERT INTO users (user_id, runner_name, coins, rep_points, created_at, last_seen_at) VALUES (?, ?, 500, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')", (uid, uid))
                 conn.execute(
                     "INSERT INTO wanted_records (user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at) VALUES (?, 5, 100, 9000, 'most_wanted', NULL, ?)",
-                    (f"stale_{i:02d}", stale_iso),
+                    (uid, stale_iso),
                 )
             # 3 fresh lower-bounty records (including a tie)
+            for uid in ("fresh_b", "fresh_a", "fresh_top"):
+                conn.execute("INSERT INTO users (user_id, runner_name, coins, rep_points, created_at, last_seen_at) VALUES (?, ?, 500, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')", (uid, uid))
             conn.execute(
                 "INSERT INTO wanted_records (user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at) VALUES ('fresh_b', 1, 25, 500, 'noticed', NULL, ?)",
                 (fresh_iso,),
@@ -342,9 +346,11 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
         fresh_iso = datetime.now(timezone.utc).isoformat()
         with app_main.db.connect() as conn:
             for i in range(230):
+                uid = f"mb_{i:03d}"
+                conn.execute("INSERT INTO users (user_id, runner_name, coins, rep_points, created_at, last_seen_at) VALUES (?, ?, 500, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')", (uid, uid))
                 conn.execute(
                     "INSERT INTO wanted_records (user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at) VALUES (?, 1, 25, ?, 'noticed', NULL, ?)",
-                    (f"mb_{i:03d}", 500 + i, fresh_iso),
+                    (uid, 500 + i, fresh_iso),
                 )
         top5 = [t["user_id"] for t in app_main.wanted_service.list_wanted(limit=5, offset=0)]
         self.assertEqual(top5, ["mb_229", "mb_228", "mb_227", "mb_226", "mb_225"])
@@ -354,13 +360,17 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
         fresh_iso = datetime.now(timezone.utc).isoformat()
         with app_main.db.connect() as conn:
             for i in range(220):
+                uid = f"snap_{i:03d}"
+                conn.execute("INSERT INTO users (user_id, runner_name, coins, rep_points, created_at, last_seen_at) VALUES (?, ?, 500, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')", (uid, uid))
                 conn.execute(
                     "INSERT INTO wanted_records (user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at) VALUES (?, 1, 25, ?, 'noticed', NULL, ?)",
-                    (f"snap_{i:03d}", 500 + i, fresh_iso),
+                    (uid, 500 + i, fresh_iso),
                 )
+            conn.execute("INSERT INTO users (user_id, runner_name, coins, rep_points, created_at, last_seen_at) VALUES ('snap_999', 'snap_999', 500, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')")
 
         orig_connect = app_main.db.connect
         write_done = threading.Event()
+        writer_errors = []
         batch_calls = {"n": 0}
 
         class _HookConn:
@@ -380,21 +390,49 @@ class TestPhase52SyndicateAndWanted(unittest.TestCase):
                     batch_calls["n"] += 1
                     if batch_calls["n"] == 1:
                         def _writer():
-                            with orig_connect() as wconn:
-                                wconn.execute(
-                                    "INSERT INTO wanted_records (user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at) VALUES ('snap_999', 5, 100, 99999, 'most_wanted', NULL, ?)",
-                                    (fresh_iso,),
-                                )
-                            write_done.set()
+                            try:
+                                with orig_connect() as wconn:
+                                    wconn.execute(
+                                        "INSERT INTO wanted_records (user_id, wanted_level, heat_points, bounty_amount, status, expires_at, updated_at) VALUES ('snap_999', 5, 100, 99999, 'most_wanted', NULL, ?)",
+                                        (fresh_iso,),
+                                    )
+                            except Exception as exc:
+                                writer_errors.append(exc)
+                            finally:
+                                write_done.set()
+
                         t = threading.Thread(target=_writer)
                         t.start()
-                        write_done.wait(timeout=5)
-                        t.join()
+                        try:
+                            completed = write_done.wait(timeout=5)
+                        finally:
+                            t.join(timeout=5)
+                        if not completed:
+                            raise AssertionError("Concurrent writer thread timed out")
+                        if writer_errors:
+                            raise writer_errors[0]
                 return res
 
         with mock.patch.object(app_main.db, "connect", side_effect=lambda: _HookConn(orig_connect())):
             top5 = [t["user_id"] for t in app_main.wanted_service.list_wanted(limit=5, offset=0)]
         self.assertEqual(top5, ["snap_219", "snap_218", "snap_217", "snap_216", "snap_215"])
+        with orig_connect() as verify_conn:
+            row = verify_conn.execute("SELECT user_id FROM wanted_records WHERE user_id = 'snap_999'").fetchone()
+            self.assertIsNotNone(row)
+
+    def test_database_check_and_unique_constraints(self):
+        with self.assertRaises(Exception):
+            with app_main.db.connect() as conn:
+                conn.execute(
+                    "INSERT INTO wanted_records (user_id, wanted_level, heat_points, bounty_amount, status, updated_at) VALUES (?, 1, -5, 100, 'noticed', '2026-01-01T00:00:00Z')",
+                    (self.u1,),
+                )
+        with self.assertRaises(Exception):
+            with app_main.db.connect() as conn:
+                conn.execute(
+                    "INSERT INTO bounty_contracts (contract_id, target_user_id, hunter_user_id, offered_bounty, status, created_at, expires_at) VALUES ('b_self', ?, ?, 100, 'active', '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z')",
+                    (self.u1, self.u1),
+                )
 
 
 if __name__ == "__main__":
