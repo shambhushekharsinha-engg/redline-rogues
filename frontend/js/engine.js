@@ -208,8 +208,9 @@
       this.spawnInitialNPCs();
 
       // Input Wiring
-      Input.init(canvas, {
+      this._inputCallbacks = {
         onInteract: () => this.handleInteract(),
+        onReload: () => this.reloadWeapon(),
         onMeleeOrRocket: () => this.handleMeleeOrRocket(),
         onSlowMo: () => this.toggleSlowMo(),
         onGrenade: () => this.throwGrenade(),
@@ -225,7 +226,8 @@
         onWeaponSelect: idx => this.selectWeapon(idx),
         onWeaponStep: dir => this.selectWeapon((this.player.weaponIdx + dir + 6) % 6),
         onFireTap: () => { if (this.started && !this.hasOpenModal()) this.tryFireWeapon(); }
-      });
+      };
+      Input.init(canvas, this._inputCallbacks);
 
       // Click interact prompt directly
       const ip = document.getElementById('interactPrompt');
@@ -489,6 +491,20 @@
       this.camera.updateProjectionMatrix();
     },
 
+    reloadWeapon() {
+      if (!this.started || this.player.vehicle) return;
+      const idx = this.player.weaponIdx;
+      if (idx <= 0) return;
+      const w = GameData.WEAPONS[idx];
+      if (!w || this.player.ammo[idx] >= w.mag) return;
+      if (this.player.fireCd > 0) return;
+      this.player.ammo[idx] = w.mag;
+      this.player.fireCd = w.reloadTime || 1.2;
+      this.toast(`🔄 Reloading ${w.name} (${this.player.fireCd.toFixed(1)}s)`);
+      if (AudioFX.play) AudioFX.play('click');
+      this.updateWeaponHUD();
+    },
+
     tryFireWeapon() {
       if (this.player.vehicle) {
         if (this.player.vehicle.spec.isChopper) this.fireChopperRocket();
@@ -498,10 +514,7 @@
 
       const w = GameData.WEAPONS[this.player.weaponIdx];
       if (this.player.weaponIdx > 0 && this.player.ammo[this.player.weaponIdx] <= 0) {
-        this.player.ammo[this.player.weaponIdx] = w.mag;
-        this.toast(`🔄 Reloaded ${w.name}`);
-        this.player.fireCd = 0.65;
-        this.updateWeaponHUD();
+        this.reloadWeapon();
         return;
       }
 
@@ -521,10 +534,9 @@
         setTimeout(() => { if (this.fpWeapon) this.fpWeapon.userData.flash.visible = false; }, 50);
       }
 
-      // Noise alerts nearby guards if weapon isn't silenced
-      if (!w.silenced) {
-        this.alertGuardsInRadius(this.player.x, this.player.z, 65);
-      }
+      // Noise alerts nearby guards based on weapon soundRadius
+      const soundRad = w.soundRadius || (w.silenced ? 15 : 65);
+      this.alertGuardsInRadius(this.player.x, this.player.z, soundRad);
 
       // Compute Camera-Center Ray (with Smart Magnetic Aim-Assist if enabled)
       const origin = this.camera.position.clone();
@@ -1435,6 +1447,7 @@
       this.playerMesh.armL.rotation.x = -swing * 0.7;
 
       // Full-Auto Fire OR Smart Aim-Assist Auto-Fire!
+      if (Input.pollGamepad) Input.pollGamepad(dt, this._inputCallbacks);
       const w = GameData.WEAPONS[p.weaponIdx];
       const wantsAuto = Input.isFiring() && w.auto;
       const smartAuto = this.aimAssist && Input.isTouch && this.lockedTarget && this.lockedTarget.alive && p.weaponIdx > 0 && p.weaponIdx !== 5;
@@ -1746,8 +1759,33 @@
             if (Math.abs(angleDiff(npc.yaw, angToPlayer)) < 0.85 || d < 8) {
               npc.alertLevel += dt * 80;
               anySuspicious = true;
+              npc.investigateX = p.x;
+              npc.investigateZ = p.z;
               if (npc.alertLevel >= 100) npc.state = 'combat';
+              else if (npc.alertLevel >= 35 && npc.state === 'patrol') npc.state = 'investigate';
             }
+          } else if (npc.alertLevel > 0) {
+            npc.alertLevel = Math.max(0, npc.alertLevel - dt * 12);
+          }
+        }
+
+        if (npc.state === 'investigate') {
+          anySuspicious = true;
+          const tx = npc.investigateX !== undefined ? npc.investigateX : p.x;
+          const tz = npc.investigateZ !== undefined ? npc.investigateZ : p.z;
+          const desYaw = Math.atan2(tx - npc.x, tz - npc.z);
+          npc.yaw += angleDiff(npc.yaw, desYaw) * Math.min(1, dt * 6);
+          if (npc.y < 1 && dist2D(npc.x, npc.z, tx, tz) > 4) {
+            npc.x += Math.sin(npc.yaw) * 3.6 * dt;
+            npc.z += Math.cos(npc.yaw) * 3.6 * dt;
+            npc.walkPhase += dt * 5;
+          }
+          if (d < detectRange) {
+            npc.alertLevel += dt * 110;
+            if (npc.alertLevel >= 100) npc.state = 'combat';
+          } else {
+            npc.alertLevel = Math.max(0, npc.alertLevel - dt * 14);
+            if (npc.alertLevel <= 10) npc.state = 'patrol';
           }
         }
 
@@ -1755,10 +1793,24 @@
           anyAlert = true;
           const desYaw = Math.atan2(p.x - npc.x, p.z - npc.z);
           npc.yaw += angleDiff(npc.yaw, desYaw) * Math.min(1, dt * 8);
-          if (d > 22 && npc.y < 1) {
-            npc.x += Math.sin(npc.yaw) * 6.2 * dt;
-            npc.z += Math.cos(npc.yaw) * 6.2 * dt;
-            npc.walkPhase += dt * 8;
+          if (npc.y < 1) {
+            if (d > 22) {
+              npc.x += Math.sin(npc.yaw) * 6.2 * dt;
+              npc.z += Math.cos(npc.yaw) * 6.2 * dt;
+              npc.walkPhase += dt * 8;
+            } else if (d > 6) {
+              // Tactical strafe / flank in close-medium combat
+              if (!npc.strafeDir) npc.strafeDir = Math.random() < 0.5 ? 1 : -1;
+              npc.strafeTimer = (npc.strafeTimer || 0) - dt;
+              if (npc.strafeTimer <= 0) {
+                npc.strafeDir *= -1;
+                npc.strafeTimer = 1.6 + Math.random() * 1.4;
+              }
+              const strafeYaw = npc.yaw + (Math.PI / 2) * npc.strafeDir;
+              npc.x += Math.sin(strafeYaw) * 2.8 * dt;
+              npc.z += Math.cos(strafeYaw) * 2.8 * dt;
+              npc.walkPhase += dt * 6;
+            }
           }
           npc.fireCd -= dt;
           if (npc.fireCd <= 0 && d < 95) {
@@ -1803,9 +1855,17 @@
 
     alertGuardsInRadius(x, z, r) {
       for (const npc of this.npcs) {
-        if (npc.alive && npc.role !== 'civ' && dist2D(npc.x, npc.z, x, z) < r) {
-          npc.state = 'combat';
-          npc.alertLevel = 100;
+        if (npc.alive && npc.role !== 'civ') {
+          const d = dist2D(npc.x, npc.z, x, z);
+          if (d < r * 0.6) {
+            npc.state = 'combat';
+            npc.alertLevel = 100;
+          } else if (d < r && npc.state === 'patrol') {
+            npc.state = 'investigate';
+            npc.alertLevel = Math.max(npc.alertLevel || 0, 55);
+            npc.investigateX = x;
+            npc.investigateZ = z;
+          }
         }
       }
     },

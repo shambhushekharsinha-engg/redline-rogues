@@ -842,6 +842,104 @@
       }
     },
 
+    startContract(game, contractId) {
+      const list = (global.GameData && global.GameData.SYNDICATE_CONTRACTS) || [];
+      const contract = list.find(c => c.id === contractId) || list[0];
+      if (!contract) return false;
+      this.abortActive(game);
+      const runId = 'contract_' + contract.id + '_' + Date.now();
+      this.active = {
+        type: 'syndicate_contract',
+        contract,
+        stage: 'ELIMINATE',
+        kills: 0,
+        headshots: 0,
+        silencedKills: 0,
+        deaths: 0,
+        checkpoint: contract.checkpoint,
+        runId
+      };
+      if (game && typeof game.spawnNPC === 'function') {
+        for (let i = 0; i < contract.targetKills; i++) {
+          const ang = (i / contract.targetKills) * Math.PI * 2;
+          const rad = 18 + (i % 3) * 10;
+          const sx = contract.spawn.x + Math.cos(ang) * rad;
+          const sz = contract.spawn.z + Math.sin(ang) * rad;
+          game.spawnNPC(i === 0 ? 'boss' : 'guard', sx, sz, true);
+        }
+      }
+      this.saveCheckpoint(game);
+      if (game && game.toast) game.toast(`🎯 CONTRACT: ${contract.title} (${contract.targetKills} hostiles)`);
+      if (game && game.setObjective) {
+        game.setObjective(`${contract.title}: 0/${contract.targetKills} (${contract.secondary.label})`, contract.spawn.x, contract.spawn.z);
+      }
+      this.setProgressUI(true, 0, `${contract.title}: 0/${contract.targetKills}`);
+      return true;
+    },
+
+    onContractKill(game, isHeadshot, isSilenced) {
+      const m = this.active;
+      if (!m || m.type !== 'syndicate_contract') return;
+      m.kills++;
+      if (isHeadshot) m.headshots++;
+      if (isSilenced) m.silencedKills++;
+      const c = m.contract;
+      const pct = Math.min(100, (m.kills / c.targetKills) * 100);
+      this.setProgressUI(true, pct, `${c.title}: ${m.kills}/${c.targetKills}`);
+      if (m.kills >= c.targetKills) {
+        let bonus = 0;
+        const sec = c.secondary;
+        if (sec) {
+          if (sec.type === 'headshots' && m.headshots >= sec.target) bonus = sec.bonus;
+          else if (sec.type === 'silenced_kills' && m.silencedKills >= sec.target) bonus = sec.bonus;
+          else if (sec.type === 'no_death' && m.deaths === 0) bonus = sec.bonus;
+        }
+        const total = c.reward + bonus;
+        if (!this.claimedRuns.has(m.runId)) {
+          this.claimedRuns.add(m.runId);
+          if (game && game.save) {
+            game.save.cash = (game.save.cash || 0) + total;
+            if (game.persistSave) game.persistSave();
+          }
+        }
+        if (game && game.toast) {
+          game.toast(`✅ CONTRACT COMPLETE: +$${total}${bonus > 0 ? ' (Secondary Bonus!)' : ''}`);
+        }
+        this.setProgressUI(false);
+        this.active = null;
+      }
+    },
+
+    saveCheckpoint(game) {
+      if (!this.active || !this.active.checkpoint) return false;
+      try {
+        const payload = {
+          v: 1,
+          type: this.active.type,
+          stage: this.active.stage,
+          x: this.active.checkpoint.x,
+          z: this.active.checkpoint.z,
+          ts: Date.now()
+        };
+        localStorage.setItem('rr_checkpoint_v1', JSON.stringify(payload));
+        return true;
+      } catch (e) {
+        return false;
+      }
+    },
+
+    loadCheckpoint() {
+      try {
+        const raw = localStorage.getItem('rr_checkpoint_v1');
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || parsed.v !== 1 || typeof parsed.x !== 'number' || typeof parsed.z !== 'number') return null;
+        return parsed;
+      } catch (e) {
+        return null;
+      }
+    },
+
     getDiagSummary() {
       const m = this.active;
       const mTxt = m ? `${m.type}:${m.stage}` : 'sandbox';
