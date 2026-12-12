@@ -1272,7 +1272,8 @@
     // MAIN PHYSICS & AI LOOP
     // =========================================================
     loop(now) {
-      requestAnimationFrame(t => this.loop(t));
+      if (this._disposed) return;
+      this._rafId = requestAnimationFrame(t => this.loop(t));
       if (this.contextLost) return;
       const frameMs = Math.max(1, now - this.lastTime);
       const rawDt = Math.min(0.05, frameMs / 1000);
@@ -2432,9 +2433,20 @@
     },
 
     dispose() {
+      if (this._disposed) return;
+      this._disposed = true;
+      if (this._rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(this._rafId);
+        this._rafId = null;
+      }
+      if (this._beforeUnloadHandler && typeof window !== 'undefined') {
+        window.removeEventListener('beforeunload', this._beforeUnloadHandler);
+        this._beforeUnloadHandler = null;
+      }
       if (global.AudioFX && typeof AudioFX.dispose === 'function') AudioFX.dispose();
       if (global.WorldStreamer && WorldStreamer.projectilePool) WorldStreamer.projectilePool.disposeAll();
       if (global.WorldStreamer && WorldStreamer.npcPool) WorldStreamer.npcPool.disposeAll();
+      if (this.renderer && typeof this.renderer.dispose === 'function') this.renderer.dispose();
     },
 
     toggleSettingsModal() {
