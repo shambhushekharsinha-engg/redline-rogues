@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from anti_bot import audit_run_telemetry, generate_visual_captcha, issue_run_token, verify_run_token
+from ops_console import AdminOpsService, ObservabilityService, RateLimitExceededError, RateLimiterService
 from progression import check_mission_eligibility
 from pvp_combat import PvpCombatService, ServerPvpCombatEvidenceVerifier
 from season_prestige import SeasonPassService, SeasonPrestigeService
@@ -66,6 +67,9 @@ pvp_service = PvpCombatService(db)
 bounty_service = BountyService(db, wanted_service, combat_verifier=ServerPvpCombatEvidenceVerifier(db))
 season_prestige_service = SeasonPrestigeService(db)
 season_pass_service = SeasonPassService(db)
+rate_limiter = RateLimiterService(db)
+observability_service = ObservabilityService(db, pvp_service=pvp_service)
+admin_ops_service = AdminOpsService(db)
 cloud_save_store = SQLiteCloudSaveStore(db._target)
 refresh_store = RefreshSessionStore(db._target)
 campaign = CampaignStore()
@@ -1188,6 +1192,8 @@ class ClaimBountyReq(BaseModel):
 
 
 def _handle_domain_err(exc: Exception) -> None:
+    if isinstance(exc, RateLimitExceededError):
+        raise HTTPException(status_code=429, detail=str(exc), headers={"Retry-After": str(exc.retry_after_sec)})
     if isinstance(exc, LookupError):
         raise HTTPException(status_code=404, detail=str(exc))
     if isinstance(exc, PermissionError):
@@ -1229,6 +1235,7 @@ def api_list_syndicate_members(syndicate_id: str, limit: int = 50, offset: int =
 @app.post("/api/syndicates/{syndicate_id}/invites")
 def api_invite_member(syndicate_id: str, req: InviteMemberReq, user_id: str = Depends(get_current_user_id)):
     try:
+        rate_limiter.check_and_consume(user_id, "syndicate_invite", limit=10, window_seconds=60)
         return syndicate_service.invite_member(syndicate_id, user_id, req.target_user_id, ttl_hours=req.ttl_hours)
     except Exception as exc:
         _handle_domain_err(exc)
@@ -1326,6 +1333,7 @@ def api_my_bounties(limit: int = 50, offset: int = 0, user_id: str = Depends(get
 @app.post("/api/bounties/{contract_id}/claim")
 def api_claim_bounty(contract_id: str, req: ClaimBountyReq, user_id: str = Depends(get_current_user_id)):
     try:
+        rate_limiter.check_and_consume(user_id, "bounty_claim", limit=10, window_seconds=60)
         return bounty_service.claim_contract(contract_id, user_id, req.combat_evidence)
     except Exception as exc:
         _handle_domain_err(exc)
@@ -1340,6 +1348,7 @@ class CreateDuelReq(BaseModel):
 @app.post("/api/pvp/duels")
 def api_create_duel(req: CreateDuelReq, user_id: str = Depends(get_current_user_id)):
     try:
+        rate_limiter.check_and_consume(user_id, "pvp_duel_create", limit=10, window_seconds=60)
         return pvp_service.create_duel(user_id, req.defender_id, ttl_minutes=req.ttl_minutes)
     except Exception as exc:
         _handle_domain_err(exc)
@@ -1391,6 +1400,29 @@ def api_season_progress(user_id: str = Depends(get_current_user_id)):
 @app.post("/api/season/xp/claim")
 def api_claim_season_xp(req: SeasonXpClaimReq, user_id: str = Depends(get_current_user_id)):
     try:
+        rate_limiter.check_and_consume(user_id, "season_xp_claim", limit=20, window_seconds=60)
         return season_pass_service.record_verified_season_xp(user_id, req.event_type, req.event_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+# ---------------- Phase 9: Observability & Read-Only Admin Ops ----------------
+@app.get("/api/ops/health")
+def api_ops_health():
+    return observability_service.get_subsystem_health()
+
+
+@app.get("/api/admin/integrity")
+def api_admin_integrity(user_id: str = Depends(get_current_user_id)):
+    try:
+        return admin_ops_service.get_integrity_report(user_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.get("/api/admin/audit")
+def api_admin_audit(limit: int = 50, offset: int = 0, user_id: str = Depends(get_current_user_id)):
+    try:
+        return admin_ops_service.get_audit_summary(user_id, limit=limit, offset=offset)
     except Exception as exc:
         _handle_domain_err(exc)
