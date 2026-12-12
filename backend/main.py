@@ -645,6 +645,12 @@ def complete_part(req: CompletePartReq, user_id: str = Depends(get_current_user_
         if not result.get("idempotent_replay"):
             result["outcome"] = outcome
             result["flag_set"] = flag_key
+            result["season_progress"] = season_pass_service.record_verified_season_xp(
+                user_id, "campaign_clear", tok_data["nonce"]
+            )
+            result["syndicate_contribution"] = syndicate_service.record_trusted_contribution(
+                user_id, "campaign_clear", tok_data["nonce"]
+            )
         return result
     except ValueError as e:
         if str(e) == "RUN_NONCE_ALREADY_USED":
