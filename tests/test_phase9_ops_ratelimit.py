@@ -1,6 +1,7 @@
 import os
 import sys
 import tempfile
+import threading
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -15,6 +16,7 @@ import main as app_main  # noqa: E402
 from auth import create_token  # noqa: E402
 from database import Database  # noqa: E402
 from ops_console import AdminOpsService, ObservabilityService, RateLimitExceededError, RateLimiterService  # noqa: E402
+from pvp_combat import PvpCombatService  # noqa: E402
 
 
 class TestPhase9OpsRateLimitAndAdmin(unittest.TestCase):
@@ -22,11 +24,13 @@ class TestPhase9OpsRateLimitAndAdmin(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.db_path = Path(self._tmp.name) / "phase9_test.db"
         self.orig_db = app_main.db
+        self.orig_pvp = app_main.pvp_service
         self.orig_rl = app_main.rate_limiter
         self.orig_obs = app_main.observability_service
         self.orig_adm = app_main.admin_ops_service
 
         app_main.db = Database(str(self.db_path))
+        app_main.pvp_service = PvpCombatService(app_main.db)
         app_main.rate_limiter = RateLimiterService(app_main.db)
         app_main.observability_service = ObservabilityService(app_main.db, pvp_service=app_main.pvp_service)
         app_main.admin_ops_service = AdminOpsService(app_main.db)
@@ -45,6 +49,7 @@ class TestPhase9OpsRateLimitAndAdmin(unittest.TestCase):
 
     def tearDown(self):
         app_main.db = self.orig_db
+        app_main.pvp_service = self.orig_pvp
         app_main.rate_limiter = self.orig_rl
         app_main.observability_service = self.orig_obs
         app_main.admin_ops_service = self.orig_adm
@@ -56,8 +61,12 @@ class TestPhase9OpsRateLimitAndAdmin(unittest.TestCase):
         body = r.json()
         self.assertEqual(body["status"], "healthy")
         self.assertEqual(body["subsystems"]["database"], "healthy")
+        self.assertEqual(body["subsystems"]["progression"], "healthy")
+        self.assertEqual(body["subsystems"]["syndicate_wanted"], "healthy")
+        self.assertEqual(body["subsystems"]["season_pass"], "healthy")
         self.assertEqual(body["subsystems"]["pvp_outcome_provider"], "disabled")
         self.assertEqual(body["subsystems"]["wanted_incidents"], "disabled")
+        self.assertIn("metrics", body)
 
     def test_admin_endpoints_enforce_authorization_and_return_read_only_reports(self):
         with mock.patch.dict(os.environ, {"ADMIN_USER_IDS": self.admin_id}):
@@ -89,6 +98,34 @@ class TestPhase9OpsRateLimitAndAdmin(unittest.TestCase):
         with mock.patch("ops_console._utc_now", return_value=t0 + timedelta(seconds=61)):
             res_reset = app_main.rate_limiter.check_and_consume(self.user_id, "pvp_duel_create", limit=3, window_seconds=60)
             self.assertTrue(res_reset["allowed"])
+
+    def test_concurrent_rate_limit_and_endpoint_429_retry_after(self):
+        # 5 concurrent threads racing on limit=3: exactly 3 allowed, 2 rejected
+        results = []
+        barrier = threading.Barrier(5)
+
+        def _hit():
+            barrier.wait()
+            try:
+                app_main.rate_limiter.check_and_consume(self.user_id, "concurrent_ep", limit=3, window_seconds=60)
+                results.append("ok")
+            except RateLimitExceededError:
+                results.append("429")
+
+        threads = [threading.Thread(target=_hit) for _ in range(5)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(sorted(results), ["429", "429", "ok", "ok", "ok"])
+
+        # Endpoint-level 429 + Retry-After on POST /api/pvp/duels
+        for _ in range(10):
+            r = self.client.post("/api/pvp/duels", json={"defender_id": self.admin_id}, headers=self.h_user)
+            self.assertEqual(r.status_code, 200)
+        r_429 = self.client.post("/api/pvp/duels", json={"defender_id": self.admin_id}, headers=self.h_user)
+        self.assertEqual(r_429.status_code, 429)
+        self.assertIn("retry-after", {k.lower() for k in r_429.headers.keys()})
 
 
 if __name__ == "__main__":

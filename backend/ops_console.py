@@ -1,5 +1,6 @@
 """Phase 9 — Production Observability, Rate Limiting & Read-Only Admin Console."""
 
+import hashlib
 import logging
 import os
 from datetime import datetime, timedelta, timezone
@@ -36,39 +37,33 @@ class RateLimiterService:
     def check_and_consume(self, user_id: str, endpoint_key: str, limit: int = 10, window_seconds: int = 60) -> Dict[str, Any]:
         now_dt = _utc_now()
         now_iso = _utc_iso(now_dt)
+        cutoff_iso = _utc_iso(now_dt - timedelta(seconds=window_seconds))
         bucket_key = f"{endpoint_key}:{user_id}"
         with self.db.connect() as conn:
-            row = conn.execute(
-                "SELECT window_start, hit_count FROM rate_limit_buckets WHERE bucket_key = ?",
-                (bucket_key,),
-            ).fetchone()
-            if not row:
-                conn.execute(
-                    "INSERT INTO rate_limit_buckets (bucket_key, window_start, hit_count) VALUES (?, ?, 1)",
-                    (bucket_key, now_iso),
-                )
-                return {"allowed": True, "remaining": max(0, limit - 1)}
-
-            win_start = _parse_iso(row["window_start"])
-            elapsed = (now_dt - win_start).total_seconds()
-            if elapsed >= window_seconds:
-                conn.execute(
-                    "UPDATE rate_limit_buckets SET window_start = ?, hit_count = 1 WHERE bucket_key = ?",
-                    (now_iso, bucket_key),
-                )
-                return {"allowed": True, "remaining": max(0, limit - 1)}
-
-            cur_hits = int(row["hit_count"])
-            if cur_hits >= limit:
-                retry_after = int(max(1, window_seconds - elapsed))
-                logger.warning("rate_limit_exceeded endpoint=%s user_id=%s", endpoint_key, user_id)
-                raise RateLimitExceededError(retry_after)
-
-            conn.execute(
-                "UPDATE rate_limit_buckets SET hit_count = hit_count + 1 WHERE bucket_key = ?",
-                (bucket_key,),
+            cur = conn.execute(
+                """INSERT INTO rate_limit_buckets (bucket_key, window_start, hit_count)
+                   VALUES (?, ?, 1)
+                   ON CONFLICT (bucket_key) DO UPDATE SET
+                     hit_count = CASE
+                       WHEN rate_limit_buckets.window_start <= ? THEN 1
+                       ELSE rate_limit_buckets.hit_count + 1
+                     END,
+                     window_start = CASE
+                       WHEN rate_limit_buckets.window_start <= ? THEN excluded.window_start
+                       ELSE rate_limit_buckets.window_start
+                     END
+                   WHERE rate_limit_buckets.window_start <= ? OR rate_limit_buckets.hit_count < ?""",
+                (bucket_key, now_iso, cutoff_iso, cutoff_iso, cutoff_iso, limit),
             )
-            return {"allowed": True, "remaining": max(0, limit - (cur_hits + 1))}
+            if cur.rowcount != 1:
+                row = conn.execute("SELECT window_start FROM rate_limit_buckets WHERE bucket_key = ?", (bucket_key,)).fetchone()
+                elapsed = (now_dt - _parse_iso(row["window_start"])).total_seconds() if row else 0.0
+                retry_after = int(max(1, window_seconds - elapsed))
+                logger.warning("rate_limit_exceeded endpoint=%s", endpoint_key)
+                raise RateLimitExceededError(retry_after)
+            row = conn.execute("SELECT hit_count FROM rate_limit_buckets WHERE bucket_key = ?", (bucket_key,)).fetchone()
+            hits = int(row["hit_count"]) if row else 1
+            return {"allowed": True, "remaining": max(0, limit - hits)}
 
 
 class ObservabilityService:
@@ -78,9 +73,13 @@ class ObservabilityService:
 
     def get_subsystem_health(self) -> Dict[str, Any]:
         db_status = "healthy"
+        metrics: Dict[str, int] = {}
         try:
             with self.db.connect() as conn:
                 conn.execute("SELECT 1").fetchone()
+                metrics["active_syndicates"] = int(conn.execute("SELECT COUNT(*) AS c FROM syndicates WHERE status = 'active'").fetchone()["c"])
+                metrics["active_bounty_contracts"] = int(conn.execute("SELECT COUNT(*) AS c FROM bounty_contracts WHERE status = 'active'").fetchone()["c"])
+                metrics["rate_limit_buckets"] = int(conn.execute("SELECT COUNT(*) AS c FROM rate_limit_buckets").fetchone()["c"])
         except Exception:
             db_status = "unavailable"
 
@@ -96,9 +95,13 @@ class ObservabilityService:
             "status": overall,
             "subsystems": {
                 "database": db_status,
+                "progression": db_status,
+                "syndicate_wanted": db_status,
+                "season_pass": db_status,
                 "pvp_outcome_provider": pvp_status,
                 "wanted_incidents": wanted_incidents_status,
             },
+            "metrics": metrics,
         }
 
 
@@ -126,4 +129,15 @@ class AdminOpsService:
                    FROM syndicate_activity ORDER BY created_at DESC LIMIT ? OFFSET ?""",
                 (lim, off),
             ).fetchall()
-        return {"syndicate_activity": [dict(r) for r in syn_rows], "limit": lim, "offset": off}
+        sanitized = []
+        for r in syn_rows:
+            actor_hash = hashlib.sha256(str(r["actor_user_id"]).encode("utf-8")).hexdigest()[:12]
+            sanitized.append({
+                "activity_id": r["activity_id"],
+                "syndicate_id": r["syndicate_id"],
+                "actor_ref": actor_hash,
+                "activity_type": r["activity_type"],
+                "rep_delta": r["rep_delta"],
+                "created_at": r["created_at"],
+            })
+        return {"syndicate_activity": sanitized, "limit": lim, "offset": off}
