@@ -14,6 +14,7 @@ if str(BACKEND_DIR) not in sys.path:
 from fastapi.testclient import TestClient  # noqa: E402
 import main as app_main  # noqa: E402
 from auth import create_token  # noqa: E402
+from cloud_save_sqlite import apply_sqlite_migrations  # noqa: E402
 from database import Database  # noqa: E402
 from ops_console import AdminOpsService, ObservabilityService, RateLimitExceededError, RateLimiterService  # noqa: E402
 from pvp_combat import PvpCombatService  # noqa: E402
@@ -153,17 +154,34 @@ class TestPhase9OpsRateLimitAndAdmin(unittest.TestCase):
         self.assertEqual(r_xp_429.status_code, 429)
         self.assertIn("retry-after", {k.lower() for k in r_xp_429.headers.keys()})
 
-    def test_phase9_sqlite_migration_file_exists_and_is_idempotent(self):
-        mig_path = Path(__file__).resolve().parent.parent / "backend" / "migrations" / "sqlite" / "003_phase9_rate_limit_buckets.sql"
-        pg_mig_path = Path(__file__).resolve().parent.parent / "backend" / "migrations" / "postgres" / "003_phase9_rate_limit_buckets.sql"
-        self.assertTrue(mig_path.exists())
-        self.assertTrue(pg_mig_path.exists())
-        sql = mig_path.read_text(encoding="utf-8")
+    def test_phase9_sqlite_migration_runner_applies_v3_and_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as mig_tmp:
+            mig_db = str(Path(mig_tmp) / "fresh_mig.db")
+            apply_sqlite_migrations(mig_db)
+            apply_sqlite_migrations(mig_db)  # repeat must be safe
+            import sqlite3
+            conn = sqlite3.connect(mig_db)
+            try:
+                versions = [r[0] for r in conn.execute("SELECT version FROM schema_migrations ORDER BY version").fetchall()]
+                self.assertEqual(versions, [1, 2, 3])
+                cnt = conn.execute("SELECT COUNT(*) FROM rate_limit_buckets").fetchone()[0]
+                self.assertEqual(cnt, 0)
+            finally:
+                conn.close()
+
+    def test_subsystem_degradation_and_hmac_stability(self):
+        # Drop season_progress in test DB -> database healthy, season_pass unavailable, overall degraded
         with app_main.db.connect() as conn:
-            conn.execute(sql)
-            conn.execute(sql)
-            row = conn.execute("SELECT COUNT(*) AS c FROM rate_limit_buckets").fetchone()
-            self.assertGreaterEqual(int(row["c"]), 0)
+            conn.execute("DROP TABLE season_progress")
+        h = self.client.get("/api/ops/health").json()
+        self.assertEqual(h["status"], "degraded")
+        self.assertEqual(h["subsystems"]["database"], "healthy")
+        self.assertEqual(h["subsystems"]["season_pass"], "unavailable")
+
+        # Missing AUDIT_HMAC_SECRET / APP_SECRET in production fails closed
+        with mock.patch.dict(os.environ, {"ADMIN_USER_IDS": self.admin_id, "RR_ENV": "production", "AUDIT_HMAC_SECRET": "", "APP_SECRET": ""}):
+            with self.assertRaises(RuntimeError):
+                app_main.admin_ops_service.get_audit_summary(self.admin_id)
 
 
 if __name__ == "__main__":

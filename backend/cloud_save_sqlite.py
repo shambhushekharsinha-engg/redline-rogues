@@ -21,6 +21,7 @@ MIGRATION_FILE = MIGRATION_DIR / "001_phase4_cloud_save.sql"
 MIGRATIONS = (
     (1, "001_phase4_cloud_save", MIGRATION_FILE),
     (2, "002_phase4_catalog_version", MIGRATION_DIR / "002_phase4_catalog_version.sql"),
+    (3, "003_phase9_rate_limit_buckets", MIGRATION_DIR / "003_phase9_rate_limit_buckets.sql"),
 )
 # Server-managed catalog version (separate from schemaVersion) for PAINT_IDS, DAILY_TARGETS, UPGRADE_KEYS.
 CATALOG_VERSION = 1

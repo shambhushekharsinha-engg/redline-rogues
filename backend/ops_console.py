@@ -76,13 +76,34 @@ class ObservabilityService:
 
     def get_subsystem_health(self) -> Dict[str, Any]:
         db_status = "healthy"
+        prog_status = "unavailable"
+        syn_status = "unavailable"
+        season_status = "unavailable"
         metrics: Dict[str, int] = {}
         try:
             with self.db.connect() as conn:
                 conn.execute("SELECT 1").fetchone()
-                metrics["active_syndicates"] = int(conn.execute("SELECT COUNT(*) AS c FROM syndicates WHERE status = 'active'").fetchone()["c"])
-                metrics["active_bounty_contracts"] = int(conn.execute("SELECT COUNT(*) AS c FROM bounty_contracts WHERE status = 'active'").fetchone()["c"])
-                metrics["rate_limit_buckets"] = int(conn.execute("SELECT COUNT(*) AS c FROM rate_limit_buckets").fetchone()["c"])
+                try:
+                    conn.execute("SELECT 1 FROM stage_progress LIMIT 1").fetchone()
+                    conn.execute("SELECT 1 FROM completion_receipts LIMIT 1").fetchone()
+                    prog_status = "healthy"
+                except Exception:
+                    prog_status = "unavailable"
+                try:
+                    metrics["active_syndicates"] = int(conn.execute("SELECT COUNT(*) AS c FROM syndicates WHERE status = 'active'").fetchone()["c"])
+                    metrics["active_bounty_contracts"] = int(conn.execute("SELECT COUNT(*) AS c FROM bounty_contracts WHERE status = 'active'").fetchone()["c"])
+                    syn_status = "healthy"
+                except Exception:
+                    syn_status = "unavailable"
+                try:
+                    conn.execute("SELECT 1 FROM season_progress LIMIT 1").fetchone()
+                    season_status = "healthy"
+                except Exception:
+                    season_status = "unavailable"
+                try:
+                    metrics["rate_limit_buckets"] = int(conn.execute("SELECT COUNT(*) AS c FROM rate_limit_buckets").fetchone()["c"])
+                except Exception:
+                    pass
         except Exception:
             db_status = "unavailable"
 
@@ -93,14 +114,19 @@ class ObservabilityService:
                 pvp_status = "healthy"
 
         wanted_incidents_status = "healthy" if INCIDENT_RULES else "disabled"
-        overall = "healthy" if db_status == "healthy" else "unavailable"
+        if db_status == "unavailable":
+            overall = "unavailable"
+        elif any(s == "unavailable" for s in (prog_status, syn_status, season_status)):
+            overall = "degraded"
+        else:
+            overall = "healthy"
         return {
             "status": overall,
             "subsystems": {
                 "database": db_status,
-                "progression": db_status,
-                "syndicate_wanted": db_status,
-                "season_pass": db_status,
+                "progression": prog_status,
+                "syndicate_wanted": syn_status,
+                "season_pass": season_status,
                 "pvp_outcome_provider": pvp_status,
                 "wanted_incidents": wanted_incidents_status,
             },
