@@ -83,6 +83,10 @@ class TestPhase9OpsRateLimitAndAdmin(unittest.TestCase):
             self.assertEqual(r_aud.status_code, 200)
             self.assertIn("syndicate_activity", r_aud.json())
 
+        # Unauthenticated admin requests return 401
+        self.assertEqual(self.client.get("/api/admin/integrity").status_code, 401)
+        self.assertEqual(self.client.get("/api/admin/audit").status_code, 401)
+
     def test_rate_limiter_enforces_per_identity_limits_and_resets_after_window(self):
         t0 = datetime(2026, 12, 12, 0, 0, 0, tzinfo=timezone.utc)
         with mock.patch("ops_console._utc_now", return_value=t0):
@@ -126,6 +130,28 @@ class TestPhase9OpsRateLimitAndAdmin(unittest.TestCase):
         r_429 = self.client.post("/api/pvp/duels", json={"defender_id": self.admin_id}, headers=self.h_user)
         self.assertEqual(r_429.status_code, 429)
         self.assertIn("retry-after", {k.lower() for k in r_429.headers.keys()})
+
+    def test_all_other_protected_routes_enforce_429_and_retry_after(self):
+        # 1. syndicate_invite (limit=10)
+        for _ in range(10):
+            self.client.post("/api/syndicates/syn_fake/invites", json={"target_user_id": self.admin_id}, headers=self.h_user)
+        r_inv_429 = self.client.post("/api/syndicates/syn_fake/invites", json={"target_user_id": self.admin_id}, headers=self.h_user)
+        self.assertEqual(r_inv_429.status_code, 429)
+        self.assertIn("retry-after", {k.lower() for k in r_inv_429.headers.keys()})
+
+        # 2. bounty_claim (limit=10)
+        for _ in range(10):
+            self.client.post("/api/bounties/bnt_fake/claim", json={}, headers=self.h_user)
+        r_bnt_429 = self.client.post("/api/bounties/bnt_fake/claim", json={}, headers=self.h_user)
+        self.assertEqual(r_bnt_429.status_code, 429)
+        self.assertIn("retry-after", {k.lower() for k in r_bnt_429.headers.keys()})
+
+        # 3. season_xp_claim (limit=20)
+        for _ in range(20):
+            self.client.post("/api/season/xp/claim", json={"event_type": "campaign_clear", "event_id": "fake"}, headers=self.h_user)
+        r_xp_429 = self.client.post("/api/season/xp/claim", json={"event_type": "campaign_clear", "event_id": "fake"}, headers=self.h_user)
+        self.assertEqual(r_xp_429.status_code, 429)
+        self.assertIn("retry-after", {k.lower() for k in r_xp_429.headers.keys()})
 
 
 if __name__ == "__main__":
