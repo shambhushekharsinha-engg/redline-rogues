@@ -69,7 +69,7 @@ class TestSQLiteMigrationReadinessStage4C2(unittest.TestCase):
             # Simulate an older schema with only migration 1 recorded
             conn = open_connection(target)
             try:
-                conn.execute("DELETE FROM schema_migrations WHERE version = 2")
+                conn.execute("DELETE FROM schema_migrations WHERE version IN (2, 3)")
                 conn.commit()
             finally:
                 conn.close()
@@ -132,11 +132,13 @@ class TestSQLiteMigrationReadinessStage4C2(unittest.TestCase):
             missing_integrity_field,
             negative_count,
             bool_count,
-            {**good, "applied_migrations": [True, 2]},
-            {**good, "applied_migrations": [1.0, 2]},
+            {**good, "applied_migrations": [True, 2, 3]},
+            {**good, "applied_migrations": [1.0, 2, 3]},
             {**good, "applied_migrations": [1]},
-            {**good, "applied_migrations": [1, 2, 3]},
-            {**good, "applied_migrations": [2, 1]},
+            {**good, "applied_migrations": [1, 2]},
+            {**good, "applied_migrations": [1, 3]},
+            {**good, "applied_migrations": [1, 2, 3, 99]},
+            {**good, "applied_migrations": [2, 1, 3]},
         ):
             self.assertFalse(compare_integrity_reports(bad, good)["ok"])
             self.assertFalse(compare_integrity_reports(good, bad)["ok"])
