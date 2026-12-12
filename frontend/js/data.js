@@ -13,12 +13,12 @@
   ];
 
   const WEAPONS = [
-    { id: 0, name: 'COMBAT KNIFE',     short: 'KNIFE',  dmg: 45,  headMult: 2.0, rate: 0.36, range: 4.5,  mag: 999, spread: 0.0,   silenced: true,  auto: false, explosive: false, pellets: 1 },
-    { id: 1, name: 'SILENCED USP-45',  short: 'USP-S',  dmg: 32,  headMult: 2.6, rate: 0.22, range: 140,  mag: 15,  spread: 0.008, silenced: true,  auto: false, explosive: false, pellets: 1 },
-    { id: 2, name: 'SPAS-12 SHOTGUN',  short: 'SPAS12', dmg: 18,  headMult: 1.8, rate: 0.68, range: 52,   mag: 8,   spread: 0.055, silenced: false, auto: false, explosive: false, pellets: 7 },
-    { id: 3, name: 'VORTEX-47 CARBINE',short: 'VORTEX', dmg: 26,  headMult: 2.2, rate: 0.10, range: 210,  mag: 36,  spread: 0.015, silenced: false, auto: true,  explosive: false, pellets: 1 },
-    { id: 4, name: 'L96A1 6x SNIPER',  short: 'SNIPER', dmg: 105, headMult: 3.0, rate: 1.05, range: 520,  mag: 6,   spread: 0.001, silenced: true,  auto: false, explosive: false, pellets: 1, scoped: true },
-    { id: 5, name: 'HYDRA RPG-7',      short: 'RPG-7',  dmg: 220, headMult: 1.0, rate: 1.55, range: 320,  mag: 3,   spread: 0.005, silenced: false, auto: false, explosive: true,  pellets: 1 }
+    { id: 0, name: 'COMBAT KNIFE',     short: 'KNIFE',  dmg: 45,  headMult: 2.0, rate: 0.36, range: 4.5,  mag: 999, spread: 0.0,   silenced: true,  auto: false, explosive: false, pellets: 1, reloadTime: 0.0,  soundRadius: 5 },
+    { id: 1, name: 'SILENCED USP-45',  short: 'USP-S',  dmg: 32,  headMult: 2.6, rate: 0.22, range: 140,  mag: 15,  spread: 0.008, silenced: true,  auto: false, explosive: false, pellets: 1, reloadTime: 1.15, soundRadius: 14 },
+    { id: 2, name: 'SPAS-12 SHOTGUN',  short: 'SPAS12', dmg: 18,  headMult: 1.8, rate: 0.68, range: 52,   mag: 8,   spread: 0.055, silenced: false, auto: false, explosive: false, pellets: 7, reloadTime: 1.85, soundRadius: 90 },
+    { id: 3, name: 'VORTEX-47 CARBINE',short: 'VORTEX', dmg: 26,  headMult: 2.2, rate: 0.10, range: 210,  mag: 36,  spread: 0.015, silenced: false, auto: true,  explosive: false, pellets: 1, reloadTime: 1.55, soundRadius: 85 },
+    { id: 4, name: 'L96A1 6x SNIPER',  short: 'SNIPER', dmg: 105, headMult: 3.0, rate: 1.05, range: 520,  mag: 6,   spread: 0.001, silenced: true,  auto: false, explosive: false, pellets: 1, reloadTime: 2.15, soundRadius: 22, scoped: true },
+    { id: 5, name: 'HYDRA RPG-7',      short: 'RPG-7',  dmg: 220, headMult: 1.0, rate: 1.55, range: 320,  mag: 3,   spread: 0.005, silenced: false, auto: false, explosive: true,  pellets: 1, reloadTime: 2.45, soundRadius: 135 }
   ];
 
   const PAINTS = [
@@ -184,8 +184,42 @@
     { id: 'd_convoy',  title: 'Syndicate Interceptor',desc: 'Destroy or rob a Cash Convoy / Bank Vault',      target: 1, reward: 2500 }
   ];
 
+  const SYNDICATE_CONTRACTS = [
+    {
+      id: 'contract_harbor_purge',
+      title: 'Harbor Pier Purge',
+      biome: 'harbor',
+      targetKills: 6,
+      secondary: { type: 'headshots', target: 2, bonus: 650, label: 'Score 2+ Headshots' },
+      reward: 1800,
+      spawn: { x: 110, z: -85 },
+      checkpoint: { x: 68, z: -42 }
+    },
+    {
+      id: 'contract_canyon_ambush',
+      title: 'Canyon Convoy Ambush',
+      biome: 'canyon',
+      targetKills: 8,
+      secondary: { type: 'no_death', target: 1, bonus: 850, label: 'Zero Downed States' },
+      reward: 2400,
+      spawn: { x: -1620, z: -1320 },
+      checkpoint: { x: -1600, z: -1300 }
+    },
+    {
+      id: 'contract_citadel_blackout',
+      title: 'Citadel Blackout',
+      biome: 'citadel',
+      targetKills: 10,
+      secondary: { type: 'silenced_kills', target: 4, bonus: 1100, label: '4+ Silenced Eliminations' },
+      reward: 3200,
+      spawn: { x: -1460, z: 1320 },
+      checkpoint: { x: -1480, z: 1350 }
+    }
+  ];
+
   global.GameData = {
     WORLD_SIZE, HALF_WORLD, BIOMES, WEAPONS, PAINTS,
-    ENTERABLE_BUILDINGS, RACE_TRACKS, VEHICLE_SPECS, CHAPTERS, DAILY_OPS
+    ENTERABLE_BUILDINGS, RACE_TRACKS, VEHICLE_SPECS, CHAPTERS, DAILY_OPS,
+    SYNDICATE_CONTRACTS
   };
 })(window);

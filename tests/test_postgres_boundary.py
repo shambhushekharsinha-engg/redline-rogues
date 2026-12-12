@@ -77,7 +77,7 @@ class TestDisposablePostgresIntegration(unittest.TestCase):
         apply_sqlite_migrations(self.pg_url)
         with self.db.connect() as conn:
             versions = [r["version"] for r in conn.execute("SELECT version FROM schema_migrations ORDER BY version").fetchall()]
-            self.assertEqual(versions, [1, 2])
+            self.assertEqual(versions, [1, 2, 3])
 
         init_rid = str(uuid.uuid4())
         init = self.store.initialize(self.user_id, init_rid)

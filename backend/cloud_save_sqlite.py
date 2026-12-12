@@ -21,6 +21,7 @@ MIGRATION_FILE = MIGRATION_DIR / "001_phase4_cloud_save.sql"
 MIGRATIONS = (
     (1, "001_phase4_cloud_save", MIGRATION_FILE),
     (2, "002_phase4_catalog_version", MIGRATION_DIR / "002_phase4_catalog_version.sql"),
+    (3, "003_phase9_rate_limit_buckets", MIGRATION_DIR / "003_phase9_rate_limit_buckets.sql"),
 )
 # Server-managed catalog version (separate from schemaVersion) for PAINT_IDS, DAILY_TARGETS, UPGRADE_KEYS.
 CATALOG_VERSION = 1
@@ -82,6 +83,8 @@ def _validate_request_id(request_id: str) -> str:
 def validate_save(value: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(value, dict):
         raise CloudSaveError("INVALID_SAVE", "Save must be an object.", 400)
+    if len(_canonical(value).encode("utf-8")) > 65536:
+        raise CloudSaveError("INVALID_SAVE", "Save payload exceeds 64 KB limit.", 413)
     expected = set(DEFAULT_SAVE)
     if set(value) != expected:
         raise CloudSaveError("INVALID_SAVE", "Save fields do not match schema version 1.", 400)
@@ -223,6 +226,13 @@ class SQLiteCloudSaveStore:
     def _read_save(self, conn: sqlite3.Connection, user_id: str) -> Optional[Dict[str, Any]]:
         row = conn.execute("SELECT * FROM browser_game_saves WHERE user_id=?", (user_id,)).fetchone()
         return self._save_dict(row) if row else None
+
+    def get_browser_save(self, user_id: str) -> Optional[Dict[str, Any]]:
+        conn = self._connect()
+        try:
+            return self._read_save(conn, user_id)
+        finally:
+            conn.close()
 
     def _replay(self, conn: sqlite3.Connection, user_id: str, request_id: str,
                 operation: str, payload_hash: str) -> Optional[Dict[str, Any]]:

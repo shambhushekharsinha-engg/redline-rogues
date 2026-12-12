@@ -168,6 +168,8 @@
 
       clone.traverse(obj => {
         if (!obj.isMesh || !obj.material) return;
+        obj.userData = obj.userData || {};
+        if (obj.geometry) obj.userData.sharedGeo = true;
         const isPaintNode = (obj.name === 'body_paint') ||
                             (obj.parent && obj.parent.name === 'body_paint') ||
                             (obj.material && obj.material.name === 'body_paint');
@@ -180,6 +182,9 @@
             if ('envMapIntensity' in paintMat) paintMat.envMapIntensity = 1.35;
           }
           obj.material = paintMat;
+          obj.userData.sharedMat = false;
+        } else {
+          obj.userData.sharedMat = true;
         }
         if (options.disableShadows) {
           obj.castShadow = false;

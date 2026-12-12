@@ -215,9 +215,182 @@
       }
     },
 
+    // Phase 6.2: Geometry & Mesh Pooling for Projectiles and Dynamic NPCs
+    _disposeObject3D(obj) {
+      if (!obj) return;
+      if (obj.parent) obj.parent.remove(obj);
+      const visit = (node) => {
+        if (!node) return;
+        if (node.geometry && !(node.userData && node.userData.sharedGeo) && typeof node.geometry.dispose === 'function') {
+          node.geometry.dispose();
+        }
+        if (node.material && !(node.userData && node.userData.sharedMat)) {
+          if (Array.isArray(node.material)) {
+            node.material.forEach(m => { if (m && typeof m.dispose === 'function') m.dispose(); });
+          } else if (typeof node.material.dispose === 'function') {
+            node.material.dispose();
+          }
+        }
+        if (Array.isArray(node.children)) node.children.forEach(visit);
+      };
+      visit(obj);
+    },
+
+    projectilePool: {
+      free: [],
+      active: new Set(),
+      maxSize: 96,
+      hits: 0,
+      misses: 0,
+      allocs: 0,
+      disposals: 0,
+      sharedGeo: null,
+      acquire(THREE, colorHex, opts) {
+        if (!this.sharedGeo && THREE && THREE.SphereGeometry) {
+          this.sharedGeo = new THREE.SphereGeometry(0.18, 8, 8);
+        }
+        let mesh = null;
+        if (this.free.length > 0) {
+          this.hits++;
+          mesh = this.free.pop();
+          mesh.visible = true;
+          if (mesh.rotation && typeof mesh.rotation.set === 'function') mesh.rotation.set(0, 0, 0);
+          if (mesh.scale && typeof mesh.scale.set === 'function') mesh.scale.set(1, 1, 1);
+          if (mesh.material) {
+            if (mesh.material.color && colorHex != null && typeof mesh.material.color.setHex === 'function') {
+              mesh.material.color.setHex(colorHex);
+            }
+            if (mesh.material.emissive && typeof mesh.material.emissive.setHex === 'function') {
+              mesh.material.emissive.setHex((opts && opts.emissive) || 0x000000);
+              mesh.material.emissiveIntensity = (opts && opts.emissiveIntensity) || 0;
+            }
+          }
+        } else {
+          this.misses++;
+          if (!THREE || !THREE.Mesh) return null;
+          this.allocs++;
+          const MatCtor = (opts && opts.emissive != null && THREE.MeshStandardMaterial)
+            ? THREE.MeshStandardMaterial
+            : THREE.MeshBasicMaterial;
+          const matParams = { color: colorHex || 0xfacc15 };
+          if (opts && opts.emissive != null) {
+            matParams.emissive = opts.emissive;
+            matParams.emissiveIntensity = opts.emissiveIntensity != null ? opts.emissiveIntensity : 0.7;
+          }
+          const mat = new MatCtor(matParams);
+          mesh = new THREE.Mesh(this.sharedGeo, mat);
+        }
+        if (opts && opts.scale && mesh.scale && typeof mesh.scale.setScalar === 'function') {
+          mesh.scale.setScalar(opts.scale);
+        }
+        this.active.add(mesh);
+        return mesh;
+      },
+      release(mesh) {
+        if (!mesh) return;
+        if (!this.active.has(mesh) && this.free.indexOf(mesh) !== -1) return;
+        this.active.delete(mesh);
+        mesh.visible = false;
+        if (mesh.parent) mesh.parent.remove(mesh);
+        if (this.free.length < this.maxSize) {
+          this.free.push(mesh);
+        } else {
+          this.disposals++;
+          if (mesh.material && typeof mesh.material.dispose === 'function') mesh.material.dispose();
+        }
+      },
+      disposeAll() {
+        for (const m of this.active) {
+          if (m && m.parent) m.parent.remove(m);
+          if (m && m.material && typeof m.material.dispose === 'function') m.material.dispose();
+          this.disposals++;
+        }
+        this.active.clear();
+        while (this.free.length > 0) {
+          const m = this.free.pop();
+          if (m && m.material && typeof m.material.dispose === 'function') m.material.dispose();
+          this.disposals++;
+        }
+        if (this.sharedGeo && typeof this.sharedGeo.dispose === 'function') {
+          this.sharedGeo.dispose();
+          this.sharedGeo = null;
+        }
+        this.hits = 0;
+        this.misses = 0;
+      }
+    },
+
+    npcPool: {
+      free: [],
+      active: new Set(),
+      maxSize: 32,
+      hits: 0,
+      misses: 0,
+      allocs: 0,
+      disposals: 0,
+      acquire(roleKey) {
+        const idx = this.free.findIndex(n => (n.role || n.type) === roleKey);
+        if (idx >= 0) {
+          this.hits++;
+          const npc = this.free.splice(idx, 1)[0];
+          if (npc.mesh) npc.mesh.visible = true;
+          this.active.add(npc);
+          return npc;
+        }
+        this.misses++;
+        return null;
+      },
+      registerActive(npc) {
+        if (!npc) return;
+        this.allocs++;
+        this.active.add(npc);
+      },
+      release(npc) {
+        if (!npc) return;
+        if (!this.active.has(npc) && this.free.indexOf(npc) !== -1) return;
+        this.active.delete(npc);
+        npc.alive = false;
+        if (npc.mesh) {
+          npc.mesh.visible = false;
+          if (npc.mesh.parent) npc.mesh.parent.remove(npc.mesh);
+        }
+        if (this.free.length < this.maxSize) {
+          this.free.push(npc);
+        } else {
+          this.disposals++;
+          WorldStreamer._disposeObject3D(npc.mesh);
+        }
+      },
+      disposeAll() {
+        for (const npc of this.active) {
+          if (npc) {
+            npc.alive = false;
+            WorldStreamer._disposeObject3D(npc.mesh);
+            this.disposals++;
+          }
+        }
+        this.active.clear();
+        while (this.free.length > 0) {
+          const npc = this.free.pop();
+          if (npc) WorldStreamer._disposeObject3D(npc.mesh);
+          this.disposals++;
+        }
+        this.hits = 0;
+        this.misses = 0;
+      }
+    },
+
     getDiagSummary() {
+      const pPool = this.projectilePool;
+      const nPool = this.npcPool;
+      const pTotal = pPool.hits + pPool.misses;
+      const pRate = pTotal > 0 ? Math.round((pPool.hits / pTotal) * 100) : 0;
+      const nTotal = nPool.hits + nPool.misses;
+      const nRate = nTotal > 0 ? Math.round((nPool.hits / nTotal) * 100) : 0;
       return `Chunks(250m): <b>${this.activeChunks}/${this.totalChunks}</b> | Instanced: <b>${this.totalInstancedObjects}</b> (${this.instancedBatches.length}b)<br>` +
-             `Culled: <b>${this.culledVehicles}</b> veh / <b>${this.culledNpcs}</b> npc | ColQ: <b>${this.lastColliderQueryCount}</b>`;
+             `Culled: <b>${this.culledVehicles}</b> veh / <b>${this.culledNpcs}</b> npc | ColQ: <b>${this.lastColliderQueryCount}</b><br>` +
+             `ProjPool: <b>${pPool.active.size}</b>a/<b>${pPool.free.length}</b>f/${pPool.maxSize}c (${pPool.hits}h/${pPool.misses}m, ${pRate}%, alloc:${pPool.allocs}, disp:${pPool.disposals})<br>` +
+             `NPCPool: <b>${nPool.active.size}</b>a/<b>${nPool.free.length}</b>f/${nPool.maxSize}c (${nPool.hits}h/${nPool.misses}m, ${nRate}%, alloc:${nPool.allocs}, disp:${nPool.disposals})`;
     }
   };
 

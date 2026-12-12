@@ -120,12 +120,14 @@
           <button class="pill" onclick="Game.toggleModal('campaignModal')">📖 50 CH</button>
           <button class="pill" onclick="Game.toggleModal('garageModal')">🔧 GARAGE</button>
           <button class="pill" onclick="Game.toggleModal('dailyModal')">📋 DAILY</button>
+          <button class="pill" id="contractsBtn" onclick="Game.toggleContractBoard()">🎯 CONTRACTS</button>
           <button class="pill" id="timeBtn" onclick="Game.cycleTimeOfDay()">☀️ DAY</button>
           <button class="pill" id="assistBtn" onclick="Game.toggleAimAssist()">🤖 ASSIST: ON</button>
           <button class="pill" id="camBtn" onclick="Game.toggleCameraView()">👁️ 3RD</button>
           <button class="pill" id="nvgBtn" onclick="Game.toggleNVG()">🟢 NVG</button>
           <button class="pill desktop-only" id="lockMouseBtn" onclick="Game.togglePointerLock()">🔓 LOCK AIM [L]</button>
           <button class="pill" id="audioBtn" onclick="Game.toggleAudio()">🔊 SFX</button>
+          <button class="pill" id="settingsBtn" onclick="Game.toggleSettingsModal()">⚙️ SETTINGS</button>
         </div>
       </div>
       <div id="killfeed"></div>
@@ -301,7 +303,26 @@
               <button class="btn-primary" onclick="Game.exportSave()">📋 COPY SAVE CODE</button>
               <button class="btn-accent" onclick="Game.importSave()">📥 LOAD SAVE CODE</button>
             </div>
-            <div id="backendSyncStatus" class="sync-note">Checking server sync...</div>
+            <div class="cloud-sync-box" style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(148,163,184,0.2);">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                <span style="font-size:12px;font-weight:700;">☁️ Cloud Save: <b id="cloudStatusBadge">Local Only</b></span>
+                <button id="cloudLogoutBtn" class="btn-small hidden" onclick="Game.cloudLogout()">Sign Out</button>
+              </div>
+              <div id="cloudAuthControls" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                <button class="btn-small" onclick="Game.cloudGuest()">☁️ Guest Cloud</button>
+                <input id="cloudEmail" type="email" placeholder="Email" style="flex:1;min-width:120px;padding:4px 6px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:12px;" />
+                <input id="cloudPass" type="password" placeholder="Password (6+)" style="flex:1;min-width:100px;padding:4px 6px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:12px;" />
+                <button class="btn-small" onclick="Game.cloudLogin()">Login</button>
+                <button class="btn-small" onclick="Game.cloudRegister()">Register</button>
+              </div>
+              <div id="cloudConflictBar" class="hidden" style="margin-top:6px;padding:6px;border-radius:6px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.45);display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                <span style="font-size:11px;color:#fde68a;flex:1 1 100%;">⚠️ Cloud & local saves differ. Choose which to keep:</span>
+                <div id="cloudConflictDiff" style="font-size:11px;color:#e2e8f0;flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr;gap:6px;"></div>
+                <button class="btn-small" onclick="Game.cloudUseCloud()">⬇️ Load Cloud Save</button>
+                <button class="btn-small" onclick="Game.cloudUploadLocal()">⬆️ Upload Local Over Cloud</button>
+              </div>
+            </div>
+            <div id="backendSyncStatus" class="sync-note">Checking server...</div>
           </div>
         </div>
       </div>
@@ -329,9 +350,72 @@
   <script src="js/data.js"></script>
   <script src="js/streaming.js"></script>
   <script src="js/world.js"></script>
+  <!-- Syndicate Contract Board Modal -->
+  <div id="contractModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="contractModalTitle">
+    <div class="modal-card" style="max-width:760px;">
+      <div class="modal-head">
+        <h2 id="contractModalTitle">🎯 SYNDICATE CONTRACT BOARD</h2>
+        <button class="pill" id="closeContractBtn" onclick="Game.toggleContractBoard()">✕</button>
+      </div>
+      <div id="contractBoardStatus" style="font-size:12px;color:#94a3b8;margin-bottom:10px;">Select a Syndicate Contract to deploy.</div>
+      <div id="contractList" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:12px;"></div>
+      <div id="contractDetail" style="padding:10px;border:1px solid rgba(148,163,184,0.25);border-radius:8px;background:rgba(15,23,42,0.65);"></div>
+    </div>
+  </div>
+
+  <!-- Contract Results Modal -->
+  <div id="contractResultModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="contractResultTitle">
+    <div class="modal-card" style="max-width:480px;">
+      <div class="modal-head">
+        <h2 id="contractResultTitle">🏁 CONTRACT RESULTS</h2>
+        <button class="pill" onclick="Game.closeContractResult()">✕</button>
+      </div>
+      <div id="contractResultBody" style="font-size:13px;line-height:1.5;margin-bottom:14px;"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+        <button class="pill" id="contractResultBoardBtn" onclick="Game.closeContractResult(); Game.toggleContractBoard();">🎯 CONTRACT BOARD</button>
+        <button class="pill" id="contractResultReplayBtn" onclick="Game.replayLastContract()">🔄 REPLAY</button>
+        <button class="pill" id="contractResultPlayBtn" onclick="Game.closeContractResult()">▶ CONTINUE</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-card settings-card">
+      <div class="modal-head">
+        <h2 id="settingsModalTitle">⚙️ SETTINGS &amp; KEYBINDS</h2>
+        <button class="pill" id="closeSettingsBtn" onclick="Game.toggleSettingsModal()">✕</button>
+      </div>
+      <div class="settings-section">
+        <h3>🔊 Audio Channels</h3>
+        <label class="slider-row"><span>Master Volume</span><input type="range" id="volMaster" min="0" max="100" value="85" oninput="Game.onAudioSlider('master', this.value)" /><span id="volMasterVal">85%</span></label>
+        <label class="slider-row"><span>SFX &amp; Weapons</span><input type="range" id="volSfx" min="0" max="100" value="90" oninput="Game.onAudioSlider('sfx', this.value)" /><span id="volSfxVal">90%</span></label>
+        <label class="slider-row"><span>Vehicle Engine</span><input type="range" id="volEngine" min="0" max="100" value="75" oninput="Game.onAudioSlider('engine', this.value)" /><span id="volEngineVal">75%</span></label>
+        <label class="slider-row"><span>Ambient &amp; Sirens</span><input type="range" id="volAmbient" min="0" max="100" value="65" oninput="Game.onAudioSlider('ambient', this.value)" /><span id="volAmbientVal">65%</span></label>
+      </div>
+      <div class="settings-section">
+        <h3>✨ Graphics &amp; Performance</h3>
+        <div class="settings-row">
+          <span>Quality Preset</span>
+          <button class="pill" id="settingsGfxBtn" onclick="Game.cycleGraphics(); Game.syncSettingsUI();">✨ ULTRA</button>
+        </div>
+        <label class="settings-row">
+          <span>Auto-Adapt Quality (&lt;24 FPS)</span>
+          <input type="checkbox" id="autoAdaptChk" checked onchange="Game.onAutoAdaptToggle(this.checked)" />
+        </label>
+      </div>
+      <div class="settings-section">
+        <div class="settings-head-row">
+          <h3>⌨️ Keybinds (Click to Rebind)</h3>
+          <button class="pill" id="resetKeybindsBtn" onclick="Game.resetKeybindsUI()">↺ Reset</button>
+        </div>
+        <div id="keybindGrid" class="keybind-grid"></div>
+      </div>
+    </div>
+  </div>
   <script src="js/entities.js"></script>
   <script src="js/controls.js"></script>
   <script src="js/missions.js"></script>
+  <script src="js/cloud_sync.js"></script>
   <script src="js/engine.js"></script>
 </body>
 </html>

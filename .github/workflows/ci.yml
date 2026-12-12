@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:17-alpine
         env:
           POSTGRES_USER: rr
           POSTGRES_PASSWORD: rr_test_pw
@@ -35,7 +35,8 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install -r backend/requirements-dev.txt -r bot/requirements.txt
+          pip install -r backend/requirements-dev.txt -r bot/requirements.txt playwright
+          playwright install chromium
 
       - name: Run Phase 0 frontend static & regression checks
         run: |

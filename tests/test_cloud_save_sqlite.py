@@ -277,7 +277,7 @@ class TestSQLiteCloudSaveStage1(unittest.TestCase):
                 for expected in ("browser_game_saves", "cloud_save_requests", "auth_refresh_sessions", "schema_migrations"):
                     self.assertIn(expected, tables)
                 versions = [r[0] for r in conn.execute("SELECT version FROM schema_migrations ORDER BY version")]
-                self.assertEqual(versions, [1, 2])
+                self.assertEqual(versions, [1, 2, 3])
             finally:
                 conn.close()
 
@@ -327,7 +327,7 @@ class TestSQLiteCloudSaveStage1(unittest.TestCase):
                 cols_after = {r[1] for r in conn.execute("PRAGMA table_info(browser_game_saves)")}
                 self.assertIn("catalog_version", cols_after)
                 versions = [r[0] for r in conn.execute("SELECT version FROM schema_migrations ORDER BY version")]
-                self.assertEqual(versions, [1, 2])
+                self.assertEqual(versions, [1, 2, 3])
             finally:
                 conn.close()
 

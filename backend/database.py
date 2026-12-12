@@ -484,6 +484,41 @@ class Database:
             }
 
     # ---------------- Double-Entry Wallet ----------------
+    def _apply_rewards_in_tx(
+        self,
+        conn: Any,
+        user_id: str,
+        deltas: Dict[str, int],
+        reason: str,
+        ref_id: str = "",
+        rep_delta: int = 0,
+        now: Optional[str] = None,
+    ) -> Dict[str, int]:
+        ts = now or utc_now_iso()
+        applied: Dict[str, int] = {}
+        u = conn.execute("SELECT * FROM users WHERE user_id = ?", (user_id,)).fetchone()
+        if not u:
+            raise ValueError("User not found")
+        for cur, amount in deltas.items():
+            if cur not in CURRENCIES or not amount:
+                continue
+            if int(u[cur]) + int(amount) < 0:
+                raise ValueError(f"Insufficient {cur}")
+        for cur, amount in deltas.items():
+            if cur not in CURRENCIES or not amount:
+                continue
+            new_val = int(u[cur]) + int(amount)
+            conn.execute(f"UPDATE users SET {cur} = ? WHERE user_id = ?", (new_val, user_id))
+            conn.execute(
+                """INSERT INTO wallet_ledger (user_id, currency, delta, balance_after, reason, ref_id, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (user_id, cur, int(amount), new_val, reason, ref_id, ts),
+            )
+            applied[cur] = int(amount)
+        if rep_delta:
+            conn.execute("UPDATE users SET rep_points = rep_points + ? WHERE user_id = ?", (int(rep_delta), user_id))
+        return applied
+
     def apply_rewards(
         self,
         user_id: str,
@@ -492,33 +527,26 @@ class Database:
         ref_id: str = "",
         rep_delta: int = 0,
     ) -> Dict[str, int]:
-        now = utc_now_iso()
-        applied: Dict[str, int] = {}
         with self.connect() as conn:
-            u = conn.execute("SELECT * FROM users WHERE user_id = ?", (user_id,)).fetchone()
-            if not u:
-                raise ValueError("User not found")
-            for cur, amount in deltas.items():
-                if cur not in CURRENCIES or not amount:
-                    continue
-                if int(u[cur]) + int(amount) < 0:
-                    raise ValueError(f"Insufficient {cur}")
-            for cur, amount in deltas.items():
-                if cur not in CURRENCIES or not amount:
-                    continue
-                new_val = int(u[cur]) + int(amount)
-                conn.execute(f"UPDATE users SET {cur} = ? WHERE user_id = ?", (new_val, user_id))
-                conn.execute(
-                    """INSERT INTO wallet_ledger (user_id, currency, delta, balance_after, reason, ref_id, created_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                    (user_id, cur, int(amount), new_val, reason, ref_id, now),
-                )
-                applied[cur] = int(amount)
-            if rep_delta:
-                conn.execute("UPDATE users SET rep_points = rep_points + ? WHERE user_id = ?", (int(rep_delta), user_id))
-        return applied
+            return self._apply_rewards_in_tx(conn, user_id, deltas, reason, ref_id, rep_delta)
 
     # ---------------- Campaign Progress & Referral Verification ----------------
+    def get_completion_receipt(self, nonce: str, user_id: str, stage_id: int, part_id: int) -> Optional[Dict[str, Any]]:
+        with self.connect() as conn:
+            rec = conn.execute(
+                "SELECT response_json FROM completion_receipts WHERE nonce = ? AND user_id = ? AND stage_id = ? AND part_id = ?",
+                (nonce, user_id, stage_id, part_id),
+            ).fetchone()
+        if not rec:
+            return None
+        stored = json.loads(rec["response_json"])
+        stored["idempotent_replay"] = True
+        stored.setdefault("choice_id", None)
+        stored.setdefault("outcome", None)
+        stored.setdefault("flag_set", None)
+        stored["bundle"] = self.get_user_bundle(user_id)
+        return stored
+
     def record_part_completion(
         self,
         user_id: str,
@@ -533,9 +561,33 @@ class Database:
         rep_multiplier: float = 1.0,
         difficulty: str = "standard",
         reward_multiplier: float = 1.0,
+        nonce_info: Optional[Dict[str, Any]] = None,
+        outcome: Optional[str] = None,
     ) -> Dict[str, Any]:
         now = utc_now_iso()
+        diff_clean = difficulty if difficulty in ("standard", "blacklist", "sovereign") else "standard"
         with self.connect() as conn:
+            if nonce_info is not None:
+                nonce = str(nonce_info["nonce"])
+                if conn.execute("SELECT 1 FROM run_nonces WHERE nonce = ?", (nonce,)).fetchone():
+                    rec = conn.execute(
+                        "SELECT response_json FROM completion_receipts WHERE nonce = ? AND user_id = ? AND stage_id = ? AND part_id = ?",
+                        (nonce, user_id, int(nonce_info["stage_id"]), int(nonce_info["part_id"])),
+                    ).fetchone()
+                    if rec:
+                        stored = json.loads(rec["response_json"])
+                        stored["idempotent_replay"] = True
+                        stored.setdefault("choice_id", None)
+                        stored.setdefault("outcome", None)
+                        stored.setdefault("flag_set", None)
+                        stored["bundle"] = self.get_user_bundle(user_id)
+                        return stored
+                    raise ValueError("RUN_NONCE_ALREADY_USED")
+                conn.execute(
+                    "INSERT INTO run_nonces (nonce, user_id, stage_id, part_id, used_at) VALUES (?, ?, ?, ?, ?)",
+                    (nonce, user_id, int(nonce_info["stage_id"]), int(nonce_info["part_id"]), now),
+                )
+
             existing = conn.execute(
                 "SELECT 1 FROM stage_progress WHERE user_id = ? AND chapter_id = ? AND stage_id = ? AND part_id = ?",
                 (user_id, chapter_id, stage_id, part_id),
@@ -565,8 +617,6 @@ class Database:
                     (now, user_id),
                 )
 
-        diff_clean = difficulty if difficulty in ("standard", "blacklist", "sovereign") else "standard"
-        with self.connect() as conn:
             diff_ex = conn.execute(
                 "SELECT 1 FROM difficulty_clears WHERE user_id = ? AND chapter_id = ? AND stage_id = ? AND part_id = ? AND difficulty = ?",
                 (user_id, chapter_id, stage_id, part_id, diff_clean),
@@ -582,20 +632,50 @@ class Database:
                     "UPDATE difficulty_clears SET best_score = MAX(best_score, ?), completed_at = ? WHERE user_id = ? AND chapter_id = ? AND stage_id = ? AND part_id = ? AND difficulty = ?",
                     (score, now, user_id, chapter_id, stage_id, part_id, diff_clean),
                 )
-        if first_clear or first_diff_clear:
-            payout = {k: max(1, int(round(v * reward_multiplier))) for k, v in rewards.items() if v}
-        else:
-            payout = {"coins": max(35, int(rewards.get("coins", 100) * 0.25 * reward_multiplier))}
-        base_rep = 120 if ((first_clear or first_diff_clear) and stage_id == 2) else (100 if (first_clear or first_diff_clear) else 15)
-        rep_gain = int(round(base_rep * rep_multiplier))
-        applied = self.apply_rewards(
-            user_id,
-            payout,
-            reason="stage_part_first_clear" if first_clear else "stage_part_replay",
-            ref_id=f"ch{chapter_id}_st{stage_id}_p{part_id}",
-            rep_delta=rep_gain,
-        )
-        return {"first_clear": first_clear, "awarded": applied, "rep_gained": rep_gain, "bundle": self.get_user_bundle(user_id)}
+
+            if first_clear or first_diff_clear:
+                payout = {k: max(1, int(round(v * reward_multiplier))) for k, v in rewards.items() if v}
+            else:
+                payout = {"coins": max(35, int(rewards.get("coins", 100) * 0.25 * reward_multiplier))}
+            base_rep = 120 if ((first_clear or first_diff_clear) and stage_id == 2) else (100 if (first_clear or first_diff_clear) else 15)
+            rep_gain = int(round(base_rep * rep_multiplier))
+            applied = self._apply_rewards_in_tx(
+                conn,
+                user_id,
+                payout,
+                reason="stage_part_first_clear" if first_clear else "stage_part_replay",
+                ref_id=f"ch{chapter_id}_st{stage_id}_p{part_id}",
+                rep_delta=rep_gain,
+                now=now,
+            )
+            receipt_payload = {
+                "first_clear": first_clear,
+                "awarded": applied,
+                "rep_gained": rep_gain,
+                "choice_id": choice_id,
+                "outcome": outcome,
+                "flag_set": flag_key,
+            }
+            if nonce_info is not None:
+                conn.execute(
+                    """INSERT INTO completion_receipts (nonce, user_id, stage_id, part_id, response_json, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
+                    (
+                        str(nonce_info["nonce"]),
+                        user_id,
+                        int(nonce_info["stage_id"]),
+                        int(nonce_info["part_id"]),
+                        json.dumps(receipt_payload, sort_keys=True),
+                        now,
+                    ),
+                )
+                conn.execute(
+                    """INSERT INTO gameplay_events (event_id, user_id, event_type, source_ref, created_at)
+                       VALUES (?, ?, 'campaign_clear', ?, ?)""",
+                    (str(nonce_info["nonce"]), user_id, f"ch{chapter_id}_st{stage_id}_p{part_id}", now),
+                )
+        receipt_payload["bundle"] = self.get_user_bundle(user_id)
+        return receipt_payload
 
     # ---------------- Garage, Cars, Weapons ----------------
     def upgrade_garage_stat(self, user_id: str, stat: str) -> Dict[str, Any]:

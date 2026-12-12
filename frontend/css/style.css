@@ -474,3 +474,70 @@ button:active { transform: scale(0.96); }
   background: rgba(113, 63, 18, 0.92); border: 1.5px solid #facc15; color: #fef08a;
   box-shadow: 0 4px 16px rgba(250, 204, 21, 0.35);
 }
+
+/* Phase 6.3: Settings & Keybinds Modal */
+.settings-card {
+  max-width: 520px;
+  width: 92vw;
+  max-height: 84vh;
+  overflow-y: auto;
+}
+.settings-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.settings-section h3 {
+  margin: 0 0 8px 0;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: #facc15;
+}
+.slider-row, .settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 6px 0;
+  font-size: 13px;
+}
+.slider-row input[type="range"] {
+  flex: 1;
+  accent-color: #facc15;
+}
+.settings-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.keybind-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 6px;
+}
+.keybind-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+.keybind-btn {
+  min-width: 56px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  background: rgba(250, 204, 21, 0.14);
+  color: #fef08a;
+  font-weight: 700;
+  cursor: pointer;
+}
+.keybind-btn.listening {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.25);
+  color: #e0f2fe;
+}

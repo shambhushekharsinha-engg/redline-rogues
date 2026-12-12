@@ -6,13 +6,22 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, WebSocket, WebSocketDisconnect
+from urllib.parse import urlparse
+from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from anti_bot import audit_run_telemetry, generate_visual_captcha, issue_run_token, verify_run_token
+from migration_integrity import EXPECTED_MIGRATIONS
+from ops_console import AdminOpsService, ObservabilityService, RateLimitExceededError, RateLimiterService
+from progression import check_mission_eligibility
+from pvp_combat import PvpCombatService, ServerPvpCombatEvidenceVerifier
+from season_prestige import SeasonPassService, SeasonPrestigeService
+from syndicate_wanted import BountyService, SyndicateService, WantedService
+from cloud_save_sqlite import CloudSaveError, SQLiteCloudSaveStore
+from refresh_sessions import RefreshSessionError, RefreshSessionStore
 from auth import (
     create_magic_link_token,
     create_token,
@@ -23,6 +32,7 @@ from auth import (
     verify_token,
 )
 from campaign_loader import CampaignStore
+from config_validation import resolve_cors_origins, validate_production_config
 from coop_ws import GlobalWorldHub, SquadRoomManager
 from database import Database
 
@@ -30,15 +40,16 @@ load_dotenv()
 
 app = FastAPI(title="Redline Rogues v9.0 — 50-Chapter Dual Web + Telegram Saga API", version="9.0.0")
 
+
+@app.on_event("startup")
+def _validate_startup_config():
+    validate_production_config()
+
 def _build_cors_origins():
-    raw = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
-    if raw and raw != ["*"]:
-        return raw
-    front = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
-    if front and "your-domain" not in front:
-        return [front]
-    # Same-origin only in production; open only for local development.
-    return [] if os.getenv("RR_ENV", "").lower() == "production" else ["*"]
+    try:
+        return resolve_cors_origins()
+    except RuntimeError:
+        return []
 
 
 cors_origins = _build_cors_origins()
@@ -51,6 +62,17 @@ app.add_middleware(
 )
 
 db = Database()
+syndicate_service = SyndicateService(db)
+wanted_service = WantedService(db)
+pvp_service = PvpCombatService(db)
+bounty_service = BountyService(db, wanted_service, combat_verifier=ServerPvpCombatEvidenceVerifier(db))
+season_prestige_service = SeasonPrestigeService(db)
+season_pass_service = SeasonPassService(db)
+rate_limiter = RateLimiterService(db)
+observability_service = ObservabilityService(db, pvp_service=pvp_service)
+admin_ops_service = AdminOpsService(db)
+cloud_save_store = SQLiteCloudSaveStore(db._target)
+refresh_store = RefreshSessionStore(db._target)
 campaign = CampaignStore()
 squads = SquadRoomManager()
 world_hub = GlobalWorldHub()
@@ -226,6 +248,24 @@ def health():
     }
 
 
+@app.get("/api/ready")
+def readiness():
+    try:
+        validate_production_config()
+        from db_backend import open_connection
+        conn = open_connection(db._target)
+        try:
+            rows = conn.execute("SELECT version FROM schema_migrations ORDER BY version ASC").fetchall()
+            versions = [int(r["version"]) for r in rows]
+        finally:
+            conn.close()
+        if versions != EXPECTED_MIGRATIONS:
+            return JSONResponse(status_code=503, content={"status": "not_ready", "reason": "migrations_incomplete"})
+        return {"status": "ready", "dialect": db.dialect, "migrations": versions}
+    except Exception:
+        return JSONResponse(status_code=503, content={"status": "not_ready", "reason": "dependency_unavailable"})
+
+
 @app.get("/api/config")
 def get_config():
     cfg = db.get_remote_config()
@@ -239,8 +279,24 @@ def get_catalog():
 
 
 # ---------------- Auth ----------------
+def _set_refresh_cookie(response: Response, raw_token: str) -> None:
+    response.set_cookie(
+        key="rr_refresh_token",
+        value=raw_token,
+        httponly=True,
+        samesite="lax",
+        secure=(os.getenv("RR_ENV", "development").lower() == "production"),
+        path="/api/auth",
+        max_age=30 * 86400,
+    )
+
+
+def _clear_refresh_cookie(response: Response) -> None:
+    response.delete_cookie(key="rr_refresh_token", path="/api/auth")
+
+
 @app.post("/api/auth/register")
-def register(req: RegisterReq):
+def register(req: RegisterReq, response: Response):
     email = req.email.strip().lower()
     if "@" not in email or len(req.password) < 6:
         raise HTTPException(status_code=400, detail="Valid email and 6+ char password required.")
@@ -254,32 +310,37 @@ def register(req: RegisterReq):
         home_city=req.home_city,
         referral_code_used=req.referral_code,
     )
-    token = create_token({"sub": bundle["user"]["user_id"], "provider": "email"})
+    uid = bundle["user"]["user_id"]
+    token = create_token({"sub": uid, "provider": "email"})
+    _set_refresh_cookie(response, refresh_store.issue(uid, "email")["refresh_token"])
     return {"access_token": token, "profile": bundle}
 
 
 @app.post("/api/auth/login")
-def login(req: LoginReq):
+def login(req: LoginReq, response: Response):
     email = req.email.strip().lower()
     ident = db.find_identity("email", email)
     if not ident or not ident.get("password_hash") or not verify_password(req.password, ident["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid email or password.")
     bundle = db.get_user_bundle(ident["user_id"])
     token = create_token({"sub": ident["user_id"], "provider": "email"})
+    _set_refresh_cookie(response, refresh_store.issue(ident["user_id"], "email")["refresh_token"])
     return {"access_token": token, "profile": bundle}
 
 
 @app.post("/api/auth/guest")
-def guest_login():
+def guest_login(response: Response):
     import secrets
     gid = f"guest_{secrets.token_hex(6)}"
     bundle = db.create_user(runner_name="Rogue_" + gid[-4:].upper(), provider="guest", provider_user_id=gid)
-    token = create_token({"sub": bundle["user"]["user_id"], "provider": "guest"})
+    uid = bundle["user"]["user_id"]
+    token = create_token({"sub": uid, "provider": "guest"})
+    _set_refresh_cookie(response, refresh_store.issue(uid, "guest")["refresh_token"])
     return {"access_token": token, "profile": bundle}
 
 
 @app.post("/api/auth/telegram")
-def telegram_auth(req: TelegramAuthReq):
+def telegram_auth(req: TelegramAuthReq, response: Response):
     bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "")
     parsed = verify_telegram_init_data(req.init_data, bot_token)
     if not parsed or "user" not in parsed:
@@ -292,12 +353,102 @@ def telegram_auth(req: TelegramAuthReq):
     else:
         name = tg_user.get("first_name") or tg_user.get("username") or "TelegramRunner"
         bundle = db.create_user(runner_name=name, provider="telegram", provider_user_id=tg_id)
-    token = create_token({"sub": bundle["user"]["user_id"], "provider": "telegram"})
+    uid = bundle["user"]["user_id"]
+    token = create_token({"sub": uid, "provider": "telegram"})
+    _set_refresh_cookie(response, refresh_store.issue(uid, "telegram")["refresh_token"])
     return {"access_token": token, "profile": bundle}
 
 
+def _allowed_cookie_origins() -> set:
+    origins = set()
+    for env_name in ("ALLOWED_ORIGINS", "CORS_ORIGINS"):
+        raw = os.getenv(env_name, "")
+        for item in raw.split(","):
+            s = item.strip().rstrip("/")
+            if s and s != "*":
+                origins.add(s)
+    front = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
+    if front and "your-domain" not in front:
+        origins.add(front)
+    if os.getenv("RR_ENV", "development").lower() != "production":
+        origins.update({"http://localhost:8080", "http://127.0.0.1:8080", "http://testserver"})
+    return origins
+
+
+def _validate_cookie_origin(request: Request) -> None:
+    origin = (request.headers.get("origin") or "").strip().rstrip("/")
+    if not origin:
+        ref = (request.headers.get("referer") or "").strip()
+        if ref:
+            p = urlparse(ref)
+            if p.scheme and p.netloc:
+                origin = f"{p.scheme}://{p.netloc}"
+    if not origin or origin not in _allowed_cookie_origins():
+        raise HTTPException(status_code=403, detail="Untrusted or missing Origin for cookie-authenticated request.")
+
+
+def _resolve_session_kind(user_id: str) -> str:
+    with db.connect() as conn:
+        rows = conn.execute("SELECT provider FROM auth_identities WHERE user_id=?", (user_id,)).fetchall()
+    providers = {r["provider"] for r in rows}
+    for candidate in ("email", "telegram", "guest"):
+        if candidate in providers:
+            return candidate
+    return "guest"
+
+
+@app.post("/api/auth/refresh")
+def refresh_access_token(request: Request, response: Response, rr_refresh_token: Optional[str] = Cookie(default=None)):
+    _validate_cookie_origin(request)
+    if not rr_refresh_token:
+        raise HTTPException(status_code=401, detail="Missing refresh token cookie.")
+    try:
+        rotated = refresh_store.rotate(rr_refresh_token)
+    except RefreshSessionError as exc:
+        _clear_refresh_cookie(response)
+        raise HTTPException(status_code=exc.status_code, detail={"code": exc.code, "message": str(exc)})
+    except Exception:
+        raise HTTPException(status_code=503, detail="Database temporarily unavailable.")
+    try:
+        with db.connect() as conn:
+            u = conn.execute("SELECT is_banned FROM users WHERE user_id=?", (rotated["user_id"],)).fetchone()
+    except Exception:
+        # Preserve session recoverability: deliver the rotated refresh cookie on 503 without issuing an access token.
+        err_resp = JSONResponse(status_code=503, content={"detail": "Database temporarily unavailable."})
+        _set_refresh_cookie(err_resp, rotated["refresh_token"])
+        return err_resp
+    if not u or u["is_banned"]:
+        try:
+            refresh_store.revoke(rotated["refresh_token"])
+        except Exception:
+            err_resp = JSONResponse(status_code=503, content={"detail": "Database temporarily unavailable."})
+            _set_refresh_cookie(err_resp, rotated["refresh_token"])
+            return err_resp
+        err_resp = JSONResponse(status_code=403, content={"detail": "Account unavailable or banned."})
+        _clear_refresh_cookie(err_resp)
+        return err_resp
+    _set_refresh_cookie(response, rotated["refresh_token"])
+    access_token = create_token({"sub": rotated["user_id"], "provider": rotated["session_kind"]})
+    return {"access_token": access_token, "token_type": "bearer", "user_id": rotated["user_id"]}
+
+
+@app.post("/api/auth/logout")
+def logout(request: Request, response: Response, rr_refresh_token: Optional[str] = Cookie(default=None)):
+    _validate_cookie_origin(request)
+    refresh_store.revoke(rr_refresh_token)
+    _clear_refresh_cookie(response)
+    return {"ok": True}
+
+
+@app.post("/api/auth/logout-all")
+def logout_all(response: Response, user_id: str = Depends(get_current_user_id)):
+    revoked_count = refresh_store.revoke_all_for_user(user_id)
+    _clear_refresh_cookie(response)
+    return {"ok": True, "revoked_sessions": revoked_count}
+
+
 @app.post("/api/auth/magic-link")
-def consume_magic_link(req: MagicLinkConsumeReq):
+def consume_magic_link(req: MagicLinkConsumeReq, response: Response):
     payload = verify_token(req.token)
     if not payload or payload.get("kind") != "magic_link" or not payload.get("sub"):
         raise HTTPException(status_code=401, detail="Magic link expired or invalid. Tap Play in Telegram again.")
@@ -306,6 +457,7 @@ def consume_magic_link(req: MagicLinkConsumeReq):
     if not bundle:
         raise HTTPException(status_code=404, detail="Account not found.")
     access_token = create_token({"sub": user_id, "provider": "telegram_browser_handoff"})
+    _set_refresh_cookie(response, refresh_store.issue(user_id, _resolve_session_kind(user_id))["refresh_token"])
     return {
         "access_token": access_token,
         "target_chapter": int(payload.get("chapter", 1)),
@@ -327,7 +479,7 @@ def gen_transfer_code(user_id: str = Depends(get_current_user_id)):
 
 
 @app.post("/api/auth/transfer-code/redeem")
-def redeem_transfer_code(req: TransferRedeemReq):
+def redeem_transfer_code(req: TransferRedeemReq, response: Response):
     user_id = db.redeem_transfer_code(req.code)
     if not user_id:
         raise HTTPException(status_code=400, detail="Invalid, used, or expired transfer code.")
@@ -335,6 +487,7 @@ def redeem_transfer_code(req: TransferRedeemReq):
         db.link_identity(user_id, "email", req.email.strip().lower(), hash_password(req.password))
     bundle = db.get_user_bundle(user_id)
     token = create_token({"sub": user_id, "provider": "transfer_restore"})
+    _set_refresh_cookie(response, refresh_store.issue(user_id, _resolve_session_kind(user_id))["refresh_token"])
     return {"access_token": token, "profile": bundle}
 
 
@@ -346,22 +499,12 @@ def start_run(req: StartRunReq, user_id: str = Depends(get_current_user_id)):
         raise HTTPException(status_code=404, detail="User not found")
     if bundle["user"].get("captcha_required"):
         raise HTTPException(status_code=428, detail="CAPTCHA_REQUIRED")
-    ch_meta = campaign.chapters_by_id.get(req.chapter_id)
-    if not ch_meta:
-        raise HTTPException(status_code=404, detail="Unknown chapter (1..50)")
-    if req.chapter_id > 1:
-        g_pow = db.get_garage_power(bundle)
-        u_rep = int(bundle["user"].get("rep_points", 0))
-        req_pow = int(ch_meta.get("min_garage_power", 5))
-        req_rep = int(ch_meta.get("min_rep", 0))
-        if g_pow < req_pow and u_rep < req_rep:
-            raise HTTPException(
-                status_code=403,
-                detail=f"Chapter {req.chapter_id} locked: Reach Garage Power {req_pow} (you have {g_pow}) or {req_rep} Rep (you have {u_rep}).",
-            )
-    part = campaign.get_part(req.part_id, req.chapter_id, req.stage_id)
-    if not part:
-        raise HTTPException(status_code=404, detail="Unknown stage/part")
+    ok_elig, err_code, err_detail, part = check_mission_eligibility(
+        db, campaign, bundle, req.chapter_id, req.stage_id, req.part_id
+    )
+    if not ok_elig:
+        status = 404 if err_code in ("UNKNOWN_CHAPTER", "UNKNOWN_STAGE", "UNKNOWN_PART") else 403
+        raise HTTPException(status_code=status, detail=err_detail)
     return issue_run_token(user_id, (req.chapter_id - 1) * 10 + req.stage_id, req.part_id, part["web_mode"])
 
 
@@ -446,22 +589,30 @@ def complete_part(req: CompletePartReq, user_id: str = Depends(get_current_user_
     if bundle["user"].get("captcha_required"):
         raise HTTPException(status_code=428, detail="CAPTCHA_REQUIRED")
 
-    part = campaign.get_part(req.part_id, req.chapter_id, req.stage_id)
-    if not part:
-        raise HTTPException(status_code=404, detail="Unknown stage/part")
+    ok_elig, err_code, err_detail, part = check_mission_eligibility(
+        db, campaign, bundle, req.chapter_id, req.stage_id, req.part_id
+    )
+    if not ok_elig:
+        status = 404 if err_code in ("UNKNOWN_CHAPTER", "UNKNOWN_STAGE", "UNKNOWN_PART") else 403
+        raise HTTPException(status_code=status, detail=err_detail)
 
-    # Enforce signed single-use run token + anti-autoscript telemetry audit on 3D missions
+    # Enforce signed single-use run token for all reward-bearing mission completions
+    if not req.run_token:
+        db.record_antibot_event(user_id, "missing_run_token", 20, f"part {req.part_id}")
+        raise HTTPException(status_code=403, detail="Run token required for mission completion")
+    tok_stage_id = (req.chapter_id - 1) * 10 + req.stage_id
+    ok_tok, msg_tok, tok_data = verify_run_token(
+        req.run_token, user_id, tok_stage_id, req.part_id, expected_web_mode=part.get("web_mode")
+    )
+    if not ok_tok:
+        if tok_data and tok_data.get("expired"):
+            receipt = db.get_completion_receipt(tok_data["nonce"], user_id, tok_stage_id, req.part_id)
+            if receipt is not None:
+                return receipt
+        db.record_antibot_event(user_id, "bad_run_token", 25, msg_tok)
+        raise HTTPException(status_code=403, detail=msg_tok)
+
     if part["play_mode"] == "WEB_3D":
-        if not req.run_token:
-            db.record_antibot_event(user_id, "missing_run_token", 20, f"part {req.part_id}")
-            raise HTTPException(status_code=403, detail="Run token required for 3D missions")
-        ok_tok, msg_tok, tok_data = verify_run_token(req.run_token, user_id, (req.chapter_id - 1) * 10 + req.stage_id, req.part_id)
-        if not ok_tok:
-            db.record_antibot_event(user_id, "bad_run_token", 25, msg_tok)
-            raise HTTPException(status_code=403, detail=msg_tok)
-        if not db.consume_run_nonce(tok_data["nonce"], user_id, (req.chapter_id - 1) * 10 + req.stage_id, req.part_id):
-            db.record_antibot_event(user_id, "replay_nonce", 35, tok_data["nonce"])
-            raise HTTPException(status_code=409, detail="Run token already used (replay blocked).")
         audit = audit_run_telemetry(part["web_mode"], part.get("mission_config", {}), tok_data["elapsed_server_sec"], req.telemetry)
         if not audit["ok"]:
             db.record_antibot_event(user_id, "autoscript_detected", audit["risk_delta"], ";".join(audit["reasons"]))
@@ -488,11 +639,23 @@ def complete_part(req: CompletePartReq, user_id: str = Depends(get_current_user_
             rep_multiplier=rep_mult,
             difficulty=diff_spec["id"],
             reward_multiplier=rew_mult,
+            nonce_info={"nonce": tok_data["nonce"], "stage_id": tok_stage_id, "part_id": req.part_id},
+            outcome=outcome,
         )
-        result["outcome"] = outcome
-        result["flag_set"] = flag_key
+        if not result.get("idempotent_replay"):
+            result["outcome"] = outcome
+            result["flag_set"] = flag_key
+            result["season_progress"] = season_pass_service.record_verified_season_xp(
+                user_id, "campaign_clear", tok_data["nonce"]
+            )
+            result["syndicate_contribution"] = syndicate_service.record_trusted_contribution(
+                user_id, "campaign_clear", tok_data["nonce"]
+            )
         return result
     except ValueError as e:
+        if str(e) == "RUN_NONCE_ALREADY_USED":
+            db.record_antibot_event(user_id, "replay_nonce", 35, tok_data["nonce"])
+            raise HTTPException(status_code=409, detail="Run token already used (replay blocked).")
         raise HTTPException(status_code=400, detail=str(e))
 
 
@@ -926,6 +1089,71 @@ def endless_leaderboard():
     return db.get_endless_leaderboard(15)
 
 
+class CloudSaveInitReq(BaseModel):
+    request_id: str
+
+
+class CloudSaveImportReq(BaseModel):
+    request_id: str
+    browser_save: Dict[str, Any]
+
+
+class CloudSaveUpdateReq(BaseModel):
+    request_id: str
+    expected_version: int
+    browser_save: Dict[str, Any]
+
+
+@app.get("/api/v15/profile")
+def v15_get_profile(user_id: str = Depends(get_current_user_id)):
+    with db.connect() as conn:
+        user = conn.execute(
+            "SELECT user_id, runner_name, coins, rep_points FROM users WHERE user_id=?",
+            (user_id,),
+        ).fetchone()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return {
+        "profile": {
+            "user_id": user["user_id"],
+            "runner_name": user["runner_name"],
+            "coins": user["coins"],
+            "rep_points": user["rep_points"],
+        },
+        "browser_save": cloud_save_store.get_browser_save(user_id),
+    }
+
+
+@app.post("/api/v15/profile/initialize")
+def v15_initialize_profile(req: CloudSaveInitReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        return cloud_save_store.initialize(user_id, req.request_id)
+    except CloudSaveError as exc:
+        raise HTTPException(status_code=exc.status_code, detail={"code": exc.code, "message": str(exc)})
+    except Exception:
+        raise HTTPException(status_code=503, detail="Cloud-save service temporarily unavailable.")
+
+
+@app.post("/api/v15/profile/import-legacy")
+def v15_import_legacy_profile(req: CloudSaveImportReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        return cloud_save_store.import_legacy(user_id, req.request_id, req.browser_save)
+    except CloudSaveError as exc:
+        raise HTTPException(status_code=exc.status_code, detail={"code": exc.code, "message": str(exc)})
+    except Exception:
+        raise HTTPException(status_code=503, detail="Cloud-save service temporarily unavailable.")
+
+
+@app.put("/api/v15/profile/browser-save")
+def v15_update_browser_save(req: CloudSaveUpdateReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        return cloud_save_store.update_snapshot(user_id, req.request_id, req.expected_version, req.browser_save)
+    except CloudSaveError as exc:
+        raise HTTPException(status_code=exc.status_code, detail={"code": exc.code, "message": str(exc)})
+    except Exception:
+        raise HTTPException(status_code=503, detail="Cloud-save service temporarily unavailable.")
+
+
 if FRONTEND_DIR.exists():
     app.mount("/css", StaticFiles(directory=str(FRONTEND_DIR / "css")), name="css")
     app.mount("/js", StaticFiles(directory=str(FRONTEND_DIR / "js")), name="js")
@@ -945,3 +1173,263 @@ if FRONTEND_DIR.exists():
     @app.get("/sw.js")
     def serve_sw():
         return FileResponse(str(FRONTEND_DIR / "sw.js"), media_type="application/javascript")
+
+
+# ---------------- Phase 5.2: Syndicate, Wanted & Bounty APIs ----------------
+class CreateSyndicateReq(BaseModel):
+    name: str
+    description: str = ""
+
+
+class InviteMemberReq(BaseModel):
+    target_user_id: str
+    ttl_hours: int = 48
+
+
+class TransferLeadershipReq(BaseModel):
+    new_leader_id: str
+
+
+class AcceptBountyReq(BaseModel):
+    target_user_id: str
+
+
+class ClaimBountyReq(BaseModel):
+    combat_evidence: Optional[str] = None
+
+
+def _handle_domain_err(exc: Exception) -> None:
+    if isinstance(exc, RateLimitExceededError):
+        raise HTTPException(status_code=429, detail=str(exc), headers={"Retry-After": str(exc.retry_after_sec)})
+    if isinstance(exc, LookupError):
+        raise HTTPException(status_code=404, detail=str(exc))
+    if isinstance(exc, PermissionError):
+        raise HTTPException(status_code=403, detail=str(exc))
+    if isinstance(exc, ValueError):
+        raise HTTPException(status_code=400, detail=str(exc))
+    raise exc
+
+
+@app.post("/api/syndicates")
+def api_create_syndicate(req: CreateSyndicateReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        return syndicate_service.create_syndicate(user_id, req.name, req.description)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.get("/api/syndicates/leaderboard")
+def api_syndicate_leaderboard(limit: int = 50, offset: int = 0, user_id: str = Depends(get_current_user_id)):
+    return {"syndicates": season_prestige_service.get_syndicate_leaderboard(limit=limit, offset=offset)}
+
+
+@app.get("/api/syndicates/{syndicate_id}")
+def api_get_syndicate(syndicate_id: str, user_id: str = Depends(get_current_user_id)):
+    try:
+        return syndicate_service.get_syndicate(syndicate_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.get("/api/syndicates/{syndicate_id}/members")
+def api_list_syndicate_members(syndicate_id: str, limit: int = 50, offset: int = 0, user_id: str = Depends(get_current_user_id)):
+    try:
+        return {"members": syndicate_service.list_members(syndicate_id, user_id, limit=limit, offset=offset)}
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.post("/api/syndicates/{syndicate_id}/invites")
+def api_invite_member(syndicate_id: str, req: InviteMemberReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        rate_limiter.check_and_consume(user_id, "syndicate_invite", limit=10, window_seconds=60)
+        return syndicate_service.invite_member(syndicate_id, user_id, req.target_user_id, ttl_hours=req.ttl_hours)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.post("/api/syndicates/invites/{invite_id}/accept")
+def api_accept_invite(invite_id: str, user_id: str = Depends(get_current_user_id)):
+    try:
+        return syndicate_service.accept_invite(invite_id, user_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.post("/api/syndicates/invites/{invite_id}/reject")
+def api_reject_invite(invite_id: str, user_id: str = Depends(get_current_user_id)):
+    try:
+        return syndicate_service.reject_invite(invite_id, user_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.delete("/api/syndicates/invites/{invite_id}")
+def api_cancel_invite(invite_id: str, user_id: str = Depends(get_current_user_id)):
+    try:
+        return syndicate_service.cancel_invite(invite_id, user_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.post("/api/syndicates/{syndicate_id}/leave")
+def api_leave_syndicate(syndicate_id: str, user_id: str = Depends(get_current_user_id)):
+    try:
+        return syndicate_service.leave_syndicate(syndicate_id, user_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.post("/api/syndicates/{syndicate_id}/members/{player_id}/kick")
+def api_kick_member(syndicate_id: str, player_id: str, user_id: str = Depends(get_current_user_id)):
+    try:
+        return syndicate_service.kick_member(syndicate_id, user_id, player_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.post("/api/syndicates/{syndicate_id}/leadership/transfer")
+def api_transfer_leadership(syndicate_id: str, req: TransferLeadershipReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        return syndicate_service.transfer_leadership(syndicate_id, user_id, req.new_leader_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.get("/api/syndicates/{syndicate_id}/activity")
+def api_list_syndicate_activity(syndicate_id: str, limit: int = 50, offset: int = 0, user_id: str = Depends(get_current_user_id)):
+    try:
+        return {"activity": syndicate_service.list_activity(syndicate_id, user_id, limit=limit, offset=offset)}
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.get("/api/wanted")
+def api_list_wanted(limit: int = 50, offset: int = 0, user_id: str = Depends(get_current_user_id)):
+    return {"targets": wanted_service.list_wanted(limit=limit, offset=offset)}
+
+
+@app.get("/api/wanted/me")
+def api_wanted_me(user_id: str = Depends(get_current_user_id)):
+    return wanted_service.get_wanted_status(user_id)
+
+
+@app.get("/api/wanted/{player_id}")
+def api_wanted_player(player_id: str, user_id: str = Depends(get_current_user_id)):
+    return wanted_service.get_wanted_status(player_id)
+
+
+@app.get("/api/bounties")
+def api_list_bounties(limit: int = 50, offset: int = 0, user_id: str = Depends(get_current_user_id)):
+    return {"targets": wanted_service.list_wanted(limit=limit, offset=offset)}
+
+
+@app.post("/api/bounties/accept")
+def api_accept_bounty(req: AcceptBountyReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        return bounty_service.accept_contract(user_id, req.target_user_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.get("/api/bounties/my-contracts")
+def api_my_bounties(limit: int = 50, offset: int = 0, user_id: str = Depends(get_current_user_id)):
+    return {"contracts": bounty_service.list_my_contracts(user_id, limit=limit, offset=offset)}
+
+
+@app.post("/api/bounties/{contract_id}/claim")
+def api_claim_bounty(contract_id: str, req: ClaimBountyReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        rate_limiter.check_and_consume(user_id, "bounty_claim", limit=10, window_seconds=60)
+        return bounty_service.claim_contract(contract_id, user_id, req.combat_evidence)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+# ---------------- Phase 5.3: Server-Authoritative PvP Duels ----------------
+class CreateDuelReq(BaseModel):
+    defender_id: str
+    ttl_minutes: int = 15
+
+
+@app.post("/api/pvp/duels")
+def api_create_duel(req: CreateDuelReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        rate_limiter.check_and_consume(user_id, "pvp_duel_create", limit=10, window_seconds=60)
+        return pvp_service.create_duel(user_id, req.defender_id, ttl_minutes=req.ttl_minutes)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.post("/api/pvp/duels/{duel_id}/accept")
+def api_accept_duel(duel_id: str, user_id: str = Depends(get_current_user_id)):
+    try:
+        return pvp_service.accept_duel(duel_id, user_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.post("/api/pvp/duels/{duel_id}/resolve")
+def api_resolve_duel(duel_id: str, user_id: str = Depends(get_current_user_id)):
+    try:
+        return pvp_service.resolve_duel(duel_id, user_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.get("/api/pvp/duels/{duel_id}")
+def api_get_duel(duel_id: str, user_id: str = Depends(get_current_user_id)):
+    try:
+        return pvp_service.get_duel(duel_id, user_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+# ---------------- Phase 5.4 & 5.5: Syndicate Milestones & Season Pass ----------------
+class SeasonXpClaimReq(BaseModel):
+    event_type: str
+    event_id: str
+
+
+@app.post("/api/syndicates/{syndicate_id}/milestones/{milestone_level}/claim")
+def api_claim_syndicate_milestone(syndicate_id: str, milestone_level: int, user_id: str = Depends(get_current_user_id)):
+    try:
+        return season_prestige_service.claim_syndicate_milestone(syndicate_id, user_id, milestone_level)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.get("/api/season/progress")
+def api_season_progress(user_id: str = Depends(get_current_user_id)):
+    return season_pass_service.get_progress(user_id)
+
+
+@app.post("/api/season/xp/claim")
+def api_claim_season_xp(req: SeasonXpClaimReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        rate_limiter.check_and_consume(user_id, "season_xp_claim", limit=20, window_seconds=60)
+        return season_pass_service.record_verified_season_xp(user_id, req.event_type, req.event_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+# ---------------- Phase 9: Observability & Read-Only Admin Ops ----------------
+@app.get("/api/ops/health")
+def api_ops_health():
+    return observability_service.get_subsystem_health()
+
+
+@app.get("/api/admin/integrity")
+def api_admin_integrity(user_id: str = Depends(get_current_user_id)):
+    try:
+        return admin_ops_service.get_integrity_report(user_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.get("/api/admin/audit")
+def api_admin_audit(limit: int = 50, offset: int = 0, user_id: str = Depends(get_current_user_id)):
+    try:
+        return admin_ops_service.get_audit_summary(user_id, limit=limit, offset=offset)
+    except Exception as exc:
+        _handle_domain_err(exc)

@@ -238,3 +238,182 @@ CREATE TABLE IF NOT EXISTS endless_runs (
     score INT NOT NULL DEFAULT 0,
     completed_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS completion_receipts (
+    nonce TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    stage_id INTEGER NOT NULL,
+    part_id INTEGER NOT NULL,
+    response_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+-- ---------------- Phase 5.2: Syndicate & Wanted System ----------------
+
+CREATE TABLE IF NOT EXISTS syndicates (
+    syndicate_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    name_norm TEXT UNIQUE NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    leader_id TEXT NOT NULL REFERENCES users(user_id),
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disbanded')),
+    level INTEGER NOT NULL DEFAULT 1 CHECK (level >= 1),
+    reputation INTEGER NOT NULL DEFAULT 0 CHECK (reputation >= 0),
+    member_capacity INTEGER NOT NULL DEFAULT 20 CHECK (member_capacity >= 1),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS syndicate_members (
+    syndicate_id TEXT NOT NULL REFERENCES syndicates(syndicate_id),
+    user_id TEXT NOT NULL REFERENCES users(user_id),
+    role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('leader', 'officer', 'member')),
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'left', 'kicked')),
+    contribution_rep INTEGER NOT NULL DEFAULT 0 CHECK (contribution_rep >= 0),
+    joined_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (syndicate_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_syndicate_members_user_status ON syndicate_members(user_id, status);
+
+CREATE TABLE IF NOT EXISTS syndicate_invites (
+    invite_id TEXT PRIMARY KEY,
+    syndicate_id TEXT NOT NULL,
+    target_user_id TEXT NOT NULL,
+    invited_by TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    responded_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_syndicate_invites_target ON syndicate_invites(target_user_id, status);
+
+CREATE TABLE IF NOT EXISTS syndicate_activity (
+    activity_id TEXT PRIMARY KEY,
+    syndicate_id TEXT NOT NULL,
+    actor_user_id TEXT NOT NULL,
+    activity_type TEXT NOT NULL,
+    rep_delta INTEGER NOT NULL DEFAULT 0,
+    details TEXT NOT NULL DEFAULT '',
+    idempotency_key TEXT UNIQUE,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS wanted_records (
+    user_id TEXT PRIMARY KEY REFERENCES users(user_id),
+    wanted_level INTEGER NOT NULL DEFAULT 0 CHECK (wanted_level BETWEEN 0 AND 5),
+    heat_points INTEGER NOT NULL DEFAULT 0 CHECK (heat_points BETWEEN 0 AND 500),
+    bounty_amount INTEGER NOT NULL DEFAULT 0 CHECK (bounty_amount >= 0),
+    status TEXT NOT NULL DEFAULT 'clean',
+    expires_at TEXT,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS crime_incidents (
+    incident_id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    incident_type TEXT NOT NULL,
+    severity INTEGER NOT NULL,
+    bounty_delta INTEGER NOT NULL,
+    ref_id TEXT UNIQUE NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS bounty_contracts (
+    contract_id TEXT PRIMARY KEY,
+    target_user_id TEXT NOT NULL REFERENCES users(user_id),
+    hunter_user_id TEXT NOT NULL REFERENCES users(user_id),
+    offered_bounty INTEGER NOT NULL CHECK (offered_bounty > 0),
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'claimed', 'expired', 'cancelled')),
+    evidence_ref TEXT UNIQUE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    claimed_at TEXT,
+    CHECK (hunter_user_id <> target_user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_bounty_contracts_hunter ON bounty_contracts(hunter_user_id, target_user_id, status);
+
+CREATE TABLE IF NOT EXISTS bounty_claim_receipts (
+    contract_id TEXT PRIMARY KEY,
+    hunter_user_id TEXT NOT NULL,
+    target_user_id TEXT NOT NULL,
+    payout_coins INTEGER NOT NULL,
+    evidence_ref TEXT NOT NULL,
+    response_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+-- Phase 5.2.1: Database-enforced uniqueness invariants
+CREATE UNIQUE INDEX IF NOT EXISTS uq_syndicate_members_one_active
+    ON syndicate_members(user_id) WHERE status = 'active';
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_syndicate_invites_pending
+    ON syndicate_invites(syndicate_id, target_user_id) WHERE status = 'pending';
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_bounty_contracts_active
+    ON bounty_contracts(hunter_user_id, target_user_id) WHERE status = 'active';
+
+-- Phase 5.2.2A: Durable typed gameplay event ledger
+CREATE TABLE IF NOT EXISTS gameplay_events (
+    event_id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    source_ref TEXT NOT NULL,
+    consumed_for_syndicate INTEGER NOT NULL DEFAULT 0,
+    consumed_for_wanted INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+
+-- Phase 5.2.3: Enforce at most one active leader per syndicate
+CREATE UNIQUE INDEX IF NOT EXISTS uq_syndicate_members_one_leader
+    ON syndicate_members(syndicate_id) WHERE role = 'leader' AND status = 'active';
+
+-- Phase 5.3: Server-authoritative PvP duels & combat evidence
+CREATE TABLE IF NOT EXISTS pvp_duels (
+    duel_id TEXT PRIMARY KEY,
+    challenger_id TEXT NOT NULL REFERENCES users(user_id),
+    defender_id TEXT NOT NULL REFERENCES users(user_id),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'completed', 'cancelled', 'expired')),
+    winner_id TEXT REFERENCES users(user_id),
+    loser_id TEXT REFERENCES users(user_id),
+    evidence_ref TEXT UNIQUE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    completed_at TEXT,
+    CHECK (challenger_id <> defender_id)
+);
+
+-- Phase 5.4 & 5.5: Syndicate Milestones & Season Pass Progression
+CREATE TABLE IF NOT EXISTS syndicate_milestone_claims (
+    syndicate_id TEXT NOT NULL REFERENCES syndicates(syndicate_id),
+    user_id TEXT NOT NULL REFERENCES users(user_id),
+    milestone_level INTEGER NOT NULL CHECK (milestone_level >= 2),
+    payout_coins INTEGER NOT NULL CHECK (payout_coins > 0),
+    claimed_at TEXT NOT NULL,
+    PRIMARY KEY (syndicate_id, user_id, milestone_level)
+);
+
+CREATE TABLE IF NOT EXISTS season_progress (
+    user_id TEXT PRIMARY KEY REFERENCES users(user_id),
+    season_xp INTEGER NOT NULL DEFAULT 0 CHECK (season_xp >= 0),
+    season_tier INTEGER NOT NULL DEFAULT 1 CHECK (season_tier >= 1),
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS season_xp_ledger (
+    event_id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(user_id),
+    event_type TEXT NOT NULL,
+    xp_delta INTEGER NOT NULL CHECK (xp_delta > 0),
+    created_at TEXT NOT NULL
+);
+
+-- Phase 9: Atomic identity-aware rate limiting
+CREATE TABLE IF NOT EXISTS rate_limit_buckets (
+    bucket_key TEXT PRIMARY KEY,
+    window_start TEXT NOT NULL,
+    hit_count INTEGER NOT NULL DEFAULT 0 CHECK (hit_count >= 0)
+);

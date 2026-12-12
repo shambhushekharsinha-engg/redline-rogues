@@ -1,8 +1,26 @@
 (function(global) {
   'use strict';
 
+  const DEFAULT_KEYBINDS = {
+    interact: 'KeyE',
+    reload: 'KeyR',
+    meleeOrRocket: 'KeyF',
+    slowMo: 'KeyQ',
+    grenade: 'KeyG',
+    nvg: 'KeyT',
+    cameraToggle: 'KeyP',
+    timeCycle: 'KeyN',
+    mapToggle: 'KeyM',
+    scopeToggle: 'KeyV',
+    crouchToggle: 'KeyC',
+    pointerLock: 'KeyL',
+    diagnostics: 'F3'
+  };
+
   const Input = {
     keys: {},
+    keybinds: { ...DEFAULT_KEYBINDS },
+    listeningAction: null,
     joyX: 0,
     joyY: 0,
     lookDX: 0,
@@ -17,8 +35,11 @@
     touchJump: false,
     touchDrift: false,
     isTouch: false,
+    gpPrevButtons: {},
+    gpConnected: false,
 
     init(canvas, callbacks) {
+      this.loadKeybinds();
       this.isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
       if (this.isTouch) {
         const tl = document.getElementById('touchLayer');
@@ -29,19 +50,32 @@
       window.addEventListener('keydown', e => {
         if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
         const code = e.code;
+        if (this.listeningAction) {
+          e.preventDefault();
+          if (code !== 'Escape') {
+            this.setKeybind(this.listeningAction, code);
+          }
+          const cb = this.onRebindComplete;
+          this.listeningAction = null;
+          this.onRebindComplete = null;
+          if (typeof cb === 'function') cb(code);
+          return;
+        }
         this.keys[code] = true;
-        if (code === 'KeyE') callbacks.onInteract();
-        if (code === 'KeyF') callbacks.onMeleeOrRocket();
-        if (code === 'KeyQ') callbacks.onSlowMo();
-        if (code === 'KeyG') callbacks.onGrenade();
-        if (code === 'KeyT') callbacks.onNVG();
-        if (code === 'KeyP') callbacks.onCameraToggle();
-        if (code === 'KeyN') callbacks.onTimeCycle();
-        if (code === 'KeyM') callbacks.onMapToggle();
-        if (code === 'KeyV') callbacks.onScopeToggle();
-        if (code === 'KeyC') callbacks.onCrouchToggle();
-        if (code === 'KeyL') callbacks.onPointerLockToggle();
-        if (code === 'F3') { e.preventDefault(); if (callbacks.onDiagnosticsToggle) callbacks.onDiagnosticsToggle(); }
+        const kb = this.keybinds;
+        if (code === kb.interact) callbacks.onInteract();
+        if (code === kb.reload && callbacks.onReload) callbacks.onReload();
+        if (code === kb.meleeOrRocket) callbacks.onMeleeOrRocket();
+        if (code === kb.slowMo) callbacks.onSlowMo();
+        if (code === kb.grenade) callbacks.onGrenade();
+        if (code === kb.nvg) callbacks.onNVG();
+        if (code === kb.cameraToggle) callbacks.onCameraToggle();
+        if (code === kb.timeCycle) callbacks.onTimeCycle();
+        if (code === kb.mapToggle) callbacks.onMapToggle();
+        if (code === kb.scopeToggle) callbacks.onScopeToggle();
+        if (code === kb.crouchToggle) callbacks.onCrouchToggle();
+        if (code === kb.pointerLock) callbacks.onPointerLockToggle();
+        if (code === kb.diagnostics) { e.preventDefault(); if (callbacks.onDiagnosticsToggle) callbacks.onDiagnosticsToggle(); }
         if (code === 'Escape') callbacks.onEscape();
         if (code >= 'Digit1' && code <= 'Digit6') callbacks.onWeaponSelect(parseInt(code.slice(5), 10) - 1);
       });
@@ -239,7 +273,49 @@
     },
 
     isChopperDescending() {
-      return !!(this.keys['KeyC'] || this.touchDrift);
+      return !!(this.keys[this.keybinds.crouchToggle || 'KeyC'] || this.touchDrift);
+    },
+
+    loadKeybinds() {
+      try {
+        const raw = localStorage.getItem('rr_keybinds_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            for (const k of Object.keys(DEFAULT_KEYBINDS)) {
+              if (typeof parsed[k] === 'string' && parsed[k].length > 0 && parsed[k].length <= 24) {
+                this.keybinds[k] = parsed[k];
+              }
+            }
+          }
+        }
+      } catch (e) {}
+    },
+
+    setKeybind(action, code) {
+      if (!Object.prototype.hasOwnProperty.call(DEFAULT_KEYBINDS, action)) return false;
+      if (typeof code !== 'string' || !code || code.length > 24) return false;
+      this.keybinds[action] = code;
+      try { localStorage.setItem('rr_keybinds_v1', JSON.stringify(this.keybinds)); } catch (e) {}
+      return true;
+    },
+
+    resetKeybinds() {
+      this.keybinds = { ...DEFAULT_KEYBINDS };
+      try { localStorage.removeItem('rr_keybinds_v1'); } catch (e) {}
+    },
+
+    startRebind(action, onComplete) {
+      if (!Object.prototype.hasOwnProperty.call(DEFAULT_KEYBINDS, action)) return;
+      this.listeningAction = action;
+      this.onRebindComplete = onComplete || null;
+    },
+
+    formatKeyCode(code) {
+      if (!code) return '?';
+      if (code.startsWith('Key')) return code.slice(3);
+      if (code.startsWith('Digit')) return code.slice(5);
+      return code;
     },
 
     resetAll() {
@@ -254,8 +330,48 @@
       this.touchFire = false;
       this.touchJump = false;
       this.touchDrift = false;
+      this.gpPrevButtons = {};
       const knob = document.getElementById('joyKnob');
       if (knob) knob.style.transform = 'translate(-50%, -50%)';
+    },
+
+    pollGamepad(dt, callbacks) {
+      if (typeof navigator === 'undefined' || !navigator.getGamepads) return;
+      const pads = navigator.getGamepads();
+      const gp = pads && (pads[0] || pads[1] || pads[2] || pads[3]);
+      if (!gp || !gp.connected) {
+        this.gpConnected = false;
+        return;
+      }
+      this.gpConnected = true;
+      const dz = 0.16;
+      const ax0 = Math.abs(gp.axes[0] || 0) > dz ? gp.axes[0] : 0;
+      const ax1 = Math.abs(gp.axes[1] || 0) > dz ? gp.axes[1] : 0;
+      const ax2 = Math.abs(gp.axes[2] || 0) > dz ? gp.axes[2] : 0;
+      const ax3 = Math.abs(gp.axes[3] || 0) > dz ? gp.axes[3] : 0;
+      if (ax0 !== 0 || ax1 !== 0) {
+        this.joyX = ax0;
+        this.joyY = ax1;
+      }
+      if (ax2 !== 0 || ax3 !== 0) {
+        const sens = 160 * (dt || 0.016);
+        this.lookDX += ax2 * sens;
+        this.lookDY += ax3 * sens;
+      }
+      const btn = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
+      const justPressed = i => {
+        const cur = btn(i);
+        const prev = !!this.gpPrevButtons[i];
+        this.gpPrevButtons[i] = cur;
+        return cur && !prev;
+      };
+      // RT (7) -> Fire, LT (6) -> Aim/Brake, A (0) -> Jump/Drift
+      this.mouseDown = btn(7) || this.mouseDown;
+      this.rightDown = btn(6) || this.rightDown;
+      this.touchJump = btn(0) || this.touchJump;
+      if (justPressed(2) && callbacks && callbacks.onReload) callbacks.onReload();      // X
+      if (justPressed(3) && callbacks && callbacks.onInteract) callbacks.onInteract();  // Y
+      if (justPressed(1) && callbacks && callbacks.onMeleeOrRocket) callbacks.onMeleeOrRocket(); // B
     }
   };
 

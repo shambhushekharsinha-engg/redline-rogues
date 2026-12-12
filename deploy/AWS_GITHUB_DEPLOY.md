@@ -33,7 +33,8 @@ git push -u origin main
    cd redline-rogues
    cp backend/.env.example backend/.env
    nano backend/.env
-   # Set JWT_SECRET, TELEGRAM_BOT_TOKEN, SUDO_IDS, and FRONTEND_URL=https://yourdomain.com (or http://<EC2-IP>)
+   # Set APP_SECRET, DATABASE_URL, REFRESH_ENCRYPTION_KEY_ID, REFRESH_ENCRYPTION_KEYS,
+# TELEGRAM_BOT_TOKEN, SUDO_IDS, ALLOWED_ORIGINS, and FRONTEND_URL=https://yourdomain.com (or http://<EC2-IP>)
    ```
 5. **Launch the full production stack (Web + API + WebSockets + Telegram Bot + Caddy HTTPS):**
    ```bash
@@ -57,5 +58,5 @@ git push -u origin main
    docker tag redline-rogues-api:latest <ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com/redline-rogues-api:latest
    docker push <ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com/redline-rogues-api:latest
    ```
-2. Open **Amazon ECS Console → Express Mode → Create**, paste your ECR image URI, set Port `8000`, health check path `/api/health`, and add your environment variables (`JWT_SECRET`, `TELEGRAM_BOT_TOKEN`, `SUDO_IDS`, `FRONTEND_URL`).
+2. Open **Amazon ECS Console → Express Mode → Create**, paste your ECR image URI, set Port `8000`, health check path `/api/health`, and add your environment variables (`RR_ENV=production`, `DATABASE_URL`, `APP_SECRET`, `REFRESH_ENCRYPTION_KEY_ID`, `REFRESH_ENCRYPTION_KEYS`, `ALLOWED_ORIGINS`, `FRONTEND_URL`, `DOMAIN`, `TELEGRAM_BOT_TOKEN`, `SUDO_IDS`).
 3. ECS Express Mode automatically provisions an **Application Load Balancer (ALB)** with native **HTTPS & WebSocket support**!

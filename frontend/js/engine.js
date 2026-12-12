@@ -107,6 +107,7 @@
 
     async init() {
       this.loadSave();
+      this.initCloudSync();
       this.setupTelegram();
 
       const bar = document.getElementById('bootBar');
@@ -207,8 +208,9 @@
       this.spawnInitialNPCs();
 
       // Input Wiring
-      Input.init(canvas, {
+      this._inputCallbacks = {
         onInteract: () => this.handleInteract(),
+        onReload: () => this.reloadWeapon(),
         onMeleeOrRocket: () => this.handleMeleeOrRocket(),
         onSlowMo: () => this.toggleSlowMo(),
         onGrenade: () => this.throwGrenade(),
@@ -224,7 +226,8 @@
         onWeaponSelect: idx => this.selectWeapon(idx),
         onWeaponStep: dir => this.selectWeapon((this.player.weaponIdx + dir + 6) % 6),
         onFireTap: () => { if (this.started && !this.hasOpenModal()) this.tryFireWeapon(); }
-      });
+      };
+      Input.init(canvas, this._inputCallbacks);
 
       // Click interact prompt directly
       const ip = document.getElementById('interactPrompt');
@@ -256,8 +259,13 @@
       const row = document.getElementById('bootLaunchRow');
       if (row) row.classList.remove('hidden');
 
+      this._disposed = false;
+      if (!this._onBeforeUnload) {
+        this._onBeforeUnload = () => this.dispose();
+        window.addEventListener('beforeunload', this._onBeforeUnload);
+      }
       this.lastTime = performance.now();
-      requestAnimationFrame(t => this.loop(t));
+      this._rafId = requestAnimationFrame(t => this.loop(t));
     },
 
     setupTelegram() {
@@ -279,7 +287,7 @@
         return;
       }
       fetch('/api/health').then(r => r.json()).then(d => {
-        el.textContent = `✅ Connected to Redline Rogues Backend (${d.version || 'live'}) • Auto-save active.`;
+        el.textContent = `Server reachable (${d.version || 'live'}) • Sign in above for Cloud Sync.`;
       }).catch(() => {
         el.textContent = 'Standalone Web Mode • Local auto-save active.';
       });
@@ -381,10 +389,38 @@
     },
 
     spawnNPC(role, x, z, y) {
+      const maxHp = role === 'boss' ? 320 : (role === 'swat' ? 140 : (role === 'guard' ? 100 : 65));
+      const pooled = global.WorldStreamer && WorldStreamer.npcPool ? WorldStreamer.npcPool.acquire(role) : null;
+      if (pooled) {
+        pooled.x = x;
+        pooled.y = y || 0;
+        pooled.z = z;
+        pooled.homeX = x;
+        pooled.homeZ = z;
+        pooled.yaw = Math.random() * Math.PI * 2;
+        pooled.hp = maxHp;
+        pooled.maxHp = maxHp;
+        pooled.state = 'patrol';
+        pooled.alertLevel = 0;
+        pooled.fireCd = 0.6 + Math.random();
+        pooled.walkPhase = Math.random() * 6;
+        pooled.alive = true;
+        pooled.missionTag = false;
+        if (pooled.mesh) {
+          pooled.mesh.position.set(x, y || 0, z);
+          pooled.mesh.rotation.set(0, 0, 0);
+          pooled.mesh.visible = true;
+          if (!pooled.mesh.parent) this.scene.add(pooled.mesh);
+        }
+        if (pooled.parts && pooled.parts.visionCone) {
+          pooled.parts.visionCone.visible = (role === 'guard' || role === 'swat');
+        }
+        this.npcs.push(pooled);
+        return pooled;
+      }
       const built = EntityFactory.createHumanMesh(role, this.tex);
       built.group.position.set(x, y || 0, z);
       this.scene.add(built.group);
-      const maxHp = role === 'boss' ? 320 : (role === 'swat' ? 140 : (role === 'guard' ? 100 : 65));
       const npc = {
         id: Math.random().toString(36).slice(2),
         role,
@@ -402,6 +438,7 @@
         alive: true,
         missionTag: false
       };
+      if (global.WorldStreamer && WorldStreamer.npcPool) WorldStreamer.npcPool.registerActive(npc);
       this.npcs.push(npc);
       return npc;
     },
@@ -459,6 +496,20 @@
       this.camera.updateProjectionMatrix();
     },
 
+    reloadWeapon() {
+      if (!this.started || this.player.vehicle) return;
+      const idx = this.player.weaponIdx;
+      if (idx <= 0) return;
+      const w = GameData.WEAPONS[idx];
+      if (!w || this.player.ammo[idx] >= w.mag) return;
+      if (this.player.fireCd > 0) return;
+      this.player.ammo[idx] = w.mag;
+      this.player.fireCd = w.reloadTime || 1.2;
+      this.toast(`🔄 Reloading ${w.name} (${this.player.fireCd.toFixed(1)}s)`);
+      if (AudioFX.play) AudioFX.play('click');
+      this.updateWeaponHUD();
+    },
+
     tryFireWeapon() {
       if (this.player.vehicle) {
         if (this.player.vehicle.spec.isChopper) this.fireChopperRocket();
@@ -468,10 +519,7 @@
 
       const w = GameData.WEAPONS[this.player.weaponIdx];
       if (this.player.weaponIdx > 0 && this.player.ammo[this.player.weaponIdx] <= 0) {
-        this.player.ammo[this.player.weaponIdx] = w.mag;
-        this.toast(`🔄 Reloaded ${w.name}`);
-        this.player.fireCd = 0.65;
-        this.updateWeaponHUD();
+        this.reloadWeapon();
         return;
       }
 
@@ -491,10 +539,9 @@
         setTimeout(() => { if (this.fpWeapon) this.fpWeapon.userData.flash.visible = false; }, 50);
       }
 
-      // Noise alerts nearby guards if weapon isn't silenced
-      if (!w.silenced) {
-        this.alertGuardsInRadius(this.player.x, this.player.z, 65);
-      }
+      // Noise alerts nearby guards based on weapon soundRadius
+      const soundRad = w.soundRadius || (w.silenced ? 15 : 65);
+      this.alertGuardsInRadius(this.player.x, this.player.z, soundRad);
 
       // Compute Camera-Center Ray (with Smart Magnetic Aim-Assist if enabled)
       const origin = this.camera.position.clone();
@@ -671,7 +718,13 @@
         npc.mesh.rotation.x = Math.PI / 2;
         npc.mesh.position.y = npc.y + 0.25;
         if (npc.parts.visionCone) npc.parts.visionCone.visible = false;
-        setTimeout(() => { if (npc.mesh.parent) this.scene.remove(npc.mesh); }, 7000);
+        setTimeout(() => {
+          if (npc.mesh.parent) this.scene.remove(npc.mesh);
+          const idx = this.npcs.indexOf(npc);
+          if (idx !== -1) this.npcs.splice(idx, 1);
+          if (npc.mesh) npc.mesh.rotation.set(0, 0, 0);
+          if (global.WorldStreamer && WorldStreamer.npcPool) WorldStreamer.npcPool.release(npc);
+        }, 7000);
 
         const cashBonus = npc.role === 'boss' ? 950 : (npc.role === 'swat' ? 280 : (npc.role === 'guard' ? 180 : 60));
         this.reward(cashBonus, isHead ? 45 : 25);
@@ -679,12 +732,16 @@
         if (isHead) this.progressDaily('d_head', 1);
         if (npc.role === 'civ' || npc.role === 'swat') this.addWanted(1);
         this.checkMissionKill(npc);
+        if (global.MissionDirector && npc.role !== 'civ') {
+          const curW = GameData.WEAPONS[this.player.weaponIdx];
+          MissionDirector.onContractKill(this, !!isHead, !!(curW && curW.silenced));
+        }
       }
     },
 
     performMelee() {
       this.player.fireCd = 0.38;
-      AudioFX.gunshot(0);
+      AudioFX.playSpatialGunshot({ x: this.player.x, y: this.player.y + 1.4, z: this.player.z }, 0);
       let hitAny = false;
       for (const npc of this.npcs) {
         if (!npc.alive) continue;
@@ -725,10 +782,12 @@
       this.player.grenades--;
       this.updateWeaponHUD();
       const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.22, 8, 8),
-        new THREE.MeshStandardMaterial({ color: 0x365314, emissive: 0xef4444, emissiveIntensity: 0.7 })
-      );
+      const mesh = (global.WorldStreamer && WorldStreamer.projectilePool)
+        ? WorldStreamer.projectilePool.acquire(THREE, 0x365314, { emissive: 0xef4444, emissiveIntensity: 0.7, scale: 1.22 })
+        : new THREE.Mesh(
+            new THREE.SphereGeometry(0.22, 8, 8),
+            new THREE.MeshStandardMaterial({ color: 0x365314, emissive: 0xef4444, emissiveIntensity: 0.7 })
+          );
       mesh.position.set(this.player.x, this.player.y + 1.5, this.player.z);
       this.scene.add(mesh);
       this.grenades.push({
@@ -742,7 +801,7 @@
     },
 
     createExplosion(x, y, z, radius, maxDmg) {
-      AudioFX.explosion();
+      AudioFX.playSpatialExplosion({ x, y, z });
       const sphere = new THREE.Mesh(
         new THREE.SphereGeometry(radius * 0.45, 14, 10),
         new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.85 })
@@ -1222,7 +1281,8 @@
     // MAIN PHYSICS & AI LOOP
     // =========================================================
     loop(now) {
-      requestAnimationFrame(t => this.loop(t));
+      if (this._disposed) return;
+      this._rafId = requestAnimationFrame(t => this.loop(t));
       if (this.contextLost) return;
       const frameMs = Math.max(1, now - this.lastTime);
       const rawDt = Math.min(0.05, frameMs / 1000);
@@ -1325,7 +1385,8 @@
       sl.target.position.set(p.x, 0, p.z);
       sl.target.updateMatrixWorld();
 
-      // Update Audio Engine
+      // Update Audio Engine & 3D Listener
+      AudioFX.updateListener(p.x, p.y + 1.7, p.z, p.yaw);
       const spdKmh = p.vehicle ? Math.abs(p.vehicle.speed) * 3.6 : 0;
       AudioFX.updateEngine(!!p.vehicle, spdKmh, Input.isJumpOrNitro() && p.nitro > 5, p.vehicle && p.vehicle.spec.isChopper, p.wanted, rawDt);
     },
@@ -1396,6 +1457,7 @@
       this.playerMesh.armL.rotation.x = -swing * 0.7;
 
       // Full-Auto Fire OR Smart Aim-Assist Auto-Fire!
+      if (Input.pollGamepad) Input.pollGamepad(dt, this._inputCallbacks);
       const w = GameData.WEAPONS[p.weaponIdx];
       const wantsAuto = Input.isFiring() && w.auto;
       const smartAuto = this.aimAssist && Input.isTouch && this.lockedTarget && this.lockedTarget.alive && p.weaponIdx > 0 && p.weaponIdx !== 5;
@@ -1707,8 +1769,33 @@
             if (Math.abs(angleDiff(npc.yaw, angToPlayer)) < 0.85 || d < 8) {
               npc.alertLevel += dt * 80;
               anySuspicious = true;
+              npc.investigateX = p.x;
+              npc.investigateZ = p.z;
               if (npc.alertLevel >= 100) npc.state = 'combat';
+              else if (npc.alertLevel >= 35 && npc.state === 'patrol') npc.state = 'investigate';
             }
+          } else if (npc.alertLevel > 0) {
+            npc.alertLevel = Math.max(0, npc.alertLevel - dt * 12);
+          }
+        }
+
+        if (npc.state === 'investigate') {
+          anySuspicious = true;
+          const tx = npc.investigateX !== undefined ? npc.investigateX : p.x;
+          const tz = npc.investigateZ !== undefined ? npc.investigateZ : p.z;
+          const desYaw = Math.atan2(tx - npc.x, tz - npc.z);
+          npc.yaw += angleDiff(npc.yaw, desYaw) * Math.min(1, dt * 6);
+          if (npc.y < 1 && dist2D(npc.x, npc.z, tx, tz) > 4) {
+            npc.x += Math.sin(npc.yaw) * 3.6 * dt;
+            npc.z += Math.cos(npc.yaw) * 3.6 * dt;
+            npc.walkPhase += dt * 5;
+          }
+          if (d < detectRange) {
+            npc.alertLevel += dt * 110;
+            if (npc.alertLevel >= 100) npc.state = 'combat';
+          } else {
+            npc.alertLevel = Math.max(0, npc.alertLevel - dt * 14);
+            if (npc.alertLevel <= 10) npc.state = 'patrol';
           }
         }
 
@@ -1716,10 +1803,24 @@
           anyAlert = true;
           const desYaw = Math.atan2(p.x - npc.x, p.z - npc.z);
           npc.yaw += angleDiff(npc.yaw, desYaw) * Math.min(1, dt * 8);
-          if (d > 22 && npc.y < 1) {
-            npc.x += Math.sin(npc.yaw) * 6.2 * dt;
-            npc.z += Math.cos(npc.yaw) * 6.2 * dt;
-            npc.walkPhase += dt * 8;
+          if (npc.y < 1) {
+            if (d > 22) {
+              npc.x += Math.sin(npc.yaw) * 6.2 * dt;
+              npc.z += Math.cos(npc.yaw) * 6.2 * dt;
+              npc.walkPhase += dt * 8;
+            } else if (d > 6) {
+              // Tactical strafe / flank in close-medium combat
+              if (!npc.strafeDir) npc.strafeDir = Math.random() < 0.5 ? 1 : -1;
+              npc.strafeTimer = (npc.strafeTimer || 0) - dt;
+              if (npc.strafeTimer <= 0) {
+                npc.strafeDir *= -1;
+                npc.strafeTimer = 1.6 + Math.random() * 1.4;
+              }
+              const strafeYaw = npc.yaw + (Math.PI / 2) * npc.strafeDir;
+              npc.x += Math.sin(strafeYaw) * 2.8 * dt;
+              npc.z += Math.cos(strafeYaw) * 2.8 * dt;
+              npc.walkPhase += dt * 6;
+            }
           }
           npc.fireCd -= dt;
           if (npc.fireCd <= 0 && d < 95) {
@@ -1764,9 +1865,17 @@
 
     alertGuardsInRadius(x, z, r) {
       for (const npc of this.npcs) {
-        if (npc.alive && npc.role !== 'civ' && dist2D(npc.x, npc.z, x, z) < r) {
-          npc.state = 'combat';
-          npc.alertLevel = 100;
+        if (npc.alive && npc.role !== 'civ') {
+          const d = dist2D(npc.x, npc.z, x, z);
+          if (d < r * 0.6) {
+            npc.state = 'combat';
+            npc.alertLevel = 100;
+          } else if (d < r && npc.state === 'patrol') {
+            npc.state = 'investigate';
+            npc.alertLevel = Math.max(npc.alertLevel || 0, 55);
+            npc.investigateX = x;
+            npc.investigateZ = z;
+          }
         }
       }
     },
@@ -1866,9 +1975,13 @@
         g.fuse -= dt;
         if (g.fuse <= 0) {
           this.createExplosion(g.mesh.position.x, g.mesh.position.y, g.mesh.position.z, 14, 210);
-          this.scene.remove(g.mesh);
-          if (g.mesh.geometry) g.mesh.geometry.dispose();
-          if (g.mesh.material) g.mesh.material.dispose();
+          if (global.WorldStreamer && WorldStreamer.projectilePool) {
+            WorldStreamer.projectilePool.release(g.mesh);
+          } else {
+            this.scene.remove(g.mesh);
+            if (g.mesh.geometry) g.mesh.geometry.dispose();
+            if (g.mesh.material) g.mesh.material.dispose();
+          }
           this.grenades.splice(i, 1);
         }
       }
@@ -2324,8 +2437,259 @@
     },
 
     toggleAudio() {
-      AudioFX.enabled = !AudioFX.enabled;
+      AudioFX.setEnabled(!AudioFX.enabled);
       document.getElementById('audioBtn').textContent = AudioFX.enabled ? '🔊 SFX' : '🔇 MUTE';
+    },
+
+    dispose() {
+      if (this._disposed) return;
+      this._disposed = true;
+      if (this._rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(this._rafId);
+        this._rafId = null;
+      }
+      if (this._onBeforeUnload) {
+        window.removeEventListener('beforeunload', this._onBeforeUnload);
+        this._onBeforeUnload = null;
+      }
+      if (this._beforeUnloadHandler && typeof window !== 'undefined') {
+        window.removeEventListener('beforeunload', this._beforeUnloadHandler);
+        this._beforeUnloadHandler = null;
+      }
+      if (global.AudioFX && typeof AudioFX.dispose === 'function') AudioFX.dispose();
+      if (global.WorldStreamer && WorldStreamer.projectilePool) WorldStreamer.projectilePool.disposeAll();
+      if (global.WorldStreamer && WorldStreamer.npcPool) WorldStreamer.npcPool.disposeAll();
+      if (this.renderer && typeof this.renderer.dispose === 'function') this.renderer.dispose();
+    },
+
+    toggleContractBoard() {
+      const modal = document.getElementById('contractModal');
+      if (!modal) return;
+      const opening = modal.classList.contains('hidden');
+      if (opening) {
+        this.renderContractBoard();
+        modal.classList.remove('hidden');
+        if (document.pointerLockElement) document.exitPointerLock();
+        const firstCard = modal.querySelector('button');
+        if (firstCard) firstCard.focus();
+      } else {
+        modal.classList.add('hidden');
+      }
+    },
+
+    renderContractBoard() {
+      const listEl = document.getElementById('contractList');
+      const detailEl = document.getElementById('contractDetail');
+      const statusEl = document.getElementById('contractBoardStatus');
+      if (!listEl || !detailEl) return;
+      const contracts = (global.GameData && GameData.SYNDICATE_CONTRACTS) || [];
+      const md = global.MissionDirector;
+      const activeId = md && md.active && md.active.type === 'syndicate_contract' ? md.active.contract.id : null;
+      const completed = new Set((this.save && this.save.completedContracts) || []);
+      if (md && md.completedContracts) md.completedContracts.forEach(id => completed.add(id));
+
+      if (!this._selectedContractId || !contracts.some(c => c.id === this._selectedContractId)) {
+        this._selectedContractId = activeId || (contracts[0] && contracts[0].id) || null;
+      }
+
+      if (statusEl) {
+        statusEl.textContent = activeId
+          ? `Active Contract: ${activeId}`
+          : 'Select a Syndicate Contract to deploy.';
+      }
+
+      listEl.replaceChildren();
+      contracts.forEach(c => {
+        const isActive = c.id === activeId;
+        const isDone = completed.has(c.id);
+        const stateLabel = isActive ? 'ACTIVE' : (isDone ? 'COMPLETED' : 'AVAILABLE');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pill';
+        btn.style.cssText = 'text-align:left;padding:10px;display:flex;flex-direction:column;gap:4px;border:1px solid ' +
+          (c.id === this._selectedContractId ? '#38bdf8' : 'rgba(148,163,184,0.25)') + ';border-radius:8px;width:100%;';
+        const titleEl = document.createElement('strong');
+        titleEl.textContent = c.title;
+        const metaEl = document.createElement('span');
+        metaEl.style.fontSize = '11px';
+        metaEl.style.color = isActive ? '#facc15' : (isDone ? '#4ade80' : '#94a3b8');
+        metaEl.textContent = `${stateLabel} • ${c.biome.toUpperCase()} • +$${c.reward}`;
+        btn.appendChild(titleEl);
+        btn.appendChild(metaEl);
+        btn.onclick = () => this.selectContract(c.id);
+        listEl.appendChild(btn);
+      });
+
+      const sel = contracts.find(c => c.id === this._selectedContractId);
+      detailEl.replaceChildren();
+      if (!sel) {
+        detailEl.textContent = 'No contracts available.';
+        return;
+      }
+      const isActive = sel.id === activeId;
+      const h3 = document.createElement('h3');
+      h3.style.margin = '0 0 6px 0';
+      h3.textContent = sel.title;
+      const p1 = document.createElement('div');
+      p1.style.fontSize = '12px';
+      p1.textContent = `Primary: Eliminate ${sel.targetKills} hostiles in ${sel.biome.toUpperCase()} (+$${sel.reward})`;
+      const p2 = document.createElement('div');
+      p2.style.fontSize = '12px';
+      p2.style.color = '#facc15';
+      p2.textContent = `Secondary: ${sel.secondary.label} (+$${sel.secondary.bonus} bonus)`;
+      const launchBtn = document.createElement('button');
+      launchBtn.type = 'button';
+      launchBtn.id = 'launchContractBtn';
+      launchBtn.className = 'pill';
+      launchBtn.style.marginTop = '10px';
+      launchBtn.textContent = isActive ? '▶ RESUME CONTRACT' : '🚀 ACCEPT & LAUNCH';
+      launchBtn.onclick = () => this.launchContract(sel.id);
+      detailEl.appendChild(h3);
+      detailEl.appendChild(p1);
+      detailEl.appendChild(p2);
+      detailEl.appendChild(launchBtn);
+    },
+
+    selectContract(contractId) {
+      this._selectedContractId = contractId;
+      this.renderContractBoard();
+    },
+
+    launchContract(contractId) {
+      if (!global.MissionDirector) return false;
+      const md = global.MissionDirector;
+      if (md.active && md.active.type === 'syndicate_contract' && md.active.contract.id === contractId) {
+        this.toggleContractBoard();
+        return true;
+      }
+      const ok = md.startContract(this, contractId);
+      if (ok) {
+        const modal = document.getElementById('contractModal');
+        if (modal) modal.classList.add('hidden');
+      } else {
+        this.toast('⚠️ Invalid contract.');
+      }
+      return ok;
+    },
+
+    showContractResult(res) {
+      const modal = document.getElementById('contractResultModal');
+      const titleEl = document.getElementById('contractResultTitle');
+      const bodyEl = document.getElementById('contractResultBody');
+      if (!modal || !bodyEl) return;
+      if (titleEl) titleEl.textContent = res.won ? `🏁 ${res.contract.title} COMPLETE` : `💀 ${res.contract.title} FAILED`;
+      bodyEl.replaceChildren();
+      const lines = [
+        `Status: ${res.won ? 'COMPLETED' : 'FAILED'}`,
+        `Primary: ${res.kills}/${res.contract.targetKills} hostiles eliminated`,
+        `Secondary (${res.contract.secondary.label}): ${res.bonus > 0 ? 'ACHIEVED (+$' + res.bonus + ')' : 'NOT MET'}`,
+        `Total Reward: $${(res.reward || 0) + (res.bonus || 0)}`
+      ];
+      lines.forEach(txt => {
+        const div = document.createElement('div');
+        div.textContent = txt;
+        bodyEl.appendChild(div);
+      });
+      modal.classList.remove('hidden');
+    },
+
+    closeContractResult() {
+      const modal = document.getElementById('contractResultModal');
+      if (modal) modal.classList.add('hidden');
+    },
+
+    replayLastContract() {
+      this.closeContractResult();
+      const id = global.MissionDirector && global.MissionDirector.lastContractId;
+      if (id) this.launchContract(id);
+    },
+
+    toggleSettingsModal() {
+      const modal = document.getElementById('settingsModal');
+      if (!modal) return;
+      const opening = modal.classList.contains('hidden');
+      modal.classList.toggle('hidden');
+      if (opening) {
+        this.syncSettingsUI();
+        if (AudioFX.uiClick) AudioFX.uiClick();
+      }
+    },
+
+    onAudioSlider(channel, val) {
+      const pct = Math.max(0, Math.min(100, Number(val) || 0));
+      AudioFX.setVolume(channel, pct / 100);
+      const labelMap = { master: 'volMasterVal', sfx: 'volSfxVal', engine: 'volEngineVal', ambient: 'volAmbientVal' };
+      const el = document.getElementById(labelMap[channel]);
+      if (el) el.textContent = `${Math.round(pct)}%`;
+    },
+
+    onAutoAdaptToggle(checked) {
+      if (global.WorldStreamer) global.WorldStreamer.autoAdaptEnabled = !!checked;
+    },
+
+    resetKeybindsUI() {
+      if (global.Input && typeof Input.resetKeybinds === 'function') {
+        Input.resetKeybinds();
+        this.syncSettingsUI();
+        if (AudioFX.uiSuccess) AudioFX.uiSuccess();
+      }
+    },
+
+    syncSettingsUI() {
+      const chs = [
+        ['master', 'volMaster', 'volMasterVal'],
+        ['sfx', 'volSfx', 'volSfxVal'],
+        ['engine', 'volEngine', 'volEngineVal'],
+        ['ambient', 'volAmbient', 'volAmbientVal']
+      ];
+      for (const [ch, inpId, valId] of chs) {
+        const pct = Math.round(AudioFX.getVolume(ch) * 100);
+        const inp = document.getElementById(inpId);
+        const val = document.getElementById(valId);
+        if (inp) inp.value = String(pct);
+        if (val) val.textContent = `${pct}%`;
+      }
+      const gfxBtn = document.getElementById('gfxBtn');
+      const sGfxBtn = document.getElementById('settingsGfxBtn');
+      if (gfxBtn && sGfxBtn) sGfxBtn.textContent = gfxBtn.textContent;
+      const chk = document.getElementById('autoAdaptChk');
+      if (chk && global.WorldStreamer) chk.checked = !!global.WorldStreamer.autoAdaptEnabled;
+
+      const grid = document.getElementById('keybindGrid');
+      if (grid && global.Input && Input.keybinds) {
+        const labels = {
+          interact: 'Interact / Enter',
+          meleeOrRocket: 'Melee / Rocket',
+          slowMo: 'Slow-Mo',
+          grenade: 'Grenade',
+          nvg: 'Night Vision',
+          cameraToggle: 'Camera Mode',
+          timeCycle: 'Time Cycle',
+          mapToggle: 'World Map',
+          scopeToggle: 'Scope / Aim',
+          crouchToggle: 'Crouch / Descend',
+          pointerLock: 'Lock Aim',
+          diagnostics: 'Diagnostics'
+        };
+        grid.innerHTML = '';
+        for (const [action, label] of Object.entries(labels)) {
+          const row = document.createElement('div');
+          row.className = 'keybind-item';
+          const span = document.createElement('span');
+          span.textContent = label;
+          const btn = document.createElement('button');
+          btn.className = 'keybind-btn';
+          btn.textContent = Input.formatKeyCode(Input.keybinds[action]);
+          btn.onclick = () => {
+            btn.classList.add('listening');
+            btn.textContent = '...';
+            Input.startRebind(action, () => this.syncSettingsUI());
+          };
+          row.appendChild(span);
+          row.appendChild(btn);
+          grid.appendChild(row);
+        }
+      }
     },
 
     toggleDiagnostics() {
@@ -2685,6 +3049,95 @@
 
     persistSave() {
       try { localStorage.setItem('redline_rogues_v14_save', JSON.stringify(this.save)); } catch (e) {}
+      if (this.cloud) this.cloud.scheduleSync();
+    },
+
+    initCloudSync() {
+      if (typeof global.CloudSync === 'undefined') return;
+      this.cloud = global.CloudSync.createCloudSync({
+        getLocalSave: () => this.save,
+        applyCloudSave: (cs) => this.applyCloudSave(cs),
+        onStateChange: (st) => this.renderCloudSyncUI(st),
+      });
+      if (location.protocol !== 'file:') {
+        this.cloud.recoverSession();
+      }
+    },
+
+    applyCloudSave(cloudSave) {
+      this.save = this.sanitizeSave(cloudSave);
+      try { localStorage.setItem('redline_rogues_v14_save', JSON.stringify(this.save)); } catch (e) {}
+      this.updateRankBadge();
+      this.updateHUD();
+    },
+
+    renderCloudSyncUI(st) {
+      const badge = document.getElementById('cloudStatusBadge');
+      const authBox = document.getElementById('cloudAuthControls');
+      const logoutBtn = document.getElementById('cloudLogoutBtn');
+      const conflictBar = document.getElementById('cloudConflictBar');
+      if (badge) badge.textContent = st.status + (st.profile && st.profile.runner_name ? ` (${st.profile.runner_name})` : '');
+      const signedIn = !!st.accessToken;
+      if (authBox) authBox.classList.toggle('hidden', signedIn);
+      if (logoutBtn) logoutBtn.classList.toggle('hidden', !signedIn);
+      if (conflictBar) {
+        const isConflict = st.status === 'Conflict';
+        conflictBar.classList.toggle('hidden', !isConflict);
+        const diffEl = document.getElementById('cloudConflictDiff');
+        if (diffEl) {
+          const diff = isConflict && this.cloud && typeof this.cloud.getConflictDiffPreview === 'function'
+            ? this.cloud.getConflictDiffPreview()
+            : null;
+          if (diff) {
+            const esc = (s) => String(s == null ? '' : s).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;');
+            diffEl.innerHTML =
+              `<div style="background:rgba(15,23,42,0.65);padding:4px 6px;border-radius:4px;"><b>📱 Local</b><br>Cash: $${Number(diff.local.cash || 0).toLocaleString()} · Lv.${Number(diff.local.level || 1)}<br>Parts: ${Number(diff.local.completedParts || 0)} · Garage: Lv.${Number(diff.local.garageLevel || 1)}<br><span style="opacity:0.75">${esc(diff.local.updatedAt)}</span></div>` +
+              `<div style="background:rgba(15,23,42,0.65);padding:4px 6px;border-radius:4px;"><b>☁️ Cloud</b><br>Cash: $${Number(diff.cloud.cash || 0).toLocaleString()} · Lv.${Number(diff.cloud.level || 1)}<br>Parts: ${Number(diff.cloud.completedParts || 0)} · Garage: Lv.${Number(diff.cloud.garageLevel || 1)}<br><span style="opacity:0.75">${esc(diff.cloud.updatedAt)}</span></div>`;
+          } else {
+            diffEl.innerHTML = '';
+          }
+        }
+      }
+    },
+
+    cloudGuest() {
+      if (this.cloud) this.cloud.loginGuest();
+    },
+
+    cloudLogin() {
+      if (!this.cloud) return;
+      const email = (document.getElementById('cloudEmail').value || '').trim();
+      const pass = document.getElementById('cloudPass').value || '';
+      this.cloud.loginEmail(email, pass).then(ok => {
+        if (!ok) this.toast('❌ ' + (this.cloud.getState().lastError || 'Login failed'));
+      });
+    },
+
+    cloudRegister() {
+      if (!this.cloud) return;
+      const email = (document.getElementById('cloudEmail').value || '').trim();
+      const pass = document.getElementById('cloudPass').value || '';
+      this.cloud.registerEmail(email, pass, 'Rogue').then(ok => {
+        if (!ok) this.toast('❌ ' + (this.cloud.getState().lastError || 'Registration failed'));
+      });
+    },
+
+    cloudLogout() {
+      if (this.cloud) this.cloud.logout().then(ok => {
+        this.toast(ok ? 'Signed out of Cloud Sync (local save kept).' : '⚠️ ' + (this.cloud.getState().lastError || 'Sign-out unconfirmed.'));
+      });
+    },
+
+    cloudUseCloud() {
+      if (this.cloud && this.cloud.resolveConflictUseCloud()) {
+        this.toast('☁️ Loaded Cloud Save!');
+      }
+    },
+
+    cloudUploadLocal() {
+      if (this.cloud) this.cloud.resolveConflictUploadLocal().then(ok => {
+        if (ok) this.toast('☁️ Uploaded Local Save to Cloud!');
+      });
     },
 
     exportSave() {
