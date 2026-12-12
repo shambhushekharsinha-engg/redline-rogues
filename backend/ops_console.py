@@ -11,7 +11,7 @@ from typing import Any, Dict, List
 from syndicate_wanted import INCIDENT_RULES, validate_phase52_integrity
 
 logger = logging.getLogger("redline.phase9")
-_DEV_AUDIT_KEY = secrets.token_bytes(32)
+_DEV_AUDIT_KEY = b"redline-dev-audit-hmac-key-v1"
 
 
 class RateLimitExceededError(Exception):

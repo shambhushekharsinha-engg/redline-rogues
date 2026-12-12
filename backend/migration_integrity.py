@@ -8,7 +8,7 @@ from typing import Any, Dict, List
 
 from db_backend import open_connection, parse_database_target
 
-EXPECTED_MIGRATIONS: List[int] = [1, 2]
+EXPECTED_MIGRATIONS: List[int] = [1, 2, 3]
 TRACKED_TABLES = (
     "users",
     "browser_game_saves",
