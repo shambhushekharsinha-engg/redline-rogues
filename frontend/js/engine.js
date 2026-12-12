@@ -259,8 +259,9 @@
       const row = document.getElementById('bootLaunchRow');
       if (row) row.classList.remove('hidden');
 
+      this._disposed = false;
       this.lastTime = performance.now();
-      requestAnimationFrame(t => this.loop(t));
+      this._rafId = requestAnimationFrame(t => this.loop(t));
     },
 
     setupTelegram() {

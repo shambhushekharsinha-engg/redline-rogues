@@ -270,6 +270,86 @@ class TestPhase6Features(unittest.TestCase):
         self.assertEqual(res["activeLeft"], 0)
         self.assertEqual(res["freeLeft"], 0)
 
+    def test_phase6_shared_glb_ownership_and_real_grenade_lifecycle(self):
+        script = f"""
+        const fs = require('fs');
+        const vm = require('vm');
+        const wsCode = fs.readFileSync({json.dumps(os.path.join(FRONTEND_JS, "streaming.js"))}, 'utf8');
+        const engineCode = fs.readFileSync({json.dumps(os.path.join(FRONTEND_JS, "engine.js"))}, 'utf8');
+        const noop = () => {{}};
+        const dummyEl = () => ({{ textContent: '', value: '', checked: false, innerHTML: '', style: {{}}, classList: {{ add: noop, remove: noop, toggle: noop, contains: () => false }}, appendChild: noop }});
+        let sharedGeoDisposed = 0, sharedMatDisposed = 0, ownGeoDisposed = 0, ownMatDisposed = 0;
+        const THREE = {{
+          Vector3: function(x, y, z) {{ this.x = x || 0; this.y = y || 0; this.z = z || 0; this.applyQuaternion = () => this; this.normalize = () => this; }},
+          SphereGeometry: function() {{ this.dispose = () => ownGeoDisposed++; }},
+          MeshBasicMaterial: function(p) {{ this.color = {{ setHex() {{}} }}; this.dispose = () => ownMatDisposed++; }},
+          MeshStandardMaterial: function(p) {{ this.color = {{ setHex() {{}} }}; this.emissive = {{ setHex() {{}} }}; this.emissiveIntensity = p.emissiveIntensity || 0; this.dispose = () => ownMatDisposed++; }},
+          Mesh: function(g, m) {{
+            this.geometry = g; this.material = m; this.visible = true; this.parent = null;
+            this.position = {{ x: 0, y: 0, z: 0, set(x,y,z) {{ this.x=x; this.y=y; this.z=z; }} }};
+            this.rotation = {{ set() {{}} }};
+            this.scale = {{ x: 1, set() {{}}, setScalar(s) {{ this.x = s; }} }};
+          }}
+        }};
+        const sandbox = {{
+          window: {{
+            addEventListener: noop, removeEventListener: noop,
+            AudioFX: {{ playSpatialGunshot: noop, playSpatialExplosion: noop, hit: noop, dispose: noop, init: noop }},
+            THREE
+          }},
+          document: {{ getElementById: dummyEl, createElement: dummyEl, addEventListener: noop }},
+          localStorage: {{ getItem: () => null, setItem: noop, removeItem: noop }},
+          navigator: {{ maxTouchPoints: 0 }},
+          performance: {{ now: () => 0 }},
+          setTimeout: (fn) => 0
+        }};
+        sandbox.window.window = sandbox.window;
+        sandbox.THREE = THREE;
+        sandbox.AudioFX = sandbox.window.AudioFX;
+        vm.runInNewContext(wsCode, sandbox);
+        sandbox.WorldStreamer = sandbox.window.WorldStreamer;
+        vm.runInNewContext(engineCode, sandbox);
+        const WS = sandbox.window.WorldStreamer;
+        const Game = sandbox.window.Game;
+
+        // 1) Shared GLB ownership: disposing one must NOT dispose sharedGeo or sharedMat
+        const sharedGeo = {{ dispose: () => sharedGeoDisposed++ }};
+        const sharedMat = {{ dispose: () => sharedMatDisposed++ }};
+        const glbMesh = {{
+          parent: null, children: [{{ geometry: sharedGeo, material: sharedMat, userData: {{ sharedGeo: true, sharedMat: true }}, children: [] }}]
+        }};
+        WS._disposeObject3D(glbMesh);
+
+        // 2) Real grenade lifecycle: throwGrenade -> updateProjectilesAndFX -> release -> reuse
+        Game.scene = {{ add: (m) => {{ m.parent = Game.scene; }}, remove: (m) => {{ m.parent = null; }} }};
+        Game.camera = {{ quaternion: {{}} }};
+        Game.updateWeaponHUD = noop;
+        Game.player = {{ x: 0, y: 0, z: 0, yaw: 0, grenades: 3, weaponIdx: 0 }};
+        Game.grenades = [];
+        Game.tracers = [];
+        Game.particles = [];
+        Game.createExplosion = noop;
+        Game.throwGrenade();
+        const firstMesh = Game.grenades[0].mesh;
+        Game.updateProjectilesAndFX(2.0); // fuse 1.6s expires -> released to pool
+        const freeAfterExplode = WS.projectilePool.free.length;
+        Game.throwGrenade(); // reuses pooled mesh
+        const secondMesh = Game.grenades[0].mesh;
+        const reusedSameMesh = (firstMesh === secondMesh);
+        WS.projectilePool.disposeAll();
+        console.log(JSON.stringify({{
+          sharedGeoDisposed, sharedMatDisposed, freeAfterExplode, reusedSameMesh,
+          ownGeoDisposed, activeAfterDispose: WS.projectilePool.active.size
+        }}));
+        """
+        res = run_node(script)
+        self.assertEqual(res["sharedGeoDisposed"], 0)
+        self.assertEqual(res["sharedMatDisposed"], 0)
+        self.assertEqual(res["freeAfterExplode"], 1)
+        self.assertTrue(res["reusedSameMesh"])
+        self.assertEqual(res["ownGeoDisposed"], 1)
+        self.assertEqual(res["activeAfterDispose"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
