@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from anti_bot import audit_run_telemetry, generate_visual_captcha, issue_run_token, verify_run_token
+from migration_integrity import EXPECTED_MIGRATIONS
 from ops_console import AdminOpsService, ObservabilityService, RateLimitExceededError, RateLimiterService
 from progression import check_mission_eligibility
 from pvp_combat import PvpCombatService, ServerPvpCombatEvidenceVerifier
@@ -258,7 +259,7 @@ def readiness():
             versions = [int(r["version"]) for r in rows]
         finally:
             conn.close()
-        if versions != [1, 2]:
+        if versions != EXPECTED_MIGRATIONS:
             return JSONResponse(status_code=503, content={"status": "not_ready", "reason": "migrations_incomplete"})
         return {"status": "ready", "dialect": db.dialect, "migrations": versions}
     except Exception:

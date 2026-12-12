@@ -70,7 +70,7 @@ class TestPhase9OpsRateLimitAndAdmin(unittest.TestCase):
         self.assertIn("metrics", body)
 
     def test_admin_endpoints_enforce_authorization_and_return_read_only_reports(self):
-        with mock.patch.dict(os.environ, {"ADMIN_USER_IDS": self.admin_id}):
+        with mock.patch.dict(os.environ, {"ADMIN_USER_IDS": self.admin_id, "AUDIT_HMAC_SECRET": "test-audit-secret-key-96"}):
             # Non-admin rejected (403)
             self.assertEqual(self.client.get("/api/admin/integrity", headers=self.h_user).status_code, 403)
             self.assertEqual(self.client.get("/api/admin/audit", headers=self.h_user).status_code, 403)

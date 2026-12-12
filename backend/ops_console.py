@@ -11,7 +11,6 @@ from typing import Any, Dict, List
 from syndicate_wanted import INCIDENT_RULES, validate_phase52_integrity
 
 logger = logging.getLogger("redline.phase9")
-_DEV_AUDIT_KEY = b"redline-dev-audit-hmac-key-v1"
 
 
 class RateLimitExceededError(Exception):
@@ -161,9 +160,7 @@ class AdminOpsService:
         sanitized = []
         secret = (os.getenv("AUDIT_HMAC_SECRET") or os.getenv("APP_SECRET") or "").encode("utf-8")
         if not secret:
-            if os.getenv("RR_ENV", "").strip().lower() == "production":
-                raise RuntimeError("AUDIT_HMAC_SECRET or APP_SECRET required in production.")
-            secret = _DEV_AUDIT_KEY
+            raise RuntimeError("AUDIT_HMAC_SECRET or APP_SECRET must be configured.")
         for r in syn_rows:
             actor_hmac = hmac.new(secret, str(r["actor_user_id"]).encode("utf-8"), hashlib.sha256).hexdigest()[:12]
             sanitized.append({
