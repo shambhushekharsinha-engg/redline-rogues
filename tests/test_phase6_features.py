@@ -203,15 +203,17 @@ class TestPhase6Features(unittest.TestCase):
         const engineCode = fs.readFileSync({json.dumps(os.path.join(FRONTEND_JS, "engine.js"))}, 'utf8');
         const spatialCalls = [];
         const noop = () => {{}};
-        const dummyEl = () => ({{ textContent: '', value: '', checked: false, innerHTML: '', style: {{}}, classList: {{ add: noop, remove: noop, toggle: noop, contains: () => false }}, appendChild: noop }});
+        const dummyEl = () => ({{ textContent: '', value: '', checked: false, innerHTML: '', style: {{}}, addEventListener: noop, getContext: () => ({{ clearRect: noop, fillRect: noop, beginPath: noop, arc: noop, stroke: noop, fill: noop, fillText: noop }}), classList: {{ add: noop, remove: noop, toggle: noop, contains: () => false }}, appendChild: noop }});
         const sandbox = {{
           window: {{
             addEventListener: noop,
             AudioFX: {{ playSpatialGunshot: (pos, w) => spatialCalls.push({{ pos, w }}), hit: noop, dispose: noop, init: noop }},
             THREE: {{ Vector3: function(x, y, z) {{ this.x = x; this.y = y; this.z = z; }} }}
           }},
-          document: {{ getElementById: dummyEl, createElement: dummyEl, addEventListener: noop }},
+          document: {{ getElementById: dummyEl, createElement: dummyEl, querySelectorAll: () => [], addEventListener: noop }},
           localStorage: {{ getItem: () => null, setItem: noop, removeItem: noop }},
+          location: {{ protocol: 'http:' }},
+          fetch: async () => ({{ ok: false }}),
           navigator: {{ maxTouchPoints: 0 }},
           performance: {{ now: () => 0 }},
           setTimeout: (fn) => 0
@@ -277,7 +279,7 @@ class TestPhase6Features(unittest.TestCase):
         const wsCode = fs.readFileSync({json.dumps(os.path.join(FRONTEND_JS, "streaming.js"))}, 'utf8');
         const engineCode = fs.readFileSync({json.dumps(os.path.join(FRONTEND_JS, "engine.js"))}, 'utf8');
         const noop = () => {{}};
-        const dummyEl = () => ({{ textContent: '', value: '', checked: false, innerHTML: '', style: {{}}, classList: {{ add: noop, remove: noop, toggle: noop, contains: () => false }}, appendChild: noop }});
+        const dummyEl = () => ({{ textContent: '', value: '', checked: false, innerHTML: '', style: {{}}, addEventListener: noop, getContext: () => ({{ clearRect: noop, fillRect: noop, beginPath: noop, arc: noop, stroke: noop, fill: noop, fillText: noop }}), classList: {{ add: noop, remove: noop, toggle: noop, contains: () => false }}, appendChild: noop }});
         let sharedGeoDisposed = 0, sharedMatDisposed = 0, ownGeoDisposed = 0, ownMatDisposed = 0;
         const THREE = {{
           Vector3: function(x, y, z) {{ this.x = x || 0; this.y = y || 0; this.z = z || 0; this.applyQuaternion = () => this; this.normalize = () => this; }},
@@ -297,8 +299,10 @@ class TestPhase6Features(unittest.TestCase):
             AudioFX: {{ playSpatialGunshot: noop, playSpatialExplosion: noop, hit: noop, dispose: noop, init: noop }},
             THREE
           }},
-          document: {{ getElementById: dummyEl, createElement: dummyEl, addEventListener: noop }},
+          document: {{ getElementById: dummyEl, createElement: dummyEl, querySelectorAll: () => [], addEventListener: noop }},
           localStorage: {{ getItem: () => null, setItem: noop, removeItem: noop }},
+          location: {{ protocol: 'http:' }},
+          fetch: async () => ({{ ok: false }}),
           navigator: {{ maxTouchPoints: 0 }},
           performance: {{ now: () => 0 }},
           setTimeout: (fn) => 0
@@ -358,7 +362,7 @@ class TestPhase6Features(unittest.TestCase):
         const wsCode = fs.readFileSync({json.dumps(os.path.join(FRONTEND_JS, "streaming.js"))}, 'utf8');
         const engineCode = fs.readFileSync({json.dumps(os.path.join(FRONTEND_JS, "engine.js"))}, 'utf8');
         const noop = () => {{}};
-        const dummyEl = () => ({{ textContent: '', value: '', checked: false, innerHTML: '', style: {{}}, classList: {{ add: noop, remove: noop, toggle: noop, contains: () => false }}, appendChild: noop }});
+        const dummyEl = () => ({{ textContent: '', value: '', checked: false, innerHTML: '', style: {{}}, addEventListener: noop, getContext: () => ({{ clearRect: noop, fillRect: noop, beginPath: noop, arc: noop, stroke: noop, fill: noop, fillText: noop }}), classList: {{ add: noop, remove: noop, toggle: noop, contains: () => false }}, appendChild: noop }});
         const listeners = {{}};
         let rafCalls = 0, cancelCalls = 0, audioDisposed = 0, rendererDisposed = 0;
         let sharedGeoDisposed = 0, sharedMatDisposed = 0, clonedMatDisposed = 0;
@@ -369,8 +373,10 @@ class TestPhase6Features(unittest.TestCase):
             AudioFX: {{ playSpatialGunshot: noop, playSpatialExplosion: noop, hit: noop, dispose: () => audioDisposed++, init: noop }},
             THREE: {{ Vector3: function(x,y,z) {{ this.x=x||0; this.y=y||0; this.z=z||0; }}, Group: function() {{ this.children=[]; this.add=(c)=>this.children.push(c); this.scale={{ setScalar() {{}} }}; }}, Box3: function() {{ this.setFromObject=()=>this; this.getSize=()=>({{x:1,y:1,z:1}}); this.min={{y:0}}; }} }}
           }},
-          document: {{ getElementById: dummyEl, createElement: dummyEl, addEventListener: noop }},
+          document: {{ getElementById: dummyEl, createElement: dummyEl, querySelectorAll: () => [], addEventListener: noop }},
           localStorage: {{ getItem: () => null, setItem: noop, removeItem: noop }},
+          location: {{ protocol: 'http:' }},
+          fetch: async () => ({{ ok: false }}),
           navigator: {{ maxTouchPoints: 0 }},
           performance: {{ now: () => 0 }},
           requestAnimationFrame: () => {{ rafCalls++; return 42; }},
@@ -387,6 +393,8 @@ class TestPhase6Features(unittest.TestCase):
 
         // 1) AssetManager.instantiate() shared vs cloned ownership
         const AM = sandbox.window.AssetManager;
+        sandbox.AssetManager = AM;
+        AM.preloadAll = async () => {{}};
         const WS = sandbox.window.WorldStreamer;
         const sharedGeo = {{ dispose: () => sharedGeoDisposed++ }};
         const sharedMat = {{ name: 'glass', dispose: () => sharedMatDisposed++ }};
@@ -407,30 +415,62 @@ class TestPhase6Features(unittest.TestCase):
         }};
         const c1 = AM.instantiate('test_car', {{ paintHex: 0xff0000 }});
         const c2 = AM.instantiate('test_car');
-        WS._disposeObject3D(c1);
+        WS._disposeObject3D(c1.group);
+        WS._disposeObject3D(c2.group);
 
-        // 2) Registered beforeunload lifecycle + RAF stop + idempotent dispose
+        // 2) Real Game.init() -> beforeunload -> Game.dispose() -> RAF stop -> idempotent dispose
         const Game = sandbox.window.Game;
-        Game.renderer = {{ dispose: () => rendererDisposed++ }};
-        Game._disposed = false;
-        Game._rafId = sandbox.requestAnimationFrame();
-        Game._onBeforeUnload = () => Game.dispose();
-        sandbox.window.addEventListener('beforeunload', Game._onBeforeUnload);
-        sandbox.window.dispatchEvent = (ev) => {{ if (listeners[ev]) listeners[ev](); }};
-        sandbox.window.dispatchEvent('beforeunload');
-        Game.loop(16); // must not schedule another RAF after disposal
-        Game.dispose(); // idempotent second call
-        console.log(JSON.stringify({{
-          sharedGeoDisposed, sharedMatDisposed, clonedMatDisposed,
-          c2HasTemplate: !!AM.templates['test_car'],
-          cancelCalls, rafCallsAfterLoop: rafCalls,
-          audioDisposed, rendererDisposed,
-          listenerRemoved: !listeners['beforeunload']
-        }}));
+        Game.loadSave = noop;
+        Game.save = {{ rep: 0 }};
+        Game.applyGraphicsPreset = noop;
+        Game.buildWorld = noop;
+        Game.spawnInitialVehicles = noop;
+        Game.spawnInitialNPCs = noop;
+        Game.updateHUD = noop;
+        Game.updateWeaponHUD = noop;
+        Game.initCloudSync = noop;
+        Game.buildModalContent = noop;
+        Game.toast = noop;
+        sandbox.THREE.Scene = function() {{ this.add = noop; this.background = null; this.fog = null; }};
+        sandbox.THREE.FogExp2 = function() {{}};
+        sandbox.THREE.PerspectiveCamera = function() {{ this.position = {{ set: noop }}; this.lookAt = noop; this.add = noop; this.aspect = 1; this.updateProjectionMatrix = noop; }};
+        sandbox.THREE.WebGLRenderer = function() {{ this.setSize = noop; this.setPixelRatio = noop; this.shadowMap = {{}}; this.domElement = {{ addEventListener: noop }}; this.render = noop; this.dispose = () => rendererDisposed++; }};
+        sandbox.THREE.HemisphereLight = function() {{}};
+        sandbox.THREE.DirectionalLight = function() {{ this.position = {{ set: noop }}; this.shadow = {{ camera: {{}}, mapSize: {{}} }}; }};
+        sandbox.THREE.AmbientLight = function() {{}};
+        sandbox.THREE.Color = function() {{}};
+        sandbox.THREE.ConeGeometry = function() {{}};
+        sandbox.THREE.MeshBasicMaterial = function() {{}};
+        sandbox.THREE.Mesh = function() {{ this.position = {{ set: noop }}; this.rotation = {{ set: noop }}; this.visible = false; }};
+        sandbox.Input = {{ init: noop }};
+        sandbox.Missions = {{ init: noop }};
+        sandbox.EntityFactory = {{ preload: noop, createHumanMesh: () => ({{ group: {{ position: {{ set: noop }}, add: noop }}, rightArm: {{ add: noop }} }}), createWeaponMesh: () => ({{ position: {{ set: noop }}, rotation: {{ set: noop }}, visible: true }}), createFPWeaponGroup: () => ({{ position: {{ set: noop }}, rotation: {{ set: noop }}, visible: false }}) }};
+        sandbox.GameData = {{ QUALITY_PRESETS: [{{ shadowMap: 512, pixelRatio: 1, fogDensity: 0.002 }}], WEAPONS: [{{ name: 'Fist' }}] }};
+        sandbox.GameWorld = {{ init: noop }};
+        sandbox.WorldBuilder = {{ build: () => ({{ buildings: [], trees: [], props: [] }}) }};
+        sandbox.TextureLab = {{ init: () => ({{}}) }};
+        (async () => {{
+          await Game.init();
+          Game.camera = Game.camera || new sandbox.THREE.PerspectiveCamera();
+          const beforeUnloadCount = listeners['beforeunload'] ? 1 : 0;
+          if (listeners['beforeunload']) listeners['beforeunload']();
+          Game.loop(16); // must not schedule another RAF after disposal
+          Game.dispose(); // idempotent second call
+          console.log(JSON.stringify({{
+            sharedGeoDisposed, sharedMatDisposed, clonedMatDisposed,
+            c2HasTemplate: !!AM.templates['test_car'],
+            beforeUnloadCount,
+            cancelCalls, rafCallsAfterLoop: rafCalls,
+            audioDisposed, rendererDisposed,
+            listenerRemoved: !listeners['beforeunload']
+          }}));
+        }})();
         """
         res = run_node(script)
         self.assertEqual(res["sharedGeoDisposed"], 0)
         self.assertEqual(res["sharedMatDisposed"], 0)
+        self.assertEqual(res["clonedMatDisposed"], 1)
+        self.assertEqual(res["beforeUnloadCount"], 1)
         self.assertTrue(res["c2HasTemplate"])
         self.assertEqual(res["cancelCalls"], 1)
         self.assertEqual(res["rafCallsAfterLoop"], 1)
