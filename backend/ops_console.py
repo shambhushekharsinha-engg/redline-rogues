@@ -1,14 +1,17 @@
 """Phase 9 — Production Observability, Rate Limiting & Read-Only Admin Console."""
 
 import hashlib
+import hmac
 import logging
 import os
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List
 
 from syndicate_wanted import INCIDENT_RULES, validate_phase52_integrity
 
 logger = logging.getLogger("redline.phase9")
+_DEV_AUDIT_KEY = secrets.token_bytes(32)
 
 
 class RateLimitExceededError(Exception):
@@ -130,12 +133,17 @@ class AdminOpsService:
                 (lim, off),
             ).fetchall()
         sanitized = []
+        secret = (os.getenv("AUDIT_HMAC_SECRET") or os.getenv("APP_SECRET") or "").encode("utf-8")
+        if not secret:
+            if os.getenv("RR_ENV", "").strip().lower() == "production":
+                raise RuntimeError("AUDIT_HMAC_SECRET or APP_SECRET required in production.")
+            secret = _DEV_AUDIT_KEY
         for r in syn_rows:
-            actor_hash = hashlib.sha256(str(r["actor_user_id"]).encode("utf-8")).hexdigest()[:12]
+            actor_hmac = hmac.new(secret, str(r["actor_user_id"]).encode("utf-8"), hashlib.sha256).hexdigest()[:12]
             sanitized.append({
                 "activity_id": r["activity_id"],
                 "syndicate_id": r["syndicate_id"],
-                "actor_ref": actor_hash,
+                "actor_ref": actor_hmac,
                 "activity_type": r["activity_type"],
                 "rep_delta": r["rep_delta"],
                 "created_at": r["created_at"],

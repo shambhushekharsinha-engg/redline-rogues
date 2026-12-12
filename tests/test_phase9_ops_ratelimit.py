@@ -153,6 +153,18 @@ class TestPhase9OpsRateLimitAndAdmin(unittest.TestCase):
         self.assertEqual(r_xp_429.status_code, 429)
         self.assertIn("retry-after", {k.lower() for k in r_xp_429.headers.keys()})
 
+    def test_phase9_sqlite_migration_file_exists_and_is_idempotent(self):
+        mig_path = Path(__file__).resolve().parent.parent / "backend" / "migrations" / "sqlite" / "003_phase9_rate_limit_buckets.sql"
+        pg_mig_path = Path(__file__).resolve().parent.parent / "backend" / "migrations" / "postgres" / "003_phase9_rate_limit_buckets.sql"
+        self.assertTrue(mig_path.exists())
+        self.assertTrue(pg_mig_path.exists())
+        sql = mig_path.read_text(encoding="utf-8")
+        with app_main.db.connect() as conn:
+            conn.execute(sql)
+            conn.execute(sql)
+            row = conn.execute("SELECT COUNT(*) AS c FROM rate_limit_buckets").fetchone()
+            self.assertGreaterEqual(int(row["c"]), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
