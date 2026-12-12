@@ -56,7 +56,7 @@ class TestSQLiteMigrationReadinessStage4C2(unittest.TestCase):
             r1 = collect_integrity_report(target)
             r2 = collect_integrity_report(target)
             self.assertTrue(r1["ok"])
-            self.assertEqual(r1["applied_migrations"], [1, 2])
+            self.assertEqual(r1["applied_migrations"], [1, 2, 3])
             self.assertNotIn("u-4c2-1", json.dumps(r1))
             self.assertTrue(compare_integrity_reports(r1, r2)["ok"])
 
@@ -108,7 +108,7 @@ class TestSQLiteMigrationReadinessStage4C2(unittest.TestCase):
                 "invalid_save_versions": 0,
                 "migrations_ok": True,
             },
-            "applied_migrations": [1, 2],
+            "applied_migrations": [1, 2, 3],
         }
         self.assertTrue(compare_integrity_reports(good, good)["ok"])
 
@@ -188,4 +188,4 @@ class TestPostgresMigrationReadinessStage4C2(unittest.TestCase):
         report = collect_integrity_report(self.pg_url)
         self.assertTrue(report["ok"])
         self.assertEqual(report["dialect"], "postgres")
-        self.assertEqual(report["applied_migrations"], [1, 2])
+        self.assertEqual(report["applied_migrations"], [1, 2, 3])

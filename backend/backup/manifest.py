@@ -12,7 +12,7 @@ BACKEND_FORMAT_MAP = {
     "sqlite": "sqlite_online",
     "postgres": "pg_custom",
 }
-EXPECTED_MIGRATIONS = [1, 2]
+EXPECTED_MIGRATIONS = [1, 2, 3]
 _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
 

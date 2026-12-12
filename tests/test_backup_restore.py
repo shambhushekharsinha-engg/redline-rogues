@@ -41,7 +41,7 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
             self.assertTrue(bpath.exists())
             self.assertTrue(mpath.exists())
             self.assertEqual(res["manifest"]["status"], "completed")
-            self.assertEqual(res["manifest"]["applied_migrations"], [1, 2])
+            self.assertEqual(res["manifest"]["applied_migrations"], [1, 2, 3])
             self.assertNotIn("sqlite://", json.dumps(res["manifest"]))
 
             existing_dest = tmp_path / "existing.db"
@@ -54,7 +54,7 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
             self.assertTrue(restored["ok"])
             self.assertEqual(restored["integrity_report"]["counts"]["users"], 1)
             self.assertEqual(restored["integrity_report"]["counts"]["browser_game_saves"], 1)
-            self.assertEqual(restored["integrity_report"]["applied_migrations"], [1, 2])
+            self.assertEqual(restored["integrity_report"]["applied_migrations"], [1, 2, 3])
 
     def test_strict_manifest_validation_rejects_malformed_and_bool_fields(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -136,7 +136,7 @@ class TestBackupAndRestoreStage4C3(unittest.TestCase):
                     "invalid_save_versions": 0,
                     "migrations_ok": True,
                 },
-                "applied_migrations": [1, 2],
+                "applied_migrations": [1, 2, 3],
             }
             seen_cmds = []
             seen_pgpass = []
@@ -295,7 +295,7 @@ class TestPostgresBackupRestoreCLIStage4C3(unittest.TestCase):
                 self.assertTrue(rs["ok"])
                 self.assertEqual(rs["integrity_report"]["counts"]["users"], 1)
                 self.assertEqual(rs["integrity_report"]["counts"]["browser_game_saves"], 1)
-                self.assertEqual(rs["integrity_report"]["applied_migrations"], [1, 2])
+                self.assertEqual(rs["integrity_report"]["applied_migrations"], [1, 2, 3])
                 # A. NULL ACL round-trip: datacl must remain NULL after successful restore
                 with psycopg.connect(dst_url) as chk_conn:
                     self.assertIsNone(chk_conn.execute("SELECT datacl FROM pg_database WHERE datname = current_database()").fetchone()[0])

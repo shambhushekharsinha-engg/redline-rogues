@@ -23,7 +23,7 @@ class TestStagingReadinessStage4C4(unittest.TestCase):
         r = client.get("/api/ready")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["status"], "ready")
-        self.assertEqual(r.json()["migrations"], [1, 2])
+        self.assertEqual(r.json()["migrations"], [1, 2, 3])
 
     def test_readiness_returns_503_on_db_outage_without_leaking_details(self):
         client = TestClient(main.app)
