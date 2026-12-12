@@ -350,6 +350,94 @@ class TestPhase6Features(unittest.TestCase):
         self.assertEqual(res["ownGeoDisposed"], 1)
         self.assertEqual(res["activeAfterDispose"], 0)
 
+    def test_phase6_asset_manager_instantiate_and_beforeunload(self):
+        script = f"""
+        const fs = require('fs');
+        const vm = require('vm');
+        const alCode = fs.readFileSync({json.dumps(os.path.join(FRONTEND_JS, "asset_loader.js"))}, 'utf8');
+        const wsCode = fs.readFileSync({json.dumps(os.path.join(FRONTEND_JS, "streaming.js"))}, 'utf8');
+        const engineCode = fs.readFileSync({json.dumps(os.path.join(FRONTEND_JS, "engine.js"))}, 'utf8');
+        const noop = () => {{}};
+        const dummyEl = () => ({{ textContent: '', value: '', checked: false, innerHTML: '', style: {{}}, classList: {{ add: noop, remove: noop, toggle: noop, contains: () => false }}, appendChild: noop }});
+        const listeners = {{}};
+        let rafCalls = 0, cancelCalls = 0, audioDisposed = 0, rendererDisposed = 0;
+        let sharedGeoDisposed = 0, sharedMatDisposed = 0, clonedMatDisposed = 0;
+        const sandbox = {{
+          window: {{
+            addEventListener: (ev, fn) => {{ listeners[ev] = fn; }},
+            removeEventListener: (ev, fn) => {{ if (listeners[ev] === fn) delete listeners[ev]; }},
+            AudioFX: {{ playSpatialGunshot: noop, playSpatialExplosion: noop, hit: noop, dispose: () => audioDisposed++, init: noop }},
+            THREE: {{ Vector3: function(x,y,z) {{ this.x=x||0; this.y=y||0; this.z=z||0; }}, Group: function() {{ this.children=[]; this.add=(c)=>this.children.push(c); this.scale={{ setScalar() {{}} }}; }}, Box3: function() {{ this.setFromObject=()=>this; this.getSize=()=>({{x:1,y:1,z:1}}); this.min={{y:0}}; }} }}
+          }},
+          document: {{ getElementById: dummyEl, createElement: dummyEl, addEventListener: noop }},
+          localStorage: {{ getItem: () => null, setItem: noop, removeItem: noop }},
+          navigator: {{ maxTouchPoints: 0 }},
+          performance: {{ now: () => 0 }},
+          requestAnimationFrame: () => {{ rafCalls++; return 42; }},
+          cancelAnimationFrame: (id) => {{ if (id === 42) cancelCalls++; }},
+          setTimeout: () => 0
+        }};
+        sandbox.window.window = sandbox.window;
+        sandbox.THREE = sandbox.window.THREE;
+        sandbox.AudioFX = sandbox.window.AudioFX;
+        vm.runInNewContext(alCode, sandbox);
+        vm.runInNewContext(wsCode, sandbox);
+        sandbox.WorldStreamer = sandbox.window.WorldStreamer;
+        vm.runInNewContext(engineCode, sandbox);
+
+        // 1) AssetManager.instantiate() shared vs cloned ownership
+        const AM = sandbox.window.AssetManager;
+        const WS = sandbox.window.WorldStreamer;
+        const sharedGeo = {{ dispose: () => sharedGeoDisposed++ }};
+        const sharedMat = {{ name: 'glass', dispose: () => sharedMatDisposed++ }};
+        const bodyMat = {{
+          name: 'body_paint',
+          color: {{ setHex() {{}} }},
+          dispose: () => sharedMatDisposed++,
+          clone: () => ({{ name: 'body_paint', color: {{ setHex() {{}} }}, dispose: () => clonedMatDisposed++ }})
+        }};
+        const makeNode = (name, mat) => ({{ isMesh: true, name, geometry: sharedGeo, material: mat, children: [], userData: {{}} }});
+        AM.templates['test_car'] = {{
+          scene: {{
+            clone: () => {{
+              const nodes = [makeNode('body_paint', bodyMat), makeNode('windshield', sharedMat)];
+              return {{ traverse: (fn) => nodes.forEach(fn), children: nodes }};
+            }}
+          }}
+        }};
+        const c1 = AM.instantiate('test_car', {{ paintHex: 0xff0000 }});
+        const c2 = AM.instantiate('test_car');
+        WS._disposeObject3D(c1);
+
+        // 2) Registered beforeunload lifecycle + RAF stop + idempotent dispose
+        const Game = sandbox.window.Game;
+        Game.renderer = {{ dispose: () => rendererDisposed++ }};
+        Game._disposed = false;
+        Game._rafId = sandbox.requestAnimationFrame();
+        Game._onBeforeUnload = () => Game.dispose();
+        sandbox.window.addEventListener('beforeunload', Game._onBeforeUnload);
+        sandbox.window.dispatchEvent = (ev) => {{ if (listeners[ev]) listeners[ev](); }};
+        sandbox.window.dispatchEvent('beforeunload');
+        Game.loop(16); // must not schedule another RAF after disposal
+        Game.dispose(); // idempotent second call
+        console.log(JSON.stringify({{
+          sharedGeoDisposed, sharedMatDisposed, clonedMatDisposed,
+          c2HasTemplate: !!AM.templates['test_car'],
+          cancelCalls, rafCallsAfterLoop: rafCalls,
+          audioDisposed, rendererDisposed,
+          listenerRemoved: !listeners['beforeunload']
+        }}));
+        """
+        res = run_node(script)
+        self.assertEqual(res["sharedGeoDisposed"], 0)
+        self.assertEqual(res["sharedMatDisposed"], 0)
+        self.assertTrue(res["c2HasTemplate"])
+        self.assertEqual(res["cancelCalls"], 1)
+        self.assertEqual(res["rafCallsAfterLoop"], 1)
+        self.assertEqual(res["audioDisposed"], 1)
+        self.assertEqual(res["rendererDisposed"], 1)
+        self.assertTrue(res["listenerRemoved"])
+
 
 if __name__ == "__main__":
     unittest.main()

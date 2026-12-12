@@ -260,6 +260,10 @@
       if (row) row.classList.remove('hidden');
 
       this._disposed = false;
+      if (!this._onBeforeUnload) {
+        this._onBeforeUnload = () => this.dispose();
+        window.addEventListener('beforeunload', this._onBeforeUnload);
+      }
       this.lastTime = performance.now();
       this._rafId = requestAnimationFrame(t => this.loop(t));
     },
@@ -2443,6 +2447,10 @@
       if (this._rafId !== null && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(this._rafId);
         this._rafId = null;
+      }
+      if (this._onBeforeUnload) {
+        window.removeEventListener('beforeunload', this._onBeforeUnload);
+        this._onBeforeUnload = null;
       }
       if (this._beforeUnloadHandler && typeof window !== 'undefined') {
         window.removeEventListener('beforeunload', this._beforeUnloadHandler);
