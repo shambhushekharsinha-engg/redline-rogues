@@ -415,17 +415,29 @@ class TestPhase6Features(unittest.TestCase):
         }};
         const c1 = AM.instantiate('test_car', {{ paintHex: 0xff0000 }});
         const c2 = AM.instantiate('test_car');
+        const inspectClone = (inst) => {{
+          const meshes = [];
+          if (inst && inst.group && Array.isArray(inst.group.children)) {{
+            inst.group.children.forEach(n => {{ if (n && n.isMesh) meshes.push(n); }});
+          }}
+          return {{
+            meshCount: meshes.length,
+            allShareGeo: meshes.length > 0 && meshes.every(m => m.geometry === sharedGeo),
+            hasSharedMat: meshes.some(m => m.material === sharedMat),
+            hasBodyMat: meshes.some(m => m.material === bodyMat)
+          }};
+        }};
         const c1Valid = !!(c1 && c1.group && c1.group.children.length > 0);
-        const c2ValidBefore = !!(c2 && c2.group && c2.group.children.length > 0);
+        const c2ValidBefore = inspectClone(c2);
         WS._disposeObject3D(c1.group);
         const afterC1 = {{
           sharedGeo: sharedGeoDisposed,
           sharedMat: sharedMatDisposed,
           clonedMat: clonedMatDisposed,
-          c2StillValid: !!(c2 && c2.group && c2.group.children.length > 0)
+          c2StillValid: inspectClone(c2)
         }};
         const c3 = AM.instantiate('test_car');
-        const c3Valid = !!(c3 && c3.group && c3.group.children.length > 0);
+        const c3Valid = inspectClone(c3);
         WS._disposeObject3D(c2.group);
         WS._disposeObject3D(c3.group);
 
@@ -479,10 +491,11 @@ class TestPhase6Features(unittest.TestCase):
         }})();
         """
         res = run_node(script)
+        expectedMesh = {"meshCount": 2, "allShareGeo": True, "hasSharedMat": True, "hasBodyMat": True}
         self.assertTrue(res["c1Valid"])
-        self.assertTrue(res["c2ValidBefore"])
-        self.assertEqual(res["afterC1"], {"sharedGeo": 0, "sharedMat": 0, "clonedMat": 1, "c2StillValid": True})
-        self.assertTrue(res["c3Valid"])
+        self.assertEqual(res["c2ValidBefore"], expectedMesh)
+        self.assertEqual(res["afterC1"], {"sharedGeo": 0, "sharedMat": 0, "clonedMat": 1, "c2StillValid": expectedMesh})
+        self.assertEqual(res["c3Valid"], expectedMesh)
         self.assertEqual(res["sharedGeoDisposed"], 0)
         self.assertEqual(res["sharedMatDisposed"], 0)
         self.assertEqual(res["clonedMatDisposed"], 1)
