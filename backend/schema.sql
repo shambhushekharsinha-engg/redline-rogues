@@ -385,3 +385,28 @@ CREATE TABLE IF NOT EXISTS pvp_duels (
     completed_at TEXT,
     CHECK (challenger_id <> defender_id)
 );
+
+-- Phase 5.4 & 5.5: Syndicate Milestones & Season Pass Progression
+CREATE TABLE IF NOT EXISTS syndicate_milestone_claims (
+    syndicate_id TEXT NOT NULL REFERENCES syndicates(syndicate_id),
+    user_id TEXT NOT NULL REFERENCES users(user_id),
+    milestone_level INTEGER NOT NULL CHECK (milestone_level >= 2),
+    payout_coins INTEGER NOT NULL CHECK (payout_coins > 0),
+    claimed_at TEXT NOT NULL,
+    PRIMARY KEY (syndicate_id, user_id, milestone_level)
+);
+
+CREATE TABLE IF NOT EXISTS season_progress (
+    user_id TEXT PRIMARY KEY REFERENCES users(user_id),
+    season_xp INTEGER NOT NULL DEFAULT 0 CHECK (season_xp >= 0),
+    season_tier INTEGER NOT NULL DEFAULT 1 CHECK (season_tier >= 1),
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS season_xp_ledger (
+    event_id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(user_id),
+    event_type TEXT NOT NULL,
+    xp_delta INTEGER NOT NULL CHECK (xp_delta > 0),
+    created_at TEXT NOT NULL
+);

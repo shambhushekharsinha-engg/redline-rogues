@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from anti_bot import audit_run_telemetry, generate_visual_captcha, issue_run_token, verify_run_token
 from progression import check_mission_eligibility
 from pvp_combat import PvpCombatService, ServerPvpCombatEvidenceVerifier
+from season_prestige import SeasonPassService, SeasonPrestigeService
 from syndicate_wanted import BountyService, SyndicateService, WantedService
 from cloud_save_sqlite import CloudSaveError, SQLiteCloudSaveStore
 from refresh_sessions import RefreshSessionError, RefreshSessionStore
@@ -63,6 +64,8 @@ syndicate_service = SyndicateService(db)
 wanted_service = WantedService(db)
 pvp_service = PvpCombatService(db)
 bounty_service = BountyService(db, wanted_service, combat_verifier=ServerPvpCombatEvidenceVerifier(db))
+season_prestige_service = SeasonPrestigeService(db)
+season_pass_service = SeasonPassService(db)
 cloud_save_store = SQLiteCloudSaveStore(db._target)
 refresh_store = RefreshSessionStore(db._target)
 campaign = CampaignStore()
@@ -1202,6 +1205,11 @@ def api_create_syndicate(req: CreateSyndicateReq, user_id: str = Depends(get_cur
         _handle_domain_err(exc)
 
 
+@app.get("/api/syndicates/leaderboard")
+def api_syndicate_leaderboard(limit: int = 50, offset: int = 0, user_id: str = Depends(get_current_user_id)):
+    return {"syndicates": season_prestige_service.get_syndicate_leaderboard(limit=limit, offset=offset)}
+
+
 @app.get("/api/syndicates/{syndicate_id}")
 def api_get_syndicate(syndicate_id: str, user_id: str = Depends(get_current_user_id)):
     try:
@@ -1357,5 +1365,32 @@ def api_resolve_duel(duel_id: str, user_id: str = Depends(get_current_user_id)):
 def api_get_duel(duel_id: str, user_id: str = Depends(get_current_user_id)):
     try:
         return pvp_service.get_duel(duel_id, user_id)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+# ---------------- Phase 5.4 & 5.5: Syndicate Milestones & Season Pass ----------------
+class SeasonXpClaimReq(BaseModel):
+    event_type: str
+    event_id: str
+
+
+@app.post("/api/syndicates/{syndicate_id}/milestones/{milestone_level}/claim")
+def api_claim_syndicate_milestone(syndicate_id: str, milestone_level: int, user_id: str = Depends(get_current_user_id)):
+    try:
+        return season_prestige_service.claim_syndicate_milestone(syndicate_id, user_id, milestone_level)
+    except Exception as exc:
+        _handle_domain_err(exc)
+
+
+@app.get("/api/season/progress")
+def api_season_progress(user_id: str = Depends(get_current_user_id)):
+    return season_pass_service.get_progress(user_id)
+
+
+@app.post("/api/season/xp/claim")
+def api_claim_season_xp(req: SeasonXpClaimReq, user_id: str = Depends(get_current_user_id)):
+    try:
+        return season_pass_service.record_verified_season_xp(user_id, req.event_type, req.event_id)
     except Exception as exc:
         _handle_domain_err(exc)
