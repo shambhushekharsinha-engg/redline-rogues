@@ -25,9 +25,11 @@ class TestPhase51ServerAuthoritativeProgression(unittest.TestCase):
         self.orig_db = app_main.db
         self.orig_cloud_store = app_main.cloud_save_store
         self.orig_season_pass_service = app_main.season_pass_service
+        self.orig_syndicate_service = app_main.syndicate_service
         app_main.db = Database(str(self.db_path))
         app_main.cloud_save_store = type(self.orig_cloud_store)(str(self.db_path))
         app_main.season_pass_service = type(self.orig_season_pass_service)(app_main.db)
+        app_main.syndicate_service = type(self.orig_syndicate_service)(app_main.db)
         self.client = TestClient(app_main.app)
 
         self.user_a = "user_a_51"
@@ -45,6 +47,7 @@ class TestPhase51ServerAuthoritativeProgression(unittest.TestCase):
         app_main.db = self.orig_db
         app_main.cloud_save_store = self.orig_cloud_store
         app_main.season_pass_service = self.orig_season_pass_service
+        app_main.syndicate_service = self.orig_syndicate_service
         self._tmp.cleanup()
 
     def test_progression_gates_enforce_chapter_stage_and_part_unlocks(self):

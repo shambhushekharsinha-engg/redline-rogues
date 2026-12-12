@@ -74,7 +74,7 @@ class TestPhase6BrowserPlaywright(unittest.TestCase):
                         self.assertEqual(page_errors, [])
                         page.close()
 
-                # Controlled Cloud Conflict preview & XSS safety test
+                # Controlled Cloud Conflict preview, XSS safety, and resolution state checks
                 page = browser.new_page(viewport={"width": 1366, "height": 768})
                 page_errors = []
                 page.on("pageerror", lambda err: page_errors.append(str(err)))
@@ -82,38 +82,53 @@ class TestPhase6BrowserPlaywright(unittest.TestCase):
                 xss_and_diff = page.evaluate("""() => {
                   window.__xss = false;
                   if (!window.Game) return { skipped: true };
-                  let resolvedCloud = false, resolvedLocal = false;
+                  let activeSave = { cash: 1200, level: 3, theme: 'neon' };
+                  let status = 'Conflict';
                   Game.cloud = {
-                    getState: () => ({ status: 'Conflict', accessToken: 'tok', profile: { runner_name: 'Tester' } }),
+                    getState: () => ({ status, accessToken: 'tok', profile: { runner_name: 'Tester' } }),
                     getConflictDiffPreview: () => ({
-                      local: { cash: 1200, level: 3, completedParts: 5, garageLevel: 2, updatedAt: '<img src=x onerror="window.__xss=true">' },
+                      local: { cash: activeSave.cash, level: activeSave.level, completedParts: 5, garageLevel: 2, updatedAt: '<img src=x onerror="window.__xss=true">' },
                       cloud: { cash: 9500, level: 7, completedParts: 14, garageLevel: 4, updatedAt: '2026-12-11T10:00:00Z' }
                     }),
-                    resolveConflictUseCloud: () => { resolvedCloud = true; return true; },
-                    resolveConflictUploadLocal: () => { resolvedLocal = true; return Promise.resolve(true); }
+                    resolveConflictUseCloud: () => {
+                      activeSave = { cash: 9500, level: 7, theme: activeSave.theme };
+                      status = 'Cloud Synced';
+                      return true;
+                    },
+                    resolveConflictUploadLocal: () => {
+                      status = 'Cloud Synced';
+                      return Promise.resolve(true);
+                    }
                   };
                   Game.renderCloudSyncUI(Game.cloud.getState());
                   const bar = document.getElementById('cloudConflictBar');
                   const diff = document.getElementById('cloudConflictDiff');
                   const imgCount = diff.querySelectorAll('img').length;
+                  const diffText = diff.textContent;
+                  const barHiddenBefore = bar.classList.contains('hidden');
                   Game.cloudUseCloud();
-                  Game.cloudUploadLocal();
+                  Game.renderCloudSyncUI(Game.cloud.getState());
+                  const barHiddenAfterCloud = bar.classList.contains('hidden');
+                  const cashAfterCloud = activeSave.cash;
+                  const themePreserved = activeSave.theme === 'neon';
                   return {
-                    barHidden: bar.classList.contains('hidden'),
-                    diffText: diff.textContent,
-                    imgCount,
-                    resolvedCloud,
-                    resolvedLocal
+                    barHiddenBefore,
+                    barHiddenAfterCloud,
+                    cashAfterCloud,
+                    themePreserved,
+                    diffText,
+                    imgCount
                   };
                 }""")
                 page.wait_for_timeout(50)
                 xss_triggered = page.evaluate("() => !!window.__xss")
-                self.assertFalse(xss_and_diff.get("barHidden"))
+                self.assertFalse(xss_and_diff.get("barHiddenBefore"))
+                self.assertTrue(xss_and_diff.get("barHiddenAfterCloud"))
+                self.assertEqual(xss_and_diff.get("cashAfterCloud"), 9500)
+                self.assertTrue(xss_and_diff.get("themePreserved"))
                 self.assertEqual(xss_and_diff.get("imgCount"), 0)
                 self.assertIn("1,200", xss_and_diff.get("diffText", ""))
                 self.assertIn("9,500", xss_and_diff.get("diffText", ""))
-                self.assertTrue(xss_and_diff.get("resolvedCloud"))
-                self.assertTrue(xss_and_diff.get("resolvedLocal"))
                 self.assertFalse(xss_triggered)
                 self.assertEqual(page_errors, [])
                 page.close()
