@@ -152,7 +152,7 @@ class TestSQLiteMigrationReadinessStage4C2(unittest.TestCase):
                     conn.execute("CREATE TABLE bad_tbl (id INT); INVALID SQL SYNTAX")
             rep = collect_integrity_report(target)
             self.assertTrue(rep["ok"])
-            self.assertEqual(rep["applied_migrations"], [1, 2])
+            self.assertEqual(rep["applied_migrations"], [1, 2, 3])
 
 
 class TestPostgresMigrationReadinessStage4C2(unittest.TestCase):
