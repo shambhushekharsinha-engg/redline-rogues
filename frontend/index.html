@@ -120,6 +120,7 @@
           <button class="pill" onclick="Game.toggleModal('campaignModal')">📖 50 CH</button>
           <button class="pill" onclick="Game.toggleModal('garageModal')">🔧 GARAGE</button>
           <button class="pill" onclick="Game.toggleModal('dailyModal')">📋 DAILY</button>
+          <button class="pill" id="contractsBtn" onclick="Game.toggleContractBoard()">🎯 CONTRACTS</button>
           <button class="pill" id="timeBtn" onclick="Game.cycleTimeOfDay()">☀️ DAY</button>
           <button class="pill" id="assistBtn" onclick="Game.toggleAimAssist()">🤖 ASSIST: ON</button>
           <button class="pill" id="camBtn" onclick="Game.toggleCameraView()">👁️ 3RD</button>
@@ -349,6 +350,35 @@
   <script src="js/data.js"></script>
   <script src="js/streaming.js"></script>
   <script src="js/world.js"></script>
+  <!-- Syndicate Contract Board Modal -->
+  <div id="contractModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="contractModalTitle">
+    <div class="modal-card" style="max-width:760px;">
+      <div class="modal-head">
+        <h2 id="contractModalTitle">🎯 SYNDICATE CONTRACT BOARD</h2>
+        <button class="pill" id="closeContractBtn" onclick="Game.toggleContractBoard()">✕</button>
+      </div>
+      <div id="contractBoardStatus" style="font-size:12px;color:#94a3b8;margin-bottom:10px;">Select a Syndicate Contract to deploy.</div>
+      <div id="contractList" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:12px;"></div>
+      <div id="contractDetail" style="padding:10px;border:1px solid rgba(148,163,184,0.25);border-radius:8px;background:rgba(15,23,42,0.65);"></div>
+    </div>
+  </div>
+
+  <!-- Contract Results Modal -->
+  <div id="contractResultModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="contractResultTitle">
+    <div class="modal-card" style="max-width:480px;">
+      <div class="modal-head">
+        <h2 id="contractResultTitle">🏁 CONTRACT RESULTS</h2>
+        <button class="pill" onclick="Game.closeContractResult()">✕</button>
+      </div>
+      <div id="contractResultBody" style="font-size:13px;line-height:1.5;margin-bottom:14px;"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+        <button class="pill" id="contractResultBoardBtn" onclick="Game.closeContractResult(); Game.toggleContractBoard();">🎯 CONTRACT BOARD</button>
+        <button class="pill" id="contractResultReplayBtn" onclick="Game.replayLastContract()">🔄 REPLAY</button>
+        <button class="pill" id="contractResultPlayBtn" onclick="Game.closeContractResult()">▶ CONTINUE</button>
+      </div>
+    </div>
+  </div>
+
   <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
     <div class="modal-card settings-card">
       <div class="modal-head">

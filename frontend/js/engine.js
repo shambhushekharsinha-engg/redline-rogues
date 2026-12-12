@@ -728,6 +728,10 @@
         if (isHead) this.progressDaily('d_head', 1);
         if (npc.role === 'civ' || npc.role === 'swat') this.addWanted(1);
         this.checkMissionKill(npc);
+        if (global.MissionDirector && npc.role !== 'civ') {
+          const curW = GameData.WEAPONS[this.player.weaponIdx];
+          MissionDirector.onContractKill(this, !!isHead, !!(curW && curW.silenced));
+        }
       }
     },
 
@@ -2448,6 +2452,148 @@
       if (global.WorldStreamer && WorldStreamer.projectilePool) WorldStreamer.projectilePool.disposeAll();
       if (global.WorldStreamer && WorldStreamer.npcPool) WorldStreamer.npcPool.disposeAll();
       if (this.renderer && typeof this.renderer.dispose === 'function') this.renderer.dispose();
+    },
+
+    toggleContractBoard() {
+      const modal = document.getElementById('contractModal');
+      if (!modal) return;
+      const opening = modal.classList.contains('hidden');
+      if (opening) {
+        this.renderContractBoard();
+        modal.classList.remove('hidden');
+        if (document.pointerLockElement) document.exitPointerLock();
+        const firstCard = modal.querySelector('button');
+        if (firstCard) firstCard.focus();
+      } else {
+        modal.classList.add('hidden');
+      }
+    },
+
+    renderContractBoard() {
+      const listEl = document.getElementById('contractList');
+      const detailEl = document.getElementById('contractDetail');
+      const statusEl = document.getElementById('contractBoardStatus');
+      if (!listEl || !detailEl) return;
+      const contracts = (global.GameData && GameData.SYNDICATE_CONTRACTS) || [];
+      const md = global.MissionDirector;
+      const activeId = md && md.active && md.active.type === 'syndicate_contract' ? md.active.contract.id : null;
+      const completed = new Set((this.save && this.save.completedContracts) || []);
+      if (md && md.completedContracts) md.completedContracts.forEach(id => completed.add(id));
+
+      if (!this._selectedContractId || !contracts.some(c => c.id === this._selectedContractId)) {
+        this._selectedContractId = activeId || (contracts[0] && contracts[0].id) || null;
+      }
+
+      if (statusEl) {
+        statusEl.textContent = activeId
+          ? `Active Contract: ${activeId}`
+          : 'Select a Syndicate Contract to deploy.';
+      }
+
+      listEl.replaceChildren();
+      contracts.forEach(c => {
+        const isActive = c.id === activeId;
+        const isDone = completed.has(c.id);
+        const stateLabel = isActive ? 'ACTIVE' : (isDone ? 'COMPLETED' : 'AVAILABLE');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pill';
+        btn.style.cssText = 'text-align:left;padding:10px;display:flex;flex-direction:column;gap:4px;border:1px solid ' +
+          (c.id === this._selectedContractId ? '#38bdf8' : 'rgba(148,163,184,0.25)') + ';border-radius:8px;width:100%;';
+        const titleEl = document.createElement('strong');
+        titleEl.textContent = c.title;
+        const metaEl = document.createElement('span');
+        metaEl.style.fontSize = '11px';
+        metaEl.style.color = isActive ? '#facc15' : (isDone ? '#4ade80' : '#94a3b8');
+        metaEl.textContent = `${stateLabel} • ${c.biome.toUpperCase()} • +$${c.reward}`;
+        btn.appendChild(titleEl);
+        btn.appendChild(metaEl);
+        btn.onclick = () => this.selectContract(c.id);
+        listEl.appendChild(btn);
+      });
+
+      const sel = contracts.find(c => c.id === this._selectedContractId);
+      detailEl.replaceChildren();
+      if (!sel) {
+        detailEl.textContent = 'No contracts available.';
+        return;
+      }
+      const isActive = sel.id === activeId;
+      const h3 = document.createElement('h3');
+      h3.style.margin = '0 0 6px 0';
+      h3.textContent = sel.title;
+      const p1 = document.createElement('div');
+      p1.style.fontSize = '12px';
+      p1.textContent = `Primary: Eliminate ${sel.targetKills} hostiles in ${sel.biome.toUpperCase()} (+$${sel.reward})`;
+      const p2 = document.createElement('div');
+      p2.style.fontSize = '12px';
+      p2.style.color = '#facc15';
+      p2.textContent = `Secondary: ${sel.secondary.label} (+$${sel.secondary.bonus} bonus)`;
+      const launchBtn = document.createElement('button');
+      launchBtn.type = 'button';
+      launchBtn.id = 'launchContractBtn';
+      launchBtn.className = 'pill';
+      launchBtn.style.marginTop = '10px';
+      launchBtn.textContent = isActive ? '▶ RESUME CONTRACT' : '🚀 ACCEPT & LAUNCH';
+      launchBtn.onclick = () => this.launchContract(sel.id);
+      detailEl.appendChild(h3);
+      detailEl.appendChild(p1);
+      detailEl.appendChild(p2);
+      detailEl.appendChild(launchBtn);
+    },
+
+    selectContract(contractId) {
+      this._selectedContractId = contractId;
+      this.renderContractBoard();
+    },
+
+    launchContract(contractId) {
+      if (!global.MissionDirector) return false;
+      const md = global.MissionDirector;
+      if (md.active && md.active.type === 'syndicate_contract' && md.active.contract.id === contractId) {
+        this.toggleContractBoard();
+        return true;
+      }
+      const ok = md.startContract(this, contractId);
+      if (ok) {
+        const modal = document.getElementById('contractModal');
+        if (modal) modal.classList.add('hidden');
+      } else {
+        this.toast('⚠️ Invalid contract.');
+      }
+      return ok;
+    },
+
+    showContractResult(res) {
+      const modal = document.getElementById('contractResultModal');
+      const titleEl = document.getElementById('contractResultTitle');
+      const bodyEl = document.getElementById('contractResultBody');
+      if (!modal || !bodyEl) return;
+      if (titleEl) titleEl.textContent = res.won ? `🏁 ${res.contract.title} COMPLETE` : `💀 ${res.contract.title} FAILED`;
+      bodyEl.replaceChildren();
+      const lines = [
+        `Status: ${res.won ? 'COMPLETED' : 'FAILED'}`,
+        `Primary: ${res.kills}/${res.contract.targetKills} hostiles eliminated`,
+        `Secondary (${res.contract.secondary.label}): ${res.bonus > 0 ? 'ACHIEVED (+$' + res.bonus + ')' : 'NOT MET'}`,
+        `Total Reward: $${(res.reward || 0) + (res.bonus || 0)}`
+      ];
+      lines.forEach(txt => {
+        const div = document.createElement('div');
+        div.textContent = txt;
+        bodyEl.appendChild(div);
+      });
+      modal.classList.remove('hidden');
+    },
+
+    closeContractResult() {
+      const modal = document.getElementById('contractResultModal');
+      if (modal) modal.classList.add('hidden');
+    },
+
+    replayLastContract() {
+      this.closeContractResult();
+      const id = global.MissionDirector && global.MissionDirector.lastContractId;
+      if (id) this.launchContract(id);
     },
 
     toggleSettingsModal() {
